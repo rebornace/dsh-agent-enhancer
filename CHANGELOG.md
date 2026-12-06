@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.3 - 2026-12-06
+## 0.5.4 - 2026-12-06
 
 ### Added
 
@@ -11,6 +11,8 @@
 - **移动时报 remote unavailable：** 客户端 Typert 远程清单漏登记了 `listSessionMoveTargets` / `moveSession`，代理建不出来。两端现已对齐。
 - **搬家后 attach 仍校验旧 cwd：** 官方 `workspaceRegistry` 会缓存 header；磁盘改写后若不刷新缓存，目标工作区 attach 会因源目录已不存在而失败。现在在 attach 前把改写后的 header 写回缓存。
 - **Windows `desktop:link` 偶发拒绝访问：** 解包后 `cmd move package→pkg` 可能被杀软短暂锁住。改为 Node `renameSync`，失败则重试并以复制回退。
+
+> 注：`0.5.3` 曾在 registry 留下 staged 占位，未能完成发布；本版本为正式上线号。
 
 ## 0.5.2 - 2026-11-28
 
