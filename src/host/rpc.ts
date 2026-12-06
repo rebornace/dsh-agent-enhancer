@@ -183,6 +183,46 @@ export const deleteSessionResultSchema = z.strictObject({
 const deleteSessionRequestCodec = codec('dsh-agent-enhancer#DeleteSessionRequest', deleteSessionRequestSchema)
 const deleteSessionResultCodec = codec('dsh-agent-enhancer#DeleteSessionResult', deleteSessionResultSchema)
 
+export const listSessionMoveTargetsRequestSchema = z.strictObject({
+  sessionId: sessionIdSchema,
+})
+export const listSessionMoveTargetsResultSchema = z.strictObject({
+  items: z.array(z.strictObject({
+    id: z.string(),
+    title: z.string(),
+    cwd: z.string(),
+    sessionCount: z.number().int().nonnegative(),
+    current: z.boolean(),
+  })),
+  sourceWorkspaceId: z.string().nullable(),
+  sourceCwd: z.string().nullable(),
+})
+export const moveSessionRequestSchema = z.strictObject({
+  sessionId: sessionIdSchema,
+  targetWorkspaceId: z.string().min(1),
+})
+export const moveSessionResultSchema = z.strictObject({
+  ok: z.literal(true),
+  sessionId: sessionIdSchema,
+  sourceWorkspaceId: z.string().nullable(),
+  targetWorkspaceId: z.string(),
+  sourceCwd: z.string().nullable(),
+  targetCwd: z.string(),
+  membershipOnly: z.boolean(),
+  unloaded: z.boolean(),
+  detail: z.string(),
+})
+const listSessionMoveTargetsRequestCodec = codec(
+  'dsh-agent-enhancer#ListSessionMoveTargetsRequest',
+  listSessionMoveTargetsRequestSchema,
+)
+const listSessionMoveTargetsResultCodec = codec(
+  'dsh-agent-enhancer#ListSessionMoveTargetsResult',
+  listSessionMoveTargetsResultSchema,
+)
+const moveSessionRequestCodec = codec('dsh-agent-enhancer#MoveSessionRequest', moveSessionRequestSchema)
+const moveSessionResultCodec = codec('dsh-agent-enhancer#MoveSessionResult', moveSessionResultSchema)
+
 const webChatTurnSchema = z.strictObject({
   role: z.enum(['user', 'assistant']),
   text: z.string(),
@@ -1794,6 +1834,32 @@ export const remoteInfo = createTypertRemoteInfo({
       }],
       cancellation: { parameter: 'signal' },
       result: deleteSessionResultCodec,
+    },
+    'agentEnhancer/listSessionMoveTargets': {
+      service: 'agentEnhancer',
+      implementation: 'listSessionMoveTargets',
+      invocation: { kind: 'direct' },
+      parameters: [{
+        name: 'request',
+        source: 'json',
+        codec: listSessionMoveTargetsRequestCodec,
+        strictCodec: listSessionMoveTargetsRequestCodec,
+      }],
+      cancellation: { parameter: 'signal' },
+      result: listSessionMoveTargetsResultCodec,
+    },
+    'agentEnhancer/moveSession': {
+      service: 'agentEnhancer',
+      implementation: 'moveSession',
+      invocation: { kind: 'direct' },
+      parameters: [{
+        name: 'request',
+        source: 'json',
+        codec: moveSessionRequestCodec,
+        strictCodec: moveSessionRequestCodec,
+      }],
+      cancellation: { parameter: 'signal' },
+      result: moveSessionResultCodec,
     },
     'agentEnhancer/readWorkspaceFile': {
       service: 'agentEnhancer',

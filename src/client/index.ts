@@ -93,6 +93,8 @@ import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import { QuoteExternalHosts } from './quote/external-hosts.tsx'
 import { SessionDeleteMenuItem } from './session-delete/menu.tsx'
 import { SessionDeleteOverlay } from './session-delete/overlay.tsx'
+import { SessionMoveMenuItem } from './session-move/menu.tsx'
+import { SessionMoveOverlay } from './session-move/overlay.tsx'
 import { RunAlertsHost } from './run-alerts/host.tsx'
 import { RemoteStatusPill } from './remote/status-pill.tsx'
 import { basenameOfPath, parseWorkspaceFileAddress } from './file-edit/address.ts'
@@ -280,6 +282,43 @@ export function apply(ctx: Context): void {
         id: 'agent-enhancer-session-delete',
         order: 160,
       }, () => createElement(SessionDeleteOverlay, {
+        remote: agentEnhancerRemote,
+        t,
+        ctx,
+      }))))
+    }
+    const unsubscribe = form.subscribe(synchronize)
+    synchronize()
+    return () => {
+      unsubscribe()
+      clear()
+    }
+  })
+
+  // Session move: menu row + workspace picker overlay (cold sessions only).
+  ctx.effect(() => {
+    const disposers: Array<() => void> = []
+    const clear = () => {
+      while (disposers.length > 0) disposers.pop()?.()
+    }
+    const synchronize = () => {
+      clear()
+      const enabled = resolveSettings(form.getSnapshot().value).sessionMoveEnabled
+      if (!enabled) return
+      disposers.push(ctx.slots.inject('sidebar.workspaces.session.menu.item', () => ctx.slots.register({
+        name: 'sidebar.workspaces.session.menu.item',
+        id: 'agent-enhancer-session-move',
+        order: 690,
+      }, (props: PropsRuntime<'sidebar.workspaces.session.menu.item'>) => createElement(SessionMoveMenuItem, {
+        ...props,
+        t,
+        ctx,
+      }))))
+      disposers.push(ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+        name: 'shell.overlay',
+        id: 'agent-enhancer-session-move',
+        order: 155,
+      }, () => createElement(SessionMoveOverlay, {
         remote: agentEnhancerRemote,
         t,
         ctx,

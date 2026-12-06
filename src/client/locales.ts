@@ -186,6 +186,11 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'sessionDeleteConfirmAction' | 'sessionDeleteCancel' | 'sessionDeleteDeleting' |
       'sessionDeleteDone' | 'sessionDeleteDoneUnloaded' | 'sessionDeleteDoneHidden' |
       'sessionDeleteFailed' | 'sessionDeleteFailedDetail' |
+      'sessionMove' | 'sessionMoveDescription' | 'sessionMoveBusy' | 'sessionMoveBusyConfirm' |
+      'sessionMoveOpen' | 'sessionMoveTitle' | 'sessionMoveDesc' | 'sessionMovePick' |
+      'sessionMoveConfirm' | 'sessionMoveCancel' | 'sessionMoveMoving' | 'sessionMoveDone' |
+      'sessionMoveFailed' | 'sessionMoveFailedDetail' | 'sessionMoveEmpty' | 'sessionMoveNoTargets' |
+      'sessionMoveSame' | 'sessionMoveTargetMissing' | 'sessionMoveCollision' |
       'instructionsSkills' | 'instructionsSkillsDescription' | 'instructionsSkillsTitle' |
       'instructionsSkillsIntro' | 'instructionsSkillsAdd' |
       'instructionsSkillsGuideDescription' | 'instructionsSkillsLeftNavUnsupported' |
@@ -935,6 +940,25 @@ export const agentLocales = {
     sessionDeleteDoneHidden: '数据已清除；会话仍暂留内存，重启后消失',
     sessionDeleteFailed: '删除失败，请稍后重试',
     sessionDeleteFailedDetail: '删除失败：{message}',
+    sessionMove: '移动到工作区',
+    sessionMoveDescription: '在侧栏会话菜单中将会话搬到另一个工作区（保留同一会话与历史；运行中不可搬）',
+    sessionMoveBusy: '会话运行中，无法移动',
+    sessionMoveBusyConfirm: '会话仍有进行中的工作，请结束后再移动。',
+    sessionMoveOpen: '会话仍在内存中，请先关掉该会话后再移动。',
+    sessionMoveTitle: '移动到工作区',
+    sessionMoveDesc: '将「{title}」搬到所选工作区。历史与会话 ID 保持不变；之后的工具会在新工作区目录执行。',
+    sessionMovePick: '选择目标工作区',
+    sessionMoveConfirm: '移动',
+    sessionMoveCancel: '取消',
+    sessionMoveMoving: '正在移动…',
+    sessionMoveDone: '已移动到「{workspace}」',
+    sessionMoveFailed: '移动失败，请稍后重试',
+    sessionMoveFailedDetail: '移动失败：{message}',
+    sessionMoveEmpty: '没有其他工作区可移动到',
+    sessionMoveNoTargets: '请先添加另一个工作区',
+    sessionMoveSame: '已经在该工作区',
+    sessionMoveTargetMissing: '目标工作区目录不存在',
+    sessionMoveCollision: '目标工作区已有同 ID 会话，已取消移动',
     fileEdit: '文件编辑',
     fileEditDescription: '在文件预览中点「编辑」修改工作区文本（Ctrl+S，停顿也会自动保存）。也可从右侧指南附加本地文件夹供浏览编辑（不扩大智能体可访问范围）。',
     extraFolders: '附加目录',
@@ -1769,6 +1793,25 @@ export const agentLocales = {
     sessionDeleteDoneHidden: 'Data cleared; the session remains in memory until restart',
     sessionDeleteFailed: 'Delete failed. Please try again.',
     sessionDeleteFailedDetail: 'Delete failed: {message}',
+    sessionMove: 'Move to workspace',
+    sessionMoveDescription: 'Move a session to another workspace from the sidebar menu (same session id and history; unavailable while running)',
+    sessionMoveBusy: 'Session is running; move unavailable',
+    sessionMoveBusyConfirm: 'The session still has work in progress. Finish it, then move.',
+    sessionMoveOpen: 'The session is still in memory. Close it, then try again.',
+    sessionMoveTitle: 'Move to workspace',
+    sessionMoveDesc: 'Move “{title}” to the selected workspace. History and session id stay the same; later tools run in the new workspace folder.',
+    sessionMovePick: 'Choose a target workspace',
+    sessionMoveConfirm: 'Move',
+    sessionMoveCancel: 'Cancel',
+    sessionMoveMoving: 'Moving…',
+    sessionMoveDone: 'Moved to “{workspace}”',
+    sessionMoveFailed: 'Move failed. Please try again.',
+    sessionMoveFailedDetail: 'Move failed: {message}',
+    sessionMoveEmpty: 'No other workspace to move into',
+    sessionMoveNoTargets: 'Add another workspace first',
+    sessionMoveSame: 'Already in that workspace',
+    sessionMoveTargetMissing: 'Target workspace folder is missing',
+    sessionMoveCollision: 'A session with the same id already exists in the target workspace; move cancelled',
     fileEdit: 'File editing',
     fileEditDescription: 'In file preview, tap Edit to change workspace text (Ctrl/Cmd+S; also autosaves after a pause). Or attach a local folder from the right guide for browse/edit (does not expand what the agent can access).',
     extraFolders: 'Extra folders',

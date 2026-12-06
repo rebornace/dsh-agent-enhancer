@@ -3,7 +3,8 @@ import type { AutoRouteMap } from './host/auto-route/types.ts'
 
 export const MODULES = [
   'history', 'optimize', 'predict', 'quote', 'rollback', 'softPause', 'runAlerts', 'contextInspect', 'usage',
-  'sessionDelete', 'fileEdit', 'instructionsSkills', 'mcpConnectors', 'webChatBridge', 'browserAgent', 'remoteControl',
+  'sessionDelete', 'sessionMove', 'fileEdit', 'instructionsSkills', 'mcpConnectors', 'webChatBridge', 'browserAgent',
+  'remoteControl',
 ] as const
 export type ModuleName = typeof MODULES[number]
 
@@ -214,6 +215,7 @@ export const DEFAULT_SETTINGS: EnhancerSettings = {
   contextInspectEnabled: true,
   usageEnabled: true,
   sessionDeleteEnabled: true,
+  sessionMoveEnabled: true,
   fileEditEnabled: true,
   softPauseEnabled: true,
   runAlertsEnabled: true,
@@ -270,6 +272,7 @@ export function resolveSettings(value: Partial<EnhancerSettings> | undefined): E
     contextInspectEnabled: value?.contextInspectEnabled ?? true,
     usageEnabled: value?.usageEnabled ?? true,
     sessionDeleteEnabled: value?.sessionDeleteEnabled ?? true,
+    sessionMoveEnabled: value?.sessionMoveEnabled ?? true,
     fileEditEnabled: value?.fileEditEnabled ?? true,
     softPauseEnabled: value?.softPauseEnabled ?? true,
     runAlertsEnabled: value?.runAlertsEnabled ?? true,

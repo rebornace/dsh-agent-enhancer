@@ -45,6 +45,7 @@ describe('composer configuration and Remote metadata', () => {
     expect(Config.dict!.quoteEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.usageEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.sessionDeleteEnabled?.meta.volatile).toBe(true)
+    expect(Config.dict!.sessionMoveEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.fileEditEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.softPauseEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.runAlertsEnabled?.meta.volatile).toBe(true)
@@ -70,6 +71,7 @@ describe('composer configuration and Remote metadata', () => {
       contextInspectEnabled: true,
       usageEnabled: true,
       sessionDeleteEnabled: true,
+      sessionMoveEnabled: true,
       fileEditEnabled: true,
       softPauseEnabled: true,
       runAlertsEnabled: true,
@@ -120,6 +122,7 @@ describe('composer configuration and Remote metadata', () => {
       contextInspectEnabled: true,
       usageEnabled: true,
       sessionDeleteEnabled: true,
+      sessionMoveEnabled: true,
       fileEditEnabled: true,
       softPauseEnabled: false,
       runAlertsEnabled: false,
@@ -156,6 +159,7 @@ describe('composer configuration and Remote metadata', () => {
       contextInspectEnabled: true,
       usageEnabled: true,
       sessionDeleteEnabled: true,
+      sessionMoveEnabled: true,
       fileEditEnabled: true,
       softPauseEnabled: false,
       runAlertsEnabled: false,
@@ -199,7 +203,7 @@ describe('composer configuration and Remote metadata', () => {
     })
     expect(Object.keys(Config({}))).toEqual([
       'historyEnabled', 'optimizeEnabled', 'predictEnabled', 'quoteEnabled', 'rollbackEnabled', 'contextInspectEnabled',
-      'usageEnabled', 'sessionDeleteEnabled', 'fileEditEnabled', 'softPauseEnabled', 'runAlertsEnabled', 'runAlertsLevel',
+      'usageEnabled', 'sessionDeleteEnabled', 'sessionMoveEnabled', 'fileEditEnabled', 'softPauseEnabled', 'runAlertsEnabled', 'runAlertsLevel',
       'browserAgentEnabled', 'browserAgentBrowser', 'browserAgentDebugTools', 'browserAgentDemonstrate', 'browserAgentIdleClose',
       'browserAgentUnattendedMinutes', 'browserAgentUnattendedActions',
       'webChatBridgeEnabled',
@@ -249,6 +253,16 @@ describe('composer configuration and Remote metadata', () => {
       cancellation: { parameter: 'signal' },
     })
     expect(byMethod.deleteSession).toMatchObject({
+      cancellation: { parameter: 'signal' },
+    })
+    expect(byMethod.listSessionMoveTargets).toMatchObject({
+      namespace: 'agentEnhancer',
+      implementation: 'listSessionMoveTargets',
+      cancellation: { parameter: 'signal' },
+    })
+    expect(byMethod.moveSession).toMatchObject({
+      namespace: 'agentEnhancer',
+      implementation: 'moveSession',
       cancellation: { parameter: 'signal' },
     })
     expect(byMethod.readWorkspaceFile).toMatchObject({

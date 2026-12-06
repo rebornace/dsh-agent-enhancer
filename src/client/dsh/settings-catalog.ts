@@ -17,6 +17,7 @@ export type FeatureLabelKey =
   | 'contextInspect'
   | 'usage'
   | 'sessionDelete'
+  | 'sessionMove'
   | 'fileEdit'
   | 'instructionsSkills'
   | 'mcpConnectors'
@@ -35,6 +36,7 @@ export type FeatureDescriptionKey =
   | 'contextInspectDescription'
   | 'usageDescription'
   | 'sessionDeleteDescription'
+  | 'sessionMoveDescription'
   | 'fileEditDescription'
   | 'instructionsSkillsDescription'
   | 'mcpConnectorsDescription'
@@ -125,6 +127,12 @@ export const SETTINGS_FEATURE_GROUPS: readonly SettingsFeatureGroup[] = [
         module: 'sessionDelete',
         labelKey: 'sessionDelete',
         descriptionKey: 'sessionDeleteDescription',
+        modelFeature: null,
+      },
+      {
+        module: 'sessionMove',
+        labelKey: 'sessionMove',
+        descriptionKey: 'sessionMoveDescription',
         modelFeature: null,
       },
       {

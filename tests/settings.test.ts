@@ -25,7 +25,8 @@ describe('composer settings', () => {
   it('enables history, optimize, predict, and rollback by default', () => {
     expect(MODULES).toEqual([
       'history', 'optimize', 'predict', 'quote', 'rollback', 'softPause', 'runAlerts', 'contextInspect', 'usage',
-      'sessionDelete', 'fileEdit', 'instructionsSkills', 'mcpConnectors', 'webChatBridge', 'browserAgent', 'remoteControl',
+      'sessionDelete', 'sessionMove', 'fileEdit', 'instructionsSkills', 'mcpConnectors', 'webChatBridge', 'browserAgent',
+      'remoteControl',
     ])
     expect(DEFAULT_SETTINGS.autoClassifierEnabled).toBe(false)
     expect(DEFAULT_SETTINGS.browserAgentEnabled).toBe(false)
@@ -55,6 +56,7 @@ describe('composer settings', () => {
       contextInspectEnabled: true,
       usageEnabled: true,
       sessionDeleteEnabled: true,
+      sessionMoveEnabled: true,
       fileEditEnabled: true,
       instructionsSkillsEnabled: true,
       mcpConnectorsEnabled: true,
@@ -114,6 +116,7 @@ describe('composer settings', () => {
       contextInspectEnabled: true,
       usageEnabled: true,
       sessionDeleteEnabled: true,
+      sessionMoveEnabled: true,
       fileEditEnabled: true,
       instructionsSkillsEnabled: true,
       mcpConnectorsEnabled: true,
@@ -168,6 +171,7 @@ describe('composer settings', () => {
       contextInspectEnabled: true,
       usageEnabled: true,
       sessionDeleteEnabled: true,
+      sessionMoveEnabled: true,
       fileEditEnabled: true,
       instructionsSkillsEnabled: true,
       mcpConnectorsEnabled: true,

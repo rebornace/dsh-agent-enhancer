@@ -14,11 +14,13 @@
 import { execFileSync } from 'node:child_process'
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -49,8 +51,13 @@ if (!existsSync(profilePkgPath)) {
   process.exit(1)
 }
 
-function run(command, args, cwd) {
-  execFileSync(command, args, { cwd, stdio: 'inherit', shell: true })
+function run(command, args, cwd, env) {
+  execFileSync(command, args, {
+    cwd,
+    stdio: 'inherit',
+    shell: true,
+    env: env === undefined ? process.env : { ...process.env, ...env },
+  })
 }
 
 function runCapture(command, args, cwd) {
@@ -144,6 +151,33 @@ function ensurePatchEnabled() {
   console.log('cordis.patch.yml: no profile insert/disabled for agent-enhancer (bundle owns insert)')
 }
 
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
+/** Rename dir with retries; fall back to recursive copy + delete on Windows locks. */
+function renameWithRetry(from, to, attempts = 6) {
+  let lastError
+  for (let i = 0; i < attempts; i++) {
+    try {
+      renameSync(from, to)
+      return
+    } catch (error) {
+      lastError = error
+      sleepSync(150 * (i + 1))
+    }
+  }
+  try {
+    cpSync(from, to, { recursive: true, force: true })
+    rmSync(from, { force: true, recursive: true, maxRetries: 5 })
+    console.log(`renamed via copy (${String(lastError?.message ?? lastError)})`)
+  } catch (error) {
+    console.error(`failed to move ${from} -> ${to}: ${String(error?.message ?? error)}`)
+    if (lastError) console.error(`earlier rename error: ${String(lastError?.message ?? lastError)}`)
+    process.exit(1)
+  }
+}
+
 function extractLocalPack() {
   run('corepack', ['pnpm', 'build'], repoRoot)
   const packedName = packTarballName(repoRoot)
@@ -167,13 +201,10 @@ function extractLocalPack() {
     console.error(`tarball extract missing ${nested}`)
     process.exit(1)
   }
-  // Move package/* → pkg/
+  // Move package → pkg. Prefer rename; on Windows antivirus / Desktop may briefly
+  // lock the fresh extract so cmd `move` returns 拒绝访问 — retry then copy.
   rmSync(extractDir, { force: true, recursive: true, maxRetries: 5 })
-  if (process.platform === 'win32') {
-    execFileSync('cmd', ['/c', 'move', nested, extractDir], { stdio: 'inherit' })
-  } else {
-    execFileSync('mv', [nested, extractDir], { stdio: 'inherit' })
-  }
+  renameWithRetry(nested, extractDir)
 
   if (existsSync(join(extractDir, 'node_modules'))) {
     console.error('Extracted pack unexpectedly contains node_modules')
@@ -210,12 +241,15 @@ ensurePatchEnabled()
 
 console.log('forcing profile pnpm install for dsh-agent-enhancer…')
 // Dependency string changes on every link (file: extract path); frozen lock would reject it.
+// pnpm 10+ fails the whole install on ERR_PNPM_IGNORED_BUILDS (e.g. protobufjs) unless
+// strictDepBuilds is off — Desktop peers already ship their own native deps.
 run('corepack', [
   'pnpm',
   'install',
   '--force',
   '--no-frozen-lockfile',
   '--config.confirmModulesPurge=false',
+  '--config.strict-dep-builds=false',
 ], profileDir)
 
 if (!existsSync(modulePath)) {
@@ -244,7 +278,19 @@ if (mode === 'link') {
   }
 }
 
-run('dsh', ['plugin', '--profile', 'desktop', 'install'], profileDir)
+// dsh's bundled pnpm may recreate node_modules; without a TTY it aborts unless CI
+// (or confirmModulesPurge=false) is set. The file: dependency is already installed above.
+try {
+  run('dsh', ['plugin', '--profile', 'desktop', 'install'], profileDir, {
+    CI: 'true',
+  })
+} catch (error) {
+  if (!existsSync(modulePath)) throw error
+  console.warn(
+    'dsh plugin install failed after the local package was already linked; continuing.',
+  )
+  console.warn(error instanceof Error ? error.message : String(error))
+}
 
 console.log(mode === 'link'
   ? 'Installed extracted local build into desktop profile. Quit and restart Desktop.'

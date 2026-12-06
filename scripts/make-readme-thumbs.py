@@ -24,6 +24,7 @@ PAD_SQUARE = {
   'soft-pause-action.png',
   'browser-agent-flows.png',
   'browser-agent-settings.png',
+  'session-move.png',
 }
 
 

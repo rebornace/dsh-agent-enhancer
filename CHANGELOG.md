@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.3 - 2026-12-06
+
+### Added
+
+- **移动到工作区：** 会话菜单 ⋯ → **移动到工作区**，把冷会话真搬家到另一个已有工作区：历史与 Session ID 不变，日志目录迁到目标项目键下，之后的工具在新工作区目录执行。运行中的会话需先停掉；设置 → 功能里有独立开关（`sessionMove`，默认开）。
+
+### Fixed
+
+- **移动时报 remote unavailable：** 客户端 Typert 远程清单漏登记了 `listSessionMoveTargets` / `moveSession`，代理建不出来。两端现已对齐。
+- **搬家后 attach 仍校验旧 cwd：** 官方 `workspaceRegistry` 会缓存 header；磁盘改写后若不刷新缓存，目标工作区 attach 会因源目录已不存在而失败。现在在 attach 前把改写后的 header 写回缓存。
+- **Windows `desktop:link` 偶发拒绝访问：** 解包后 `cmd move package→pkg` 可能被杀软短暂锁住。改为 Node `renameSync`，失败则重试并以复制回退。
+
 ## 0.5.2 - 2026-11-28
 
 ### Added

@@ -29,7 +29,7 @@ import { isDateVariable } from './browser-agent/demo-values.ts'
 import type { DemoRecipeMeta } from './browser-agent/demo-recipes.ts'
 import type { BrowserAgentRuntime } from './browser-agent/install.ts'
 import { defaultBrowserAgentProfileDir } from './browser-agent/launch.ts'
-import { AuxiliaryError } from '../errors.ts'
+import { AuxiliaryError, type AuxiliaryErrorCode } from '../errors.ts'
 import {
   LEGACY_PACKAGE_NAME,
   PACKAGE_NAME,
@@ -65,6 +65,18 @@ import {
 } from './session-delete/plugin-purge.ts'
 import { deleteSessionNow, SessionDeleteError } from './session-delete/delete.ts'
 import type { DeleteSessionRequest, DeleteSessionResult } from './session-delete/delete.ts'
+import {
+  listSessionMoveTargetsNow,
+  moveSessionNow,
+  SessionMoveError,
+} from './session-move/move.ts'
+import type {
+  ListSessionMoveTargetsRequest,
+  ListSessionMoveTargetsResult,
+  MoveSessionRequest,
+  MoveSessionResult,
+  SessionMoveErrorCode,
+} from './session-move/move.ts'
 import {
   createWebChatWorkspaceNow,
   importWebChatHistoryWithContext,
@@ -289,6 +301,7 @@ export const Config = z.object({
   contextInspectEnabled: z.boolean().default(true).volatile(),
   usageEnabled: z.boolean().default(true).volatile(),
   sessionDeleteEnabled: z.boolean().default(true).volatile(),
+  sessionMoveEnabled: z.boolean().default(true).volatile(),
   fileEditEnabled: z.boolean().default(true).volatile(),
   softPauseEnabled: z.boolean().default(true).volatile(),
   runAlertsEnabled: z.boolean().default(true).volatile(),
@@ -588,6 +601,57 @@ export class AgentEnhancerService extends TypertRemoteService {
       this.ctx.logger.warn(`agent-enhancer deleteSession failed: ${detail}`)
       throw new RemoteError('agent-enhancer/failed', detail || 'Session delete failed', {
         code: 'SESSION_DELETE_FAILED',
+      })
+    }
+  }
+
+  /** Workspaces a cold session may move into (excludes missing-path rows). */
+  async listSessionMoveTargets(
+    request: ListSessionMoveTargetsRequest,
+    signal: AbortSignal,
+  ): Promise<ListSessionMoveTargetsResult> {
+    this.assertOwner()
+    signal.throwIfAborted()
+    try {
+      return listSessionMoveTargetsNow(this.ctx, request)
+    } catch (error) {
+      if (signal.aborted) throw error
+      if (error instanceof SessionMoveError) {
+        this.ctx.logger.warn(`agent-enhancer listSessionMoveTargets failed: ${error.code} ${error.message}`)
+        throw new RemoteError('agent-enhancer/failed', error.message, {
+          code: sessionMoveRemoteCode(error.code),
+        })
+      }
+      const detail = error instanceof Error ? error.message : String(error)
+      this.ctx.logger.warn(`agent-enhancer listSessionMoveTargets failed: ${detail}`)
+      throw new RemoteError('agent-enhancer/failed', detail || 'List move targets failed', {
+        code: 'SESSION_MOVE_FAILED',
+      })
+    }
+  }
+
+  /** Move a cold session to another workspace (same id; rewrite header cwd). */
+  async moveSession(request: MoveSessionRequest, signal: AbortSignal): Promise<MoveSessionResult> {
+    this.assertOwner()
+    signal.throwIfAborted()
+    try {
+      return await moveSessionNow({
+        ctx: this.ctx,
+        request,
+        signal,
+      })
+    } catch (error) {
+      if (signal.aborted) throw error
+      if (error instanceof SessionMoveError) {
+        this.ctx.logger.warn(`agent-enhancer moveSession failed: ${error.code} ${error.message}`)
+        throw new RemoteError('agent-enhancer/failed', error.message, {
+          code: sessionMoveRemoteCode(error.code),
+        })
+      }
+      const detail = error instanceof Error ? error.message : String(error)
+      this.ctx.logger.warn(`agent-enhancer moveSession failed: ${detail}`)
+      throw new RemoteError('agent-enhancer/failed', detail || 'Session move failed', {
+        code: 'SESSION_MOVE_FAILED',
       })
     }
   }
@@ -1635,6 +1699,27 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
+function sessionMoveRemoteCode(code: SessionMoveErrorCode): AuxiliaryErrorCode {
+  switch (code) {
+    case 'BUSY':
+      return 'SESSION_BUSY'
+    case 'OPEN':
+      return 'SESSION_OPEN'
+    case 'INVALID_ID':
+    case 'SAME_WORKSPACE':
+    case 'TARGET_MISSING':
+    case 'COLLISION':
+    case 'NOT_FOUND':
+    case 'UNSUPPORTED':
+    case 'FAILED':
+      return 'SESSION_MOVE_FAILED'
+    default: {
+      const _exhaustive: never = code
+      return _exhaustive
+    }
+  }
+}
+
 function fileEditRemoteError(error: unknown): RemoteError {
   if (error instanceof FileEditError) {
     return new RemoteError('agent-enhancer/failed', error.message, { code: error.code })
@@ -1708,6 +1793,7 @@ function readSettings(config: Config): EnhancerSettings {
     contextInspectEnabled: config.contextInspectEnabled.get(),
     usageEnabled: config.usageEnabled.get(),
     sessionDeleteEnabled: config.sessionDeleteEnabled.get(),
+    sessionMoveEnabled: config.sessionMoveEnabled.get(),
     fileEditEnabled: config.fileEditEnabled.get(),
     softPauseEnabled: config.softPauseEnabled.get(),
     runAlertsEnabled: config.runAlertsEnabled.get(),

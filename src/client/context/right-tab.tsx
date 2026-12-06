@@ -226,6 +226,8 @@ export function ContextInspectRightTab(props: ContextInspectRightTabProps) {
           case 'ROLLBACK_FAILED':
           case 'SESSION_BUSY':
           case 'SESSION_DELETE_FAILED':
+          case 'SESSION_MOVE_FAILED':
+          case 'SESSION_OPEN':
           case 'FILE_NOT_FOUND':
           case 'FILE_NOT_TEXT':
           case 'FILE_TOO_LARGE':
