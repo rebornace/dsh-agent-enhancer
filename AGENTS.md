@@ -2,7 +2,7 @@
 
 ## Iteration priority
 
-**0.6.1** targets Desktop **0.3.0-rc.1** (`>=0.3.0-rc.1 <0.4.0-0`). Yielded the in-plugin MCP connectors shell to official **Plugins → Connectors**; history keeps `Alt+R` search only (`↑↓` is official). Keep this plugin’s WeChat/Telegram/Feishu remote control. Context / usage / session-stats drill-down must find dialogs under `data-document-portal` as well as `body > [role=dialog]`. Prefer `npm publish` over `pnpm publish` for this package — `pnpm publish` has left staged-only versions (`0.5.3`, `0.6.0`) that block the same number.
+**0.6.x** targets Desktop **0.3.0-rc.1** (`>=0.3.0-rc.1 <0.4.0-0`). Yielded the in-plugin MCP connectors shell to official **Plugins → Connectors**; history keeps `Alt+R` search only (`↑↓` is official). Keep this plugin’s WeChat/Telegram/Feishu remote control. Context / usage / session-stats drill-down must find dialogs under `data-document-portal` as well as `body > [role=dialog]`.
 
 Post-`0.3.8` current P0 is **L7 browser agent**. **v1 main path is landed** (Playwright dedicated browser, `browser_*`, dialog approval, auto-launch, Settings hard-switch; MV3 bridge retired). **Mac platform path is landed** (Safari/WebKit menu + Auto sticky fallback; no Edge on Mac). Step-0 polish landed: real `tabId`, WebKit install hint, needsHuman a11y; chat quote yields to official Desktop. Multi-tab sidebar picker is landed. Skip official viewer URL mirror and sidebar window-reveal chrome (low practical value). Benchmark Cursor / Claude in Chrome. Background notes live in `docs/roadmap.md`, `docs/architecture/browser-agent-playwright.md` and `docs/architecture/browser-agent-browse-parity.md` — local-only files, not in git; read them on this machine, rebuild from the code if a fresh clone lacks them. Still deferred: Checkpoint/Rewind deep polish, approval UX parallel product, memory/prefs product, Computer Use on Windows. Do not ship a second “viewer-only” sidebar browser.
 
@@ -102,7 +102,19 @@ See: `docs/architecture/session-delete.md` (local-only).
 
 ## Publishing needs an explicit ask
 
-Shipping is a separate decision from building. **Never run `pnpm publish`, push a `v*` tag, or create a GitHub release unless the user asked for a release in that turn.** Finish the change, run `pnpm check`, and report the version you *would* publish (plus what changed); wait for a go-ahead. Batch related work into one release unless the user asks for separate ones — ten patch releases in two days is a process failure, not shipping speed, and published versions cannot be taken back cleanly.
+Shipping is a separate decision from building. **Never run `pnpm publish` / `npm publish`, push a `v*` tag, or create a GitHub release unless the user asked for a release in that turn.** Finish the change, run `pnpm check`, and report the version you *would* publish (plus what changed); wait for a go-ahead. Batch related work into one release unless the user asks for separate ones — ten patch releases in two days is a process failure, not shipping speed, and published versions cannot be taken back cleanly.
+
+### npm registry lag is not a failed publish
+
+This package is large (~4.5 MB tarball). After `npm publish` / `pnpm publish` prints success (or even a transient `409 … previously staged`), the version often **already landed** and only the public packument / CDN is slow to show it — minutes, not “failed”.
+
+**Do not** bump the version and publish again because `npm view` is still on the previous number, or because a retry returns `409 staged`. That burned duplicate near-identical releases (`0.5.3`/`0.5.4`, `0.6.0`/`0.6.1`).
+
+Before assuming failure or asking for OTP / bumping:
+
+1. Wait and re-check (`npm view <pkg> versions`, `curl` the exact version URL) for several minutes.
+2. Prefer one intentional version per ship. If a number already exists on the registry, **stop** — do not invent a +0.0.1 “rescue” release unless the user explicitly wants another number.
+3. Never write CHANGELOG notes that claim “staged only / failed to publish” unless the user confirmed the version is absent after a real wait.
 
 ## Docs policy
 
