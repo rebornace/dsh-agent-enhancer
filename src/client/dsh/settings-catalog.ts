@@ -20,7 +20,6 @@ export type FeatureLabelKey =
   | 'sessionMove'
   | 'fileEdit'
   | 'instructionsSkills'
-  | 'mcpConnectors'
   | 'webChatBridge'
   | 'browserAgent'
   | 'remoteControl'
@@ -39,7 +38,6 @@ export type FeatureDescriptionKey =
   | 'sessionMoveDescription'
   | 'fileEditDescription'
   | 'instructionsSkillsDescription'
-  | 'mcpConnectorsDescription'
   | 'webChatBridgeDescription'
   | 'browserAgentDescription'
   | 'remoteControlDescription'
@@ -145,12 +143,6 @@ export const SETTINGS_FEATURE_GROUPS: readonly SettingsFeatureGroup[] = [
         module: 'instructionsSkills',
         labelKey: 'instructionsSkills',
         descriptionKey: 'instructionsSkillsDescription',
-        modelFeature: null,
-      },
-      {
-        module: 'mcpConnectors',
-        labelKey: 'mcpConnectors',
-        descriptionKey: 'mcpConnectorsDescription',
         modelFeature: null,
       },
       {

@@ -1,4 +1,4 @@
-import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'

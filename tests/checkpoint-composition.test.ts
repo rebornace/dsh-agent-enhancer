@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { MessageId } from '@deepseek-ai/dsh-llm'
-import { SessionSeq, SessionStore } from '@deepseek-ai/dsh-session'
+import { SessionSeq } from '@deepseek-ai/dsh-session'
+import { createTestSession } from './session-fixture.ts'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -74,8 +75,28 @@ async function captureFixture(
   const workspaceRoot = await mkdtemp(join(directory, 'workspace-'))
   const ctx = new Context()
   contexts.push(ctx)
-  const sessions = new SessionStore(ctx)
-  const session = sessions.create('session-capture' as SessionId, { meta: { cwd: workspaceRoot } })
+  const session = createTestSession({
+    id: 'session-capture' as SessionId,
+    header: { cwd: workspaceRoot },
+  })
+  // 0.3 Session.fromData is detached: appends do not hit ctx session/event
+  // unless the session is store-entered. Mirror Desktop publication for capture.
+  const append = session.append.bind(session)
+  session.append = ((...args: unknown[]) => {
+    const before = Number(session.seq)
+    const result = Reflect.apply(append, session, args) as ReturnType<Session['append']>
+    for (let seq = before; seq < Number(session.seq); seq++) {
+      const event = session.eventAt(SessionSeq(seq))
+      if (event !== undefined) ctx.emit('session/event', session, event)
+    }
+    return result
+  }) as unknown as Session['append']
+  const sessions = {
+    get: () => session,
+    flush: async () => true,
+    list: () => [session],
+  }
+  ctx.provide('sessions', sessions as never)
   const agent = {
     id: session.id,
     session,

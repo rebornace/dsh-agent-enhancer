@@ -1,4 +1,4 @@
-import { MenuSurface } from '@deepseek-ai/dsh-client-ui-primitives'
+import { MenuSurface } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { blockingUnavailable } from '../../host/checkpoint/availability.ts'
 import type { CheckpointRollbackScope, CheckpointUnavailable } from '../../host/checkpoint/availability.ts'

@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import {
   IconTrashOutlineRegular,
   MenuItemButton,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { requestSessionDelete } from './store.ts'
 

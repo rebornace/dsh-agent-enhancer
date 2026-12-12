@@ -75,7 +75,7 @@ it('does not request prediction after an accepted disable before the mirror catc
     await Promise.resolve()
   })
 
-  const settings = registrations.find(entry => entry.name === 'settings.plugins.tab')
+  const settings = registrations.find(entry => entry.name === 'settings.section')
   const settingsForm = settings!.options.inject() as { form: ConfigForm<EnhancerSettings> }
   const t = ((key: string) => key) as AgentControlsProps['t']
   render(createElement(PluginSettings, { form: settingsForm.form, t }))

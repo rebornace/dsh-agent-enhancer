@@ -3,8 +3,8 @@
  * (`dsh-client-ui-sidebar-documentpreview` MarkdownBody → primitives MarkdownText).
  */
 import { useMemo } from 'react'
-import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives'
+import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import styles from '../styles.module.css'
 

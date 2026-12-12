@@ -65,6 +65,7 @@ import { ProviderBalanceChip } from './dsh/provider-balance-chip.tsx'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
 import { RollbackController } from './rollback/controller.ts'
 import type { RollbackRemote } from './rollback/controller.ts'
 import { SessionCutCache } from './rollback/cut-cache.ts'
@@ -109,7 +110,6 @@ import {
 } from './extra-folders/kind.ts'
 import { ExtraFoldersTab, ExtraFoldersTabTitle } from './extra-folders/tab.tsx'
 import { installInstructionsSkillsLeftNav } from './instructions-skills/left-nav.ts'
-import { installMcpConnectorsLeftNav } from './mcp-connectors/left-nav.ts'
 import { installWebChatBridgeLeftNav } from './web-chat-bridge/left-nav.ts'
 import { installCss } from './styles.module.css'
 
@@ -234,8 +234,10 @@ export function apply(ctx: Context): void {
       getRemote: () => agentEnhancerRemote,
     })
   )
-  ctx.effect(() => ctx.slots.inject('settings.plugins.tab', () => ctx.slots.register({
-    name: 'settings.plugins.tab', id: 'agent-enhancer', order: 120,
+  // Desktop 0.3: settings.plugins.tab removed; settings.section appears in Settings
+  // nav and on the Plugins page row for this bundle.
+  ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
+    name: 'settings.section', id: 'agent-enhancer', order: 120,
     label: () => t('settingsTitle'), locale: 'agent-enhancer',
     inject: () => ({ form }),
   }, SettingsTab)))
@@ -542,7 +544,6 @@ export function apply(ctx: Context): void {
     const fileEditEnabled = () => resolveSettings(form.getSnapshot().value).fileEditEnabled
     const browserAgentEnabled = () => resolveSettings(form.getSnapshot().value).browserAgentEnabled
     const instructionsSkillsEnabled = () => resolveSettings(form.getSnapshot().value).instructionsSkillsEnabled
-    const mcpConnectorsEnabled = () => resolveSettings(form.getSnapshot().value).mcpConnectorsEnabled
     const webChatBridgeEnabled = () => resolveSettings(form.getSnapshot().value).webChatBridgeEnabled
     const FileEditRightTab = (props: PropsRuntime<'sidebar.right.pane.tab'>) => createElement(FileEditTab, {
       ...props,
@@ -784,18 +785,6 @@ export function apply(ctx: Context): void {
         t: tContext,
         remote: () => agentEnhancerRemote,
         sidebarRight: () => mountedCtx.sidebarRight,
-      })
-      const unsubscribe = form.subscribe(() => nav.synchronize())
-      return () => {
-        unsubscribe()
-        nav.dispose()
-      }
-    })
-    mountedCtx.effect(() => {
-      const nav = installMcpConnectorsLeftNav(mountedCtx, {
-        enabled: mcpConnectorsEnabled,
-        t: tContext,
-        remote: () => agentEnhancerRemote,
       })
       const unsubscribe = form.subscribe(() => nav.synchronize())
       return () => {

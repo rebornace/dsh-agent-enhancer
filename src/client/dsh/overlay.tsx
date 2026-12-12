@@ -1,5 +1,5 @@
 import type { PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, Input, MenuSurface } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Input, MenuSurface } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { ChatSnapshot } from '@deepseek-ai/dsh-client-ui-chat/client'

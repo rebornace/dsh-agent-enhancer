@@ -4,9 +4,9 @@ import type {} from '@deepseek-ai/dsh-api-session-controller'
 import type {} from '@deepseek-ai/dsh-session-projection'
 import { BlockAssembler } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, LlmResolvedModelInfo } from '@deepseek-ai/dsh-llm'
-import { ReasoningEffortId } from '@deepseek-ai/dsh-llm/brand'
-import { appendPluginRecord } from '@deepseek-ai/dsh-session'
+import { ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionStore } from '@deepseek-ai/dsh-session'
+import { appendPluginRecord } from '@deepseek-ai/dsh-session-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   DEFAULT_AUXILIARY_MODEL,

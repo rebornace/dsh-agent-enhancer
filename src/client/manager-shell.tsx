@@ -4,7 +4,7 @@
  * Add sheet uses primitives `Modal` (body-portaled) so the mask covers the full window.
  */
 import type { ReactNode } from 'react'
-import { Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import styles from './styles.module.css'
 
 export function ManagerPage(props: {

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.6.0 - 2026-12-12
+
+适配 DeepSeek Harness Desktop **0.3.0-rc.1** 的里程碑：peer / 开发依赖切到 `>=0.3.0-rc.1 <0.4.0-0`，让出官方已覆盖的壳层，并修 0.3 弹层 Portal 带来的上下文钻取。
+
+### Changed
+
+- **宿主对齐 0.3.0-rc.1：** `engines.dsh`、peer 与 `@deepseek-ai/*` 开发依赖统一到该候选线；设置入口、模型目录、会话 API（含 `Session.fromData`）等按 0.3 源码差异改接，不再声称兼容 0.2.x。
+- **输入历史让给官方翻看：** 本插件只保留 `Alt+R` 搜索历史；`↑↓` 翻看交给 Desktop 自带行为。
+- **MCP 连接器壳层移除：** 不再在左侧栏提供本插件的「连接器」页与 `mcpConnectors` 开关；请用 Desktop **插件 → 连接器**（`@deepseek-ai/dsh-client-ui-connectors`）。功能页开关从十七项减为十六项。
+- **保留本插件远程控制：** 微信 / Telegram / 飞书仍走本插件「远程连接」页（Desktop 安装默认不挂官方 Web「远程连接」；实验 IM 包也不在 Desktop 默认安装里）。
+
+### Fixed
+
+- **上下文 / 用量 / 会话统计点行打不开右侧明细：** 0.3 把 Composer 浮层挂到 `body > [data-document-portal]`，旧选择器只找 `body > [role=dialog]`，点「系统提示词 / 工具定义 / 对话消息」等行没有反应。现已同时认 Portal 内外的 dialog。
+
+### Docs
+
+- README / 徽章 / CLI 安装示例改为 DSH `>=0.3.0-rc.1 <0.4.0-0`；工作区说明改为指向官方连接器。
+
 ## 0.5.4 - 2026-12-06
 
 ### Added

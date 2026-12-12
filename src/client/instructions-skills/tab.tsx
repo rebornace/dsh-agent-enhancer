@@ -15,7 +15,7 @@ import {
   IconSkillOutlineRegular,
   Input,
   classifyFileType,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { AuxiliaryError } from '../../errors.ts'
 import { skillScopeBucket } from '../../host/instructions-skills/scope.ts'
 import type {

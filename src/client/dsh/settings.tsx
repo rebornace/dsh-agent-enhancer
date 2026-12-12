@@ -1,6 +1,6 @@
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
-import type { ModelCatalog } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 import { Component, useEffect, useState, useSyncExternalStore } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 import { resolveSettings } from '../../config.ts'
@@ -24,10 +24,6 @@ import {
   skillsLeftNavPanellistSupported,
   subscribeSkillsLeftNavPanellist,
 } from '../instructions-skills/left-nav.ts'
-import {
-  mcpConnectorsLeftNavPanellistSupported,
-  subscribeMcpConnectorsLeftNavPanellist,
-} from '../mcp-connectors/left-nav.ts'
 import {
   subscribeWebChatBridgeLeftNavPanellist,
   webChatBridgeLeftNavPanellistSupported,
@@ -99,11 +95,6 @@ function PluginSettingsBody({ form, t, persist, loadCatalog, getRemote }: Plugin
   const skillsLeftNavSeatReady = useSyncExternalStore(
     subscribeSkillsLeftNavPanellist,
     skillsLeftNavPanellistSupported,
-    () => false,
-  )
-  const mcpConnectorsLeftNavSeatReady = useSyncExternalStore(
-    subscribeMcpConnectorsLeftNavPanellist,
-    mcpConnectorsLeftNavPanellistSupported,
     () => false,
   )
   const webChatBridgeLeftNavSeatReady = useSyncExternalStore(
@@ -433,10 +424,6 @@ function PluginSettingsBody({ form, t, persist, loadCatalog, getRemote }: Plugin
             if (module === 'instructionsSkills') {
               if (!settings.instructionsSkillsEnabled || skillsLeftNavSeatReady) return undefined
               return t('instructionsSkillsLeftNavUnsupported')
-            }
-            if (module === 'mcpConnectors') {
-              if (!settings.mcpConnectorsEnabled || mcpConnectorsLeftNavSeatReady) return undefined
-              return t('mcpConnectorsLeftNavUnsupported')
             }
             if (module === 'webChatBridge') {
               if (!settings.webChatBridgeEnabled || webChatBridgeLeftNavSeatReady) return undefined

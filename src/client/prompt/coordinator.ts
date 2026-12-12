@@ -269,8 +269,10 @@ export class Coordinator {
     if (key === 'tab' && this.mode.kind === 'prediction') return this.acceptPrediction()
     if (key === 'escape' && this.dismissTransient()) return true
     if (this.switches.history() && key === 'search') return this.openSearch()
-    if (this.switches.history() && key === 'up' && context.atFirstLine) return this.historyPrevious()
-    if (this.switches.history() && key === 'down' && context.atLastLine) return this.historyNext()
+    // ↑↓ draft recall belongs to official conversation input (`recallHistory`).
+    // We only keep Alt/Ctrl+R search; up/down move the search list when that dialog is open.
+    if (this.mode.kind === 'search' && key === 'up') return this.historyPrevious()
+    if (this.mode.kind === 'search' && key === 'down') return this.historyNext()
     if (key === 'enter' && this.mode.kind === 'search') return this.acceptSearchCandidate()
     return false
   }

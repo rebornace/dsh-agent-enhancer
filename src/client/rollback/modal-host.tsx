@@ -1,5 +1,5 @@
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { useEffect, useSyncExternalStore } from 'react'

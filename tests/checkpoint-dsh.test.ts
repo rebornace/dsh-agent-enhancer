@@ -1,26 +1,23 @@
 import { Context } from '@deepseek-ai/cordis'
 import { MessageId } from '@deepseek-ai/dsh-llm'
-import { Session, SESSION_FORMAT_VERSION, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DshCheckpointSessions } from '../src/host/checkpoint/dsh.ts'
+import { createTestSession } from './session-fixture.ts'
 
 const contexts: Context[] = []
 const sessionId = 'session-real' as SessionId
-// `Session.create` requires an absolute cwd, and "C:/…" is not absolute on Linux CI.
+// Session header cwd must be absolute; "C:/…" is not absolute on Linux CI.
 const workspaceRoot = resolve('/workspace/project')
 
 function fixture() {
   const ctx = new Context()
   contexts.push(ctx)
-  const session = Session.create(sessionId, [], {
-    version: SESSION_FORMAT_VERSION,
+  const session = createTestSession({
     id: sessionId,
-    createdAt: 0,
-    isSeeded: false,
-    cwd: workspaceRoot,
-  }, SessionLogOffset(0))
+    header: { cwd: workspaceRoot },
+  })
   session.append('turn/start', { turn: 1 })
   session.append('user/message', {
     id: MessageId('user-1'), role: 'user', source: { kind: 'user' },

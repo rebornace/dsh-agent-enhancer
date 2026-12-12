@@ -5,7 +5,8 @@ import type {
   LlmCallConfig,
   StreamChunk,
 } from '@deepseek-ai/dsh-llm'
-import { appendPluginRecord, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { appendPluginRecord } from '@deepseek-ai/dsh-session-store'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuxiliaryError } from '../src/errors.ts'
 import { AUTO_MODEL, AUTO_PROVIDER } from '../src/host/auto-route/sentinel.ts'
@@ -13,8 +14,8 @@ import { setSessionResolvedRouteForSession } from '../src/host/auto-route/sessio
 import { AuxiliaryModels } from '../src/host/model.ts'
 import type { OptimizeRequest, PredictRequest } from '../src/host/types.ts'
 
-vi.mock('@deepseek-ai/dsh-session', async importOriginal => ({
-  ...await importOriginal<typeof import('@deepseek-ai/dsh-session')>(),
+vi.mock('@deepseek-ai/dsh-session-store', async importOriginal => ({
+  ...await importOriginal<typeof import('@deepseek-ai/dsh-session-store')>(),
   appendPluginRecord: vi.fn(),
 }))
 

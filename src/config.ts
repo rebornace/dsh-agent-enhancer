@@ -3,7 +3,7 @@ import type { AutoRouteMap } from './host/auto-route/types.ts'
 
 export const MODULES = [
   'history', 'optimize', 'predict', 'quote', 'rollback', 'softPause', 'runAlerts', 'contextInspect', 'usage',
-  'sessionDelete', 'sessionMove', 'fileEdit', 'instructionsSkills', 'mcpConnectors', 'webChatBridge', 'browserAgent',
+  'sessionDelete', 'sessionMove', 'fileEdit', 'instructionsSkills', 'webChatBridge', 'browserAgent',
   'remoteControl',
 ] as const
 export type ModuleName = typeof MODULES[number]
@@ -229,7 +229,6 @@ export const DEFAULT_SETTINGS: EnhancerSettings = {
   browserAgentUnattendedActions: BROWSER_AGENT_UNATTENDED.actions.default,
   webChatBridgeEnabled: true,
   instructionsSkillsEnabled: true,
-  mcpConnectorsEnabled: true,
   remoteControlEnabled: true,
   remoteWeixinEnabled: true,
   remoteTelegramEnabled: true,
@@ -286,7 +285,6 @@ export function resolveSettings(value: Partial<EnhancerSettings> | undefined): E
     browserAgentUnattendedActions: resolveBrowserAgentUnattendedActions(value?.browserAgentUnattendedActions),
     webChatBridgeEnabled: value?.webChatBridgeEnabled ?? true,
     instructionsSkillsEnabled: value?.instructionsSkillsEnabled ?? true,
-    mcpConnectorsEnabled: value?.mcpConnectorsEnabled ?? true,
     remoteControlEnabled: value?.remoteControlEnabled ?? true,
     remoteWeixinEnabled: value?.remoteWeixinEnabled ?? true,
     remoteTelegramEnabled: value?.remoteTelegramEnabled ?? true,

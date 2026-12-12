@@ -1,5 +1,5 @@
-import type { IconProps } from '@deepseek-ai/dsh-client-ui-primitives'
-import { IconSkillOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { IconProps } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconSkillOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 
 /** Official skill glyph — peer of guide artwork sizing (default 36). */
 export function InstructionsSkillsGuideIcon(props: IconProps) {

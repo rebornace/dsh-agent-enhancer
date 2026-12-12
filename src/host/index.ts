@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import type { ModelCatalog } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 import { RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-typert-registry'
 import {
@@ -144,43 +144,6 @@ import {
   uninstallSkillNow,
   updateSkillFromGitNow,
 } from './instructions-skills/io.ts'
-import {
-  importMcpJsonNow,
-  installMcpFromGitNow,
-  installMcpFromNpxNow,
-  listMcpConnectorToolsNow,
-  listMcpConnectorsNow,
-  probeMcpConnectorNow,
-  restartMcpConnectorNow,
-  setMcpConnectorEnabledNow,
-  uninstallMcpConnectorNow,
-  upsertMcpConnectorNow,
-} from './mcp-connectors/io.ts'
-import type { McpConnectorsHost } from './mcp-connectors/io.ts'
-import { createMcpConnectorsStore } from './mcp-connectors/store.ts'
-import { McpConnectorRuntime } from './mcp-connectors/runtime.ts'
-import { mcpConnectorsRoot } from './mcp-connectors/paths.ts'
-import type {
-  ImportMcpJsonRequest,
-  ImportMcpJsonResult,
-  InstallMcpFromGitRequest,
-  InstallMcpFromGitResult,
-  InstallMcpFromNpxRequest,
-  InstallMcpFromNpxResult,
-  ListMcpConnectorToolsRequest,
-  ListMcpConnectorToolsResult,
-  McpConnectorsSnapshot,
-  ProbeMcpConnectorRequest,
-  ProbeMcpConnectorResult,
-  RestartMcpConnectorRequest,
-  RestartMcpConnectorResult,
-  SetMcpConnectorEnabledRequest,
-  SetMcpConnectorEnabledResult,
-  UninstallMcpConnectorRequest,
-  UninstallMcpConnectorResult,
-  UpsertMcpConnectorRequest,
-  UpsertMcpConnectorResult,
-} from './mcp-connectors/types.ts'
 import type {
   CreateWorkspaceAgentsRequest,
   CreateWorkspaceAgentsResult,
@@ -332,7 +295,6 @@ export const Config = z.object({
   remoteTelegramEnabled: z.boolean().default(true).volatile(),
   remoteFeishuEnabled: z.boolean().default(true).volatile(),
   instructionsSkillsEnabled: z.boolean().default(true).volatile(),
-  mcpConnectorsEnabled: z.boolean().default(true).volatile(),
   // Empty provider/model = follow the current Desktop session model.
   optimizeProvider: z.string().default('').volatile(),
   optimizeModel: z.string().default('').volatile(),
@@ -395,7 +357,6 @@ export class AgentEnhancerService extends TypertRemoteService {
     private readonly softPause: SoftPauseGate = new SoftPauseGate(),
     private readonly softPauseEnabled: () => boolean = () => true,
     private readonly installLedgerRoot: string | undefined = undefined,
-    private readonly mcpHost: McpConnectorsHost | null = null,
     private readonly browserAgent: BrowserAgentRuntime | null = null,
     private readonly browserAgentSettings: () => {
       readonly enabled: boolean
@@ -496,15 +457,6 @@ export class AgentEnhancerService extends TypertRemoteService {
       audit: [...(this.browserAgent?.sessions.recentAudit(12) ?? [])],
       profileDir: this.browserAgent?.activeProfileDir() ?? this.browserAgentProfileDir,
     }
-  }
-
-  private requireMcpHost(): McpConnectorsHost {
-    if (this.mcpHost === null) {
-      throw new RemoteError('agent-enhancer/failed', 'MCP connectors host is unavailable', {
-        code: 'FILE_EDIT_FAILED',
-      })
-    }
-    return this.mcpHost
   }
 
   private extraRootsForSession(sessionId: SessionId): readonly string[] {
@@ -1147,146 +1099,6 @@ export class AgentEnhancerService extends TypertRemoteService {
     }
   }
 
-  async listMcpConnectors(
-    _request: Record<string, never>,
-    signal: AbortSignal,
-  ): Promise<McpConnectorsSnapshot> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await listMcpConnectorsNow(this.requireMcpHost())
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw instructionsSkillsRemoteError(error)
-    }
-  }
-
-  async upsertMcpConnector(
-    request: UpsertMcpConnectorRequest,
-    signal: AbortSignal,
-  ): Promise<UpsertMcpConnectorResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await upsertMcpConnectorNow(this.requireMcpHost(), request)
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw instructionsSkillsRemoteError(error)
-    }
-  }
-
-  async setMcpConnectorEnabled(
-    request: SetMcpConnectorEnabledRequest,
-    signal: AbortSignal,
-  ): Promise<SetMcpConnectorEnabledResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await setMcpConnectorEnabledNow(this.requireMcpHost(), request)
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw instructionsSkillsRemoteError(error)
-    }
-  }
-
-  async uninstallMcpConnector(
-    request: UninstallMcpConnectorRequest,
-    signal: AbortSignal,
-  ): Promise<UninstallMcpConnectorResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await uninstallMcpConnectorNow(this.requireMcpHost(), request)
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw instructionsSkillsRemoteError(error)
-    }
-  }
-
-  async installMcpFromNpx(
-    request: InstallMcpFromNpxRequest,
-    signal: AbortSignal,
-  ): Promise<InstallMcpFromNpxResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await installMcpFromNpxNow(this.requireMcpHost(), request)
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw instructionsSkillsRemoteError(error)
-    }
-  }
-
-  async installMcpFromGit(
-    request: InstallMcpFromGitRequest,
-    signal: AbortSignal,
-  ): Promise<InstallMcpFromGitResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await installMcpFromGitNow(this.requireMcpHost(), request, signal)
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw instructionsSkillsRemoteError(error)
-    }
-  }
-
-  async importMcpJson(
-    request: ImportMcpJsonRequest,
-    signal: AbortSignal,
-  ): Promise<ImportMcpJsonResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await importMcpJsonNow(this.requireMcpHost(), request)
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw instructionsSkillsRemoteError(error)
-    }
-  }
-
-  async restartMcpConnector(
-    request: RestartMcpConnectorRequest,
-    signal: AbortSignal,
-  ): Promise<RestartMcpConnectorResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await restartMcpConnectorNow(this.requireMcpHost(), request)
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw instructionsSkillsRemoteError(error)
-    }
-  }
-
-  async probeMcpConnector(
-    request: ProbeMcpConnectorRequest,
-    signal: AbortSignal,
-  ): Promise<ProbeMcpConnectorResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await probeMcpConnectorNow(this.requireMcpHost(), request, signal)
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw instructionsSkillsRemoteError(error)
-    }
-  }
-
-  async listMcpConnectorTools(
-    request: ListMcpConnectorToolsRequest,
-    signal: AbortSignal,
-  ): Promise<ListMcpConnectorToolsResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return listMcpConnectorToolsNow(this.requireMcpHost(), request)
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw instructionsSkillsRemoteError(error)
-    }
-  }
-
   /** Soft-pause gate snapshot for the latest-user-bubble Pause / Resume control. */
   async softPauseSnapshot(request: SoftPauseSnapshotRequest): Promise<SoftPauseState> {
     this.assertOwner()
@@ -1811,7 +1623,6 @@ function readSettings(config: Config): EnhancerSettings {
     remoteTelegramEnabled: config.remoteTelegramEnabled.get(),
     remoteFeishuEnabled: config.remoteFeishuEnabled.get(),
     instructionsSkillsEnabled: config.instructionsSkillsEnabled.get(),
-    mcpConnectorsEnabled: config.mcpConnectorsEnabled.get(),
     optimizeProvider: config.optimizeProvider.get(),
     optimizeModel: config.optimizeModel.get(),
     optimizeReasoningEffort: config.optimizeReasoningEffort.get(),
@@ -1888,14 +1699,6 @@ export function apply(ctx: Context, config: Config): void {
   sessionCleanup.register(createContextExcludeCleaner(join(storageRoot, '..')))
   const extraFoldersStore = createExtraFoldersStore(join(storageRoot, '..', 'extra-folders'))
   const softPauseGate = new SoftPauseGate()
-  const mcpStore = createMcpConnectorsStore(mcpConnectorsRoot(pluginDataPackageRoot))
-  const mcpRuntime = new McpConnectorRuntime(ctx, mcpStore)
-  mcpRuntime.setFeatureEnabled(settings().mcpConnectorsEnabled)
-  const mcpHost: McpConnectorsHost = { ctx, store: mcpStore, runtime: mcpRuntime }
-  void mcpRuntime.sync().catch(error => {
-    const detail = error instanceof Error ? error.message : String(error)
-    ctx.logger.warn(`agent-enhancer: initial MCP connector sync failed: ${detail}`)
-  })
   const browserAgentProfileDir = defaultBrowserAgentProfileDir(pluginDataPackageRoot)
   // Cordis volatile updates: apply()'s `config` getters can lag. Keep a live
   // mirror from resolvedConfig (never re-read stale apply config after next()).
@@ -2001,7 +1804,6 @@ export function apply(ctx: Context, config: Config): void {
     softPauseGate,
     () => settings().softPauseEnabled,
     pluginDataPackageRoot,
-    mcpHost,
     browserAgent,
     () => ({
       enabled: browserAgentLive.enabled,
@@ -2018,12 +1820,6 @@ export function apply(ctx: Context, config: Config): void {
   ctx.effect(() => {
     const unsubscribe = ctx.on('internal/update', (resolvedConfig, next) => {
       const cfg = resolvedConfig as Config
-      const enabled = cfg.mcpConnectorsEnabled.get()
-      mcpRuntime.setFeatureEnabled(enabled)
-      void mcpRuntime.sync().catch(error => {
-        const detail = error instanceof Error ? error.message : String(error)
-        ctx.logger.warn(`agent-enhancer: MCP connector sync after settings update failed: ${detail}`)
-      })
       const prevBrowser = browserAgentLive.browser
       browserAgentLive.enabled = cfg.browserAgentEnabled.get()
       browserAgentLive.browser = hostBrowserPreference(cfg.browserAgentBrowser.get())
@@ -2048,7 +1844,6 @@ export function apply(ctx: Context, config: Config): void {
     })
     return async () => {
       unsubscribe()
-      await mcpRuntime.disposeAll()
       await browserAgent.dispose()
       remoteHub.stop()
     }

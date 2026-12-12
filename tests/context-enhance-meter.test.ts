@@ -15,7 +15,7 @@ function mountComposerDock(): HTMLElement {
   return dock
 }
 
-function mountContextPanel(): { panel: HTMLElement, rows: HTMLElement[] } {
+function mountContextPanel(viaDocumentPortal = false): { panel: HTMLElement, rows: HTMLElement[] } {
   mountComposerDock()
   const panel = document.createElement('div')
   panel.setAttribute('role', 'dialog')
@@ -31,7 +31,15 @@ function mountContextPanel(): { panel: HTMLElement, rows: HTMLElement[] } {
     return row
   })
   panel.append(dl)
-  document.body.append(panel)
+  if (viaDocumentPortal) {
+    const portal = document.createElement('div')
+    portal.setAttribute('data-document-portal', '')
+    portal.style.display = 'contents'
+    portal.append(panel)
+    document.body.append(portal)
+  } else {
+    document.body.append(panel)
+  }
   return { panel, rows }
 }
 
@@ -92,6 +100,26 @@ describe('installContextMeterEnhance', () => {
     rows[2]?.click()
     expect(open).toHaveBeenCalledWith('messages')
     expect(panel.querySelector('[data-agent-enhancer-usage]')).toBeNull()
+    dispose()
+  })
+
+  it('finds the 0.3 document-portal ContextMeter panel', () => {
+    const { panel, rows } = mountContextPanel(true)
+    const open = vi.fn()
+    const dispose = installContextMeterEnhance({
+      enabled: () => true,
+      sessionId: () => 's1',
+      open,
+      t: (key, params) => {
+        if (key.startsWith('contextInspectCategory_')) return key.slice('contextInspectCategory_'.length)
+        if (key === 'contextInspectOpenCategory') return `open ${params?.category}`
+        return key
+      },
+    })
+
+    expect(panel.getAttribute('data-agent-enhancer-context')).toBe('1')
+    rows[0]?.click()
+    expect(open).toHaveBeenCalledWith('system')
     dispose()
   })
 })

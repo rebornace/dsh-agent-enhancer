@@ -9,7 +9,7 @@ import {
   IconPlusOutlineRegular,
   PathLabel,
   classifyFileType,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { AuxiliaryError } from '../../errors.ts'
 import type {
   ExtraFolderEntry,

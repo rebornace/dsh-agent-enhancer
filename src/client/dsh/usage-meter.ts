@@ -35,7 +35,10 @@ export function findOpenTokenUsagePanel(): HTMLElement | null {
   if (!(dock instanceof HTMLElement)) return null
   const triggers = dock.querySelectorAll('button[aria-haspopup="dialog"][aria-expanded="true"]')
   if (triggers.length === 0) return null
-  const dialogs = document.querySelectorAll<HTMLElement>('body > [role="dialog"]')
+  // 0.3 composer popovers mount under `body > [data-document-portal]`.
+  const dialogs = document.querySelectorAll<HTMLElement>(
+    '[data-document-portal] [role="dialog"], body > [role="dialog"]',
+  )
   for (let index = dialogs.length - 1; index >= 0; index -= 1) {
     const dialog = dialogs[index]
     if (dialog === undefined) continue

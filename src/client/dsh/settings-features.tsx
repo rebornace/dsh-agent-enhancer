@@ -5,7 +5,7 @@ import {
   IconChevronRightOutlineRegular,
   IconChevronUpOutlineRegular,
   Switch,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useState } from 'react'
 import {
   BROWSER_AGENT_IDLE_CLOSE,

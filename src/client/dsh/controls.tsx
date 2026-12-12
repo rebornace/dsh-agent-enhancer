@@ -1,5 +1,5 @@
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useSyncExternalStore } from 'react'
 import type { PromptSession } from '../prompt/session.ts'
 import styles from '../styles.module.css'

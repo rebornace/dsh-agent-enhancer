@@ -2,7 +2,7 @@ import {
   IconPauseOutlineRegular,
   IconPlayOutlineRegular,
   Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { useSyncExternalStore } from 'react'
 import styles from '../styles.module.css'

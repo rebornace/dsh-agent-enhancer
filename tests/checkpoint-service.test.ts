@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { MessageId, ToolCallId } from '@deepseek-ai/dsh-llm'
-import { SESSION_FORMAT_VERSION, Session, SessionId, SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
+import { SESSION_FORMAT_VERSION, SessionId, SessionSeq } from '@deepseek-ai/dsh-session'
+import type { Session } from '@deepseek-ai/dsh-session'
 import type { SessionEvent } from '@deepseek-ai/dsh-session/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createTestSession } from './session-fixture.ts'
 import { applyCheckpointRollback, CheckpointRollbackRemoteService, checkpointHostContribution } from '../src/host/index.ts'
 import { checkpointRemoteInfo, checkpointRollbackRequestSchema } from '../src/host/rpc.ts'
 import { CheckpointFiles } from '../src/host/checkpoint/files.ts'
@@ -50,13 +52,10 @@ function fileCheckpoint(
 }
 
 function makeSession(origin?: 'subagent'): Session {
-  return Session.create(sessionId, [], {
-    version: SESSION_FORMAT_VERSION,
+  return createTestSession({
     id: sessionId,
-    createdAt: 0,
-    isSeeded: false,
-    ...(origin === undefined ? {} : { origin }),
-  }, SessionLogOffset(0))
+    header: origin === undefined ? {} : { origin },
+  })
 }
 
 function appendSystem(session: Session): void {
@@ -169,7 +168,8 @@ function checkpoint(overrides: Partial<Checkpoint> = {}): Checkpoint {
     sessionId,
     session: { format: SESSION_FORMAT_VERSION, preset: null },
     turn: 2,
-    atSeq: 5,
+    // cutSeq / atSeq pin: turn-2 start is seq 5 without a leading end-seed (system@0).
+    atSeq: 4,
     prompt: 'second prompt',
     createdAt: 100,
     stage: 'committed',
@@ -281,21 +281,21 @@ describe('CheckpointRollbackService preview', () => {
     const h = harness()
     await seedCheckpoint(h)
     expect(h.adapter.readEvents().map(event => [event.seq, event.type])).toEqual([
-      [0, 'session/end-seed'], [1, 'system/message'], [2, 'turn/start'], [3, 'user/message'], [4, 'assistant/message'],
-      [5, 'turn/end'], [6, 'turn/start'], [7, 'user/message'], [8, 'assistant/message'], [9, 'turn/end'],
-      [10, 'turn/start'], [11, 'user/message'], [12, 'assistant/message'], [13, 'turn/end'],
+      [0, 'system/message'], [1, 'turn/start'], [2, 'user/message'], [3, 'assistant/message'],
+      [4, 'turn/end'], [5, 'turn/start'], [6, 'user/message'], [7, 'assistant/message'], [8, 'turn/end'],
+      [9, 'turn/start'], [10, 'user/message'], [11, 'assistant/message'], [12, 'turn/end'],
     ])
-    expect(h.session.surface.nodes).toEqual([1, 3, 4, 7, 8, 11, 12])
+    expect(h.session.surface.nodes).toEqual([0, 2, 3, 6, 7, 10, 11])
 
     const first = await h.service.preview({ sessionId, turn: 2 })
     expect(first).toMatchObject({
       sessionId,
       turn: 2,
       messages: [
-        { seq: 7, type: 'user/message', text: 'second prompt' },
-        { seq: 8, type: 'assistant/message', text: 'second answer' },
-        { seq: 11, type: 'user/message', text: 'third prompt' },
-        { seq: 12, type: 'assistant/message', text: 'third answer' },
+        { seq: 6, type: 'user/message', text: 'second prompt' },
+        { seq: 7, type: 'assistant/message', text: 'second answer' },
+        { seq: 10, type: 'user/message', text: 'third prompt' },
+        { seq: 11, type: 'assistant/message', text: 'third answer' },
       ],
       files: [{ path: 'file.txt', change: 'modify' }],
       conflicts: [],
@@ -527,8 +527,8 @@ describe('CheckpointRollbackService preview', () => {
         source: { kind: 'checkpoint-rollback', form: 'notice', summary: 'Foreign compaction fixture' },
       },
     }, {
-      surfaceOp: { op: 'replace', startSeq: SessionSeq(7), endSeq: SessionSeq(8) },
-      sourceEventSeqs: [SessionSeq(7), SessionSeq(8)],
+      surfaceOp: { op: 'replace', startSeq: SessionSeq(6), endSeq: SessionSeq(7) },
+      sourceEventSeqs: [SessionSeq(6), SessionSeq(7)],
     })
     await expect(compacted.service.preview({ sessionId, turn: 2 }))
       .resolves.toMatchObject({ unavailable: expect.arrayContaining(['compacted-surface']) })
@@ -649,9 +649,10 @@ describe('CheckpointRollbackService execute', () => {
     expect(result).toEqual({ sessionId, turn: 2, draft: 'second prompt' })
     await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('before')
     const cut = await h.cuts.get(sessionId)
+    // cutSeq = turn/start.seq - 1; with system@0 and 4 events/turn, turn 2 starts at 5 → 4.
     expect(cut).toMatchObject({
       hideTurnsFrom: 2,
-      cutSeq: 5,
+      cutSeq: 4,
       draftPrompt: 'second prompt',
       scope: 'conversation-and-files',
     })
@@ -758,7 +759,8 @@ describe('CheckpointRollbackService execute', () => {
 
     await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('original')
     const cut = await h.cuts.get(sessionId)
-    expect(cut).toMatchObject({ hideTurnsFrom: 1, cutSeq: 1 })
+    // turn 1 starts at seq 1 (after system@0) → cutSeq 0 on a detached 0.3 log.
+    expect(cut).toMatchObject({ hideTurnsFrom: 1, cutSeq: 0 })
     expect(cut?.previous).toMatchObject({ hideTurnsFrom: 2 })
     expect(deriveMessagesWithCut(h.session, cut).map(message => message.id)).toEqual(['system'])
     await expect(h.store.recoverJournal()).resolves.toEqual([])
@@ -1321,7 +1323,7 @@ describe('CheckpointRollbackService summaries', () => {
     await h.store.save(checkpoint({
       id: 'checkpoint-3',
       turn: 3,
-      atSeq: 9,
+      atSeq: 8,
       coverage: 'partial',
       gaps: [{ type: 'workspace', reason: 'capture-failed' }],
       files: [],

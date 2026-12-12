@@ -1,7 +1,7 @@
 import type { TurnLocation } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import {
   Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { useSyncExternalStore } from 'react'
 import { TimelineIcon, UndoIcon } from '../dsh/icons.tsx'

@@ -22,7 +22,11 @@ export function findOpenContextMeterPanel(): HTMLElement | null {
   if (!(dock instanceof HTMLElement)) return null
   const trigger = dock.querySelector('button[aria-haspopup="dialog"][aria-expanded="true"]')
   if (!(trigger instanceof HTMLElement)) return null
-  const dialogs = document.querySelectorAll<HTMLElement>('body > [role="dialog"]')
+  // 0.3 ContextMeter portals into `body > [data-document-portal]` (display:contents),
+  // so the dialog is no longer a direct `body > [role=dialog]` child.
+  const dialogs = document.querySelectorAll<HTMLElement>(
+    '[data-document-portal] [role="dialog"], body > [role="dialog"]',
+  )
   for (let index = dialogs.length - 1; index >= 0; index -= 1) {
     const dialog = dialogs[index]
     if (dialog === undefined) continue

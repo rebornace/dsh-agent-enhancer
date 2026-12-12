@@ -54,7 +54,6 @@ describe('composer configuration and Remote metadata', () => {
     expect(Config.dict!.webChatBridgeEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.remoteControlEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.instructionsSkillsEnabled?.meta.volatile).toBe(true)
-    expect(Config.dict!.mcpConnectorsEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.optimizeProvider?.meta.volatile).toBe(true)
     expect(Config.dict!.optimizeModel?.meta.volatile).toBe(true)
     expect(Config.dict!.optimizeReasoningEffort?.meta.volatile).toBe(true)
@@ -89,7 +88,6 @@ describe('composer configuration and Remote metadata', () => {
       remoteTelegramEnabled: true,
       remoteFeishuEnabled: true,
       instructionsSkillsEnabled: true,
-      mcpConnectorsEnabled: true,
       optimizeProvider: '',
       optimizeModel: '',
       optimizeReasoningEffort: '',
@@ -140,7 +138,6 @@ describe('composer configuration and Remote metadata', () => {
       remoteTelegramEnabled: true,
       remoteFeishuEnabled: true,
       instructionsSkillsEnabled: false,
-      mcpConnectorsEnabled: false,
       optimizeProvider: 'deepseek',
       optimizeModel: 'deepseek-chat',
       optimizeReasoningEffort: 'low',
@@ -177,7 +174,6 @@ describe('composer configuration and Remote metadata', () => {
       remoteTelegramEnabled: true,
       remoteFeishuEnabled: true,
       instructionsSkillsEnabled: false,
-      mcpConnectorsEnabled: false,
       optimizeProvider: 'deepseek',
       optimizeModel: 'deepseek-chat',
       optimizeReasoningEffort: 'low',
@@ -209,7 +205,6 @@ describe('composer configuration and Remote metadata', () => {
       'webChatBridgeEnabled',
       'remoteControlEnabled', 'remoteWeixinEnabled', 'remoteTelegramEnabled', 'remoteFeishuEnabled',
       'instructionsSkillsEnabled',
-      'mcpConnectorsEnabled',
       'optimizeProvider', 'optimizeModel', 'optimizeReasoningEffort',
       'predictProvider', 'predictModel', 'predictReasoningEffort',
       'compactProvider', 'compactModel', 'compactReasoningEffort',
@@ -278,14 +273,6 @@ describe('composer configuration and Remote metadata', () => {
     expect(byMethod.browserAgentSelectTab).toMatchObject({
       namespace: 'agentEnhancer',
       implementation: 'browserAgentSelectTab',
-    })
-    expect(byMethod.restartMcpConnector).toMatchObject({
-      namespace: 'agentEnhancer',
-      implementation: 'restartMcpConnector',
-    })
-    expect(byMethod.probeMcpConnector).toMatchObject({
-      namespace: 'agentEnhancer',
-      implementation: 'probeMcpConnector',
     })
     expect(byMethod.listInstructionsSkills).toMatchObject({
       namespace: 'agentEnhancer',

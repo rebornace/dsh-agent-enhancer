@@ -18,7 +18,7 @@ import { PluginSettings } from '../src/client/dsh/settings.tsx'
 import { UsagePanel } from '../src/client/dsh/usage-panel.tsx'
 import { ProviderBalanceChip } from '../src/client/dsh/provider-balance-chip.tsx'
 import type { ConfigForm, ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
-import type { ModelCatalog } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 import { resolveSettings } from '../src/config.ts'
 import type { EnhancerSettings } from '../src/config.ts'
 import type { UsageRange, UsageSummary } from '../src/host/usage/types.ts'
@@ -43,7 +43,7 @@ const translations: Record<string, string> = {
   settingsTitle: 'Agent Enhance',
   settingsSubtitle: 'Toggle input helpers as needed',
   history: 'Prompt history',
-  historyDescription: '↑↓ revisit sent prompts; Alt+R to search (Ctrl+R in compatible environments)',
+  historyDescription: 'Alt+R to search sent prompts (Ctrl+R in compatible environments); ↑↓ browse stays with the official composer',
   optimizeDescription: 'Optimize the draft or selection, with one-click undo',
   predict: 'Next-prompt prediction',
   predictDescription: 'One suggestion after a reply; Tab to accept',
@@ -164,9 +164,6 @@ const translations: Record<string, string> = {
   instructionsSkills: 'Skills',
   instructionsSkillsDescription: 'Install from GitHub or Zip into ~/.agents/skills; invoke with /; entry lives in the left nav (requires Desktop sidebar.panellist)',
   instructionsSkillsLeftNavUnsupported: 'This Desktop build has no left Skills entry (sidebar.panellist missing). Upgrade Desktop or confirm the feature toggle is on',
-  mcpConnectors: 'Connectors',
-  mcpConnectorsDescription: 'Add and manage MCP via mcp.json; left-nav entry',
-  mcpConnectorsLeftNavUnsupported: 'This Desktop build has no left Connectors entry (sidebar.panellist missing). Upgrade Desktop or confirm the feature toggle is on',
   webChatBridge: 'Web chat bridge',
   webChatBridgeDescription: 'Embed official web chat; import rendered capture or export into workspace sessions',
   browserAgent: 'Browser agent',
@@ -1015,10 +1012,13 @@ describe('AgentOverlay prompt history search', () => {
     expect(persists()).toBe(2)
   })
 
-  it('invalidates pure history when a pointer opens an official menu without stealing events', () => {
+  it('leaves ↑↓ draft recall to the official composer and still dismisses search when an official menu opens', () => {
     const { root, refreshInput } = setup()
-    expect(fireEvent.keyDown(root, { key: 'ArrowUp', code: 'ArrowUp' })).toBe(false)
-    expect(root.textContent).toBe('Other prompt')
+    // ArrowUp must not be consumed — official `recallHistory` owns ↑↓ browsing.
+    expect(fireEvent.keyDown(root, { key: 'ArrowUp', code: 'ArrowUp' })).toBe(true)
+    expect(root.textContent).toBe('original draft')
+    fireEvent.keyDown(root, { key: 'r', code: 'KeyR', ctrlKey: true })
+    expect(screen.getByRole('dialog', { name: 'Prompt history' })).toBeTruthy()
     refreshInput()
     const trigger = document.createElement('button')
     document.body.append(trigger)
@@ -1032,8 +1032,8 @@ describe('AgentOverlay prompt history search', () => {
     expect(fireEvent.pointerDown(trigger)).toBe(true)
     expect(screen.getByRole('menu')).toBeTruthy()
     screen.getByRole('menu').remove()
-    expect(fireEvent.keyDown(root, { key: 'Escape', code: 'Escape' })).toBe(true)
-    expect(root.textContent).toBe('Other prompt')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(root.textContent).toBe('original draft')
   })
 
   it('disables all history keys without losing the draft and restores them on re-enable', () => {
@@ -1072,10 +1072,10 @@ describe('AgentOverlay prompt history search', () => {
 })
 
 describe('PluginSettings', () => {
-  it('renders seventeen module switches on the Features tab by default', () => {
+  it('renders sixteen module switches on the Features tab by default', () => {
     settingsHarness()
     expect(screen.getByText('Toggle input helpers as needed')).toBeTruthy()
-    expect(screen.getByText('↑↓ revisit sent prompts; Alt+R to search (Ctrl+R in compatible environments)')).toBeTruthy()
+    expect(screen.getByText('Alt+R to search sent prompts (Ctrl+R in compatible environments); ↑↓ browse stays with the official composer')).toBeTruthy()
     expect(screen.getByText('Optimize the draft or selection, with one-click undo')).toBeTruthy()
     expect(screen.getByText('One suggestion after a reply; Tab to accept')).toBeTruthy()
     expect(screen.getByText('Select text in chat, file preview, editor, or terminal to insert a quote chip (no model call)')).toBeTruthy()
@@ -1089,11 +1089,11 @@ describe('PluginSettings', () => {
     expect(screen.getByText(translations.sessionMoveDescription!)).toBeTruthy()
     expect(screen.getByText(translations.browserAgentDescription!)).toBeTruthy()
     expect(screen.getByText(translations.remoteControlDescription!)).toBeTruthy()
-    expect(screen.getAllByRole('switch')).toHaveLength(17)
+    expect(screen.getAllByRole('switch')).toHaveLength(16)
     expect(screen.getAllByRole('switch').map(item => item.getAttribute('aria-label'))).toEqual([
       'Prompt history', 'Optimize prompt', 'Next-prompt prediction', 'Select to quote', 'Conversation and file rollback', 'Soft pause',
       'Run alerts',
-      'Context details', 'Model bill', 'Delete session', 'Move to workspace', 'Edit files', 'Skills', 'Connectors', 'Web chat bridge',
+      'Context details', 'Model bill', 'Delete session', 'Move to workspace', 'Edit files', 'Skills', 'Web chat bridge',
       'Browser agent',
       'Remote control',
     ])
@@ -1108,7 +1108,6 @@ describe('PluginSettings', () => {
     expect(screen.getByRole('switch', { name: 'Delete session' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('switch', { name: 'Move to workspace' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByText(translations.instructionsSkillsLeftNavUnsupported!)).toBeTruthy()
-    expect(screen.getByText(translations.mcpConnectorsLeftNavUnsupported!)).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'About' }))
     expect(screen.getByText(translations.rollbackBoundary!)).toBeTruthy()
     expect(screen.getByText(translations.privacy!)).toBeTruthy()
@@ -1495,7 +1494,7 @@ describe('CoexistenceHints', () => {
     expect(store.getSnapshot()).toEqual(['optimize', 'predict'])
     expect(set).not.toHaveBeenCalled()
     expect(screen.getAllByRole('switch').map(item => item.getAttribute('aria-checked'))).toEqual([
-      'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'false', 'true',
+      'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'false', 'true',
     ])
 
     const reopened = new OverlapHintStore(localStorage, 'test-release')

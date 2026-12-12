@@ -1,5 +1,5 @@
 import type { RemoteResult } from '@deepseek-ai/dsh-api-remotes/client'
-import type { ModelCatalog } from '@deepseek-ai/dsh-api-session-controller/types'
+import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 
 type CatalogFn = () => Promise<RemoteResult<ModelCatalog>>
 
@@ -30,15 +30,20 @@ function probeRemoteFace(remote: object, name: string): unknown {
 /** Resolve catalog callables from a Client Remote face (soft property access). */
 export function catalogLoadersFromRemote(remote: unknown): ModelCatalogLoaders {
   if (remote === undefined || remote === null || typeof remote !== 'object') return {}
+  // Desktop 0.3 moved the catalog off session-controller; prefer models.*, then
+  // legacy session.modelCatalog, then this plugin's Host RPC.
   return {
-    sessionModelCatalog: asCatalogFn(probeRemoteFace(remote, 'session'), 'modelCatalog'),
+    sessionModelCatalog:
+      asCatalogFn(probeRemoteFace(remote, 'models'), 'catalog')
+      ?? asCatalogFn(probeRemoteFace(remote, 'models'), 'modelCatalog')
+      ?? asCatalogFn(probeRemoteFace(remote, 'session'), 'modelCatalog'),
     hostListCatalog: asCatalogFn(probeRemoteFace(remote, 'agentEnhancer'), 'listCatalog'),
   }
 }
 
 /**
  * Load Desktop's live model catalog.
- * Prefer the official session selector catalog; fall back to this plugin's Host RPC.
+ * Prefer the official Host catalog Remote; fall back to this plugin's Host RPC.
  */
 export async function loadDesktopModelCatalog(
   remoteOrLoaders: unknown | ModelCatalogLoaders,
@@ -51,13 +56,13 @@ export async function loadDesktopModelCatalog(
 
   const attempts: Array<{ readonly name: string; readonly load: CatalogFn }> = []
   if (loaders.sessionModelCatalog) {
-    attempts.push({ name: 'session.modelCatalog', load: loaders.sessionModelCatalog })
+    attempts.push({ name: 'models.catalog', load: loaders.sessionModelCatalog })
   }
   if (loaders.hostListCatalog) {
     attempts.push({ name: 'agentEnhancer.listCatalog', load: loaders.hostListCatalog })
   }
   if (attempts.length === 0) {
-    throw new Error('no catalog RPC on remote (session/agentEnhancer missing)')
+    throw new Error('no catalog RPC on remote (models/agentEnhancer missing)')
   }
 
   const errors: string[] = []

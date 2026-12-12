@@ -92,14 +92,15 @@ describe('Coordinator key priority', () => {
     let finish!: (entries: readonly { seq: number; text: string }[]) => void
     const pending = new Promise<readonly { seq: number; text: string }[]>(resolve => { finish = resolve })
     const { coordinator, writer } = setup({ history: () => pending })
-    expect(coordinator.handleKey('up', key())).toBe(true)
+    expect(coordinator.handleKey('search', key())).toBe(true)
     coordinator.dispose()
     finish([{ seq: 1, text: 'late' }])
     await pending
 
-    expect(coordinator.handleKey('up', key())).toBe(false)
+    expect(coordinator.handleKey('search', key())).toBe(false)
     expect(coordinator.handleKey('escape', key())).toBe(false)
     expect(writer.replacements).toEqual([])
+    expect(writer.drafts).toEqual([])
   })
 })
 
@@ -219,58 +220,59 @@ describe('Coordinator prediction and optimization guards', () => {
 })
 
 describe('Coordinator history and search lifecycle', () => {
-  it('navigates history, restores the original draft, and never submits on Enter', () => {
+  it('moves the search selection with ↑↓ and only adopts a candidate on Enter', () => {
     const { coordinator, writer, input } = setup({
       draft: 'current',
       history: () => [{ seq: 1, text: 'older' }, { seq: 2, text: 'newer' }],
     })
-    expect(coordinator.handleKey('up', key())).toBe(true)
-    expect(writer.replacements.at(-1)?.text).toBe('newer')
-    coordinator.sync({ ...input, draft: 'newer', draftRev: 2 })
+    expect(coordinator.handleKey('up', key())).toBe(false)
+    expect(coordinator.handleKey('search', key())).toBe(true)
+    expect(coordinator.searchSnapshot()?.selectedSeq).toBe(2)
+    expect(writer.replacements).toEqual([])
 
     expect(coordinator.handleKey('up', key())).toBe(true)
-    expect(writer.replacements.at(-1)?.text).toBe('older')
-    expect(coordinator.handleKey('enter', key())).toBe(false)
+    expect(coordinator.searchSnapshot()?.selectedSeq).toBe(1)
     expect(coordinator.handleKey('down', key())).toBe(true)
-    expect(writer.replacements.at(-1)?.text).toBe('newer')
-    expect(coordinator.handleKey('down', key())).toBe(true)
-    expect(writer.drafts).toEqual([{ text: 'current', caret: 0 }])
+    expect(coordinator.searchSnapshot()?.selectedSeq).toBe(2)
+    expect(coordinator.handleKey('enter', key())).toBe(true)
+    expect(writer.drafts).toEqual([{ text: 'newer', caret: 5 }])
     expect(coordinator.handleKey('enter', key())).toBe(false)
+
+    coordinator.sync({ ...input, draft: 'newer', draftRev: 2, selection: { start: 5, end: 5 } })
+    expect(coordinator.handleKey('search', key())).toBe(true)
+    expect(coordinator.handleKey('escape', key())).toBe(true)
+    expect(writer.drafts.at(-1)).toEqual({ text: 'newer', caret: 5 })
   })
 
-  it('restores the original caret on Escape and rejects navigation after an external edit', () => {
+  it('restores the original caret on Escape and drops search after an external edit', () => {
     const { coordinator, writer, input } = setup({
       draft: 'current draft',
       history: () => [{ seq: 1, text: 'older' }],
     })
     coordinator.sync({ ...input, selection: { start: 3, end: 8 } })
-    coordinator.handleKey('up', key())
-    coordinator.sync({ ...input, draft: 'older', draftRev: 2, selection: { start: 5, end: 5 } })
+    expect(coordinator.handleKey('search', key())).toBe(true)
 
     expect(coordinator.handleKey('escape', key())).toBe(true)
     expect(writer.drafts).toEqual([{ text: 'current draft', caret: 8 }])
 
-    coordinator.handleKey('up', key())
-    coordinator.sync({ ...input, draft: 'older', draftRev: 3 })
+    expect(coordinator.handleKey('search', key())).toBe(true)
     coordinator.sync({ ...input, draft: 'user edit', draftRev: 4 })
-    expect(coordinator.handleKey('down', key())).toBe(false)
+    expect(coordinator.handleKey('up', key())).toBe(false)
     expect(coordinator.handleKey('escape', key())).toBe(false)
     expect(writer.drafts).toHaveLength(1)
   })
 
-  it('invalidates a history snapshot when a menu opens or a new turn starts', () => {
+  it('invalidates a search snapshot when a menu opens or a new turn starts', () => {
     const { coordinator, writer, input } = setup({
       draft: 'draft',
       history: () => [{ seq: 1, text: 'old' }],
     })
-    coordinator.handleKey('up', key())
-    coordinator.sync({ ...input, draft: 'old', draftRev: 2 })
-    expect(coordinator.handleKey('down', key({ officialMenuOpen: true }))).toBe(false)
+    expect(coordinator.handleKey('search', key())).toBe(true)
+    expect(coordinator.handleKey('up', key({ officialMenuOpen: true }))).toBe(false)
     expect(coordinator.handleKey('escape', key())).toBe(false)
 
-    coordinator.handleKey('up', key())
-    coordinator.sync({ ...input, draft: 'old', draftRev: 3 })
-    coordinator.sync({ ...input, draft: 'old', draftRev: 3, running: true })
+    expect(coordinator.handleKey('search', key())).toBe(true)
+    coordinator.sync({ ...input, draft: 'draft', draftRev: 2, running: true })
     expect(coordinator.handleKey('escape', key())).toBe(false)
     expect(writer.drafts).toEqual([])
   })
@@ -294,31 +296,34 @@ describe('Coordinator history and search lifecycle', () => {
     ])
   })
 
-  it('invalidates an in-flight history load on an external draft revision', async () => {
+  it('invalidates an in-flight search load on an external draft revision', async () => {
     let finish!: (entries: readonly { seq: number; text: string }[]) => void
     const pending = new Promise<readonly { seq: number; text: string }[]>(resolve => { finish = resolve })
     const { coordinator, writer, input } = setup({ history: () => pending })
-    expect(coordinator.handleKey('up', key())).toBe(true)
+    expect(coordinator.handleKey('search', key())).toBe(true)
     coordinator.sync({ ...input, draft: 'external', draftRev: 2 })
     finish([{ seq: 1, text: 'late' }])
     await pending
     await Promise.resolve()
 
     expect(writer.replacements).toEqual([])
+    expect(writer.drafts).toEqual([])
+    expect(coordinator.searchSnapshot()).toBeNull()
     expect(coordinator.handleKey('escape', key())).toBe(false)
   })
 
-  it('does not let an old history load overwrite a newer search interaction', async () => {
+  it('keeps a late search load from writing the draft before Enter', async () => {
     let finish!: (entries: readonly { seq: number; text: string }[]) => void
     const pending = new Promise<readonly { seq: number; text: string }[]>(resolve => { finish = resolve })
     const { coordinator, writer } = setup({ history: () => pending })
-    expect(coordinator.handleKey('up', key())).toBe(true)
     expect(coordinator.handleKey('search', key())).toBe(true)
-    finish([{ seq: 1, text: 'stale history' }])
+    finish([{ seq: 1, text: 'loaded later' }])
     await pending
     await Promise.resolve()
 
     expect(writer.replacements).toEqual([])
+    expect(writer.drafts).toEqual([])
+    expect(coordinator.searchSnapshot()?.entries.map(entry => entry.text)).toEqual(['loaded later'])
     expect(coordinator.updateSearch('')).toBe(true)
   })
 
@@ -342,33 +347,32 @@ describe('Coordinator history and search lifecycle', () => {
     const { coordinator, input } = setup({
       history: id => { loads.push(id); return entries },
     })
-    coordinator.handleKey('up', key())
+    expect(coordinator.handleKey('search', key())).toBe(true)
     coordinator.sync({ ...input, sessionId: session('b'), draftRev: 4 })
     expect(coordinator.handleKey('escape', key())).toBe(false)
     coordinator.sync({ ...input, sessionId: session('a'), draftRev: 5 })
-    coordinator.handleKey('up', key())
+    expect(coordinator.handleKey('search', key())).toBe(true)
 
     expect(loads).toEqual([session('a')])
   })
 
-  it('reloads history after cache invalidation without leaving history mode', () => {
+  it('reloads search entries after cache invalidation', () => {
     let entries = [{ seq: 1, text: 'first' }, { seq: 2, text: 'second' }]
     const loads: number[] = []
-    const { coordinator, writer, input } = setup({
+    const { coordinator, input } = setup({
       history: () => {
         loads.push(entries.length)
         return entries
       },
     })
-    expect(coordinator.handleKey('up', key())).toBe(true)
-    expect(writer.replacements.at(-1)?.text).toBe('second')
-    coordinator.sync({ ...input, draft: 'second', draftRev: 2 })
+    expect(coordinator.handleKey('search', key())).toBe(true)
+    expect(coordinator.searchSnapshot()?.entries.map(entry => entry.text)).toEqual(['second', 'first'])
     expect(coordinator.handleKey('escape', key())).toBe(true)
 
     entries = [{ seq: 1, text: 'first' }, { seq: 2, text: 'second' }, { seq: 3, text: 'retained' }]
     coordinator.invalidateHistoryCache(input.sessionId)
-    expect(coordinator.handleKey('up', key())).toBe(true)
-    expect(writer.replacements.at(-1)?.text).toBe('retained')
+    expect(coordinator.handleKey('search', key())).toBe(true)
+    expect(coordinator.searchSnapshot()?.entries.map(entry => entry.text)).toEqual(['retained', 'second', 'first'])
     expect(loads).toEqual([2, 3])
   })
 

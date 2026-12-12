@@ -151,6 +151,39 @@ function ensurePatchEnabled() {
   console.log('cordis.patch.yml: no profile insert/disabled for agent-enhancer (bundle owns insert)')
 }
 
+/**
+ * Desktop profile pnpm enforces minimumReleaseAge. Fresh @deepseek-ai
+ * transitive pins from a host-line bump (cordis/schemastery/cosmokit) fail
+ * `dsh plugin install` until they age out — exclude the versions we ship against.
+ */
+function ensureProfileReleaseAgeExcludes() {
+  const workspacePath = join(profileDir, 'pnpm-workspace.yaml')
+  if (!existsSync(workspacePath)) return
+  let text = readFileSync(workspacePath, 'utf8').replace(/\r\n/g, '\n')
+  const needed = [
+    "'@deepseek-ai/cosmokit@1.10.0'",
+    "'@deepseek-ai/schemastery@3.20.0'",
+    `dsh-agent-enhancer@${repoPkg.version}`,
+  ]
+  const missing = needed.filter((entry) => {
+    const bare = entry.replaceAll("'", '')
+    return !text.includes(bare) && !text.includes(entry)
+  })
+  if (missing.length === 0) return
+  if (!/minimumReleaseAgeExclude:\n/.test(text)) {
+    text += `\nminimumReleaseAgeExclude:\n`
+  }
+  for (const entry of missing) {
+    const line = entry.startsWith("'") ? `  - ${entry}\n` : `  - ${entry}\n`
+    text = text.replace(
+      /(minimumReleaseAgeExclude:\n(?:  - .+\n)*)/,
+      `$1${line}`,
+    )
+  }
+  writeFileSync(workspacePath, text, 'utf8')
+  console.log(`pnpm-workspace.yaml: added release-age excludes (${missing.join(', ')})`)
+}
+
 function sleepSync(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 }
@@ -238,6 +271,7 @@ profile.dependencies['dsh-agent-enhancer'] = nextDep
 writeFileSync(profilePkgPath, `${JSON.stringify(profile, null, 2)}\n`, 'utf8')
 console.log(`profile dependency -> ${nextDep}`)
 ensurePatchEnabled()
+ensureProfileReleaseAgeExcludes()
 
 console.log('forcing profile pnpm install for dsh-agent-enhancer…')
 // Dependency string changes on every link (file: extract path); frozen lock would reject it.

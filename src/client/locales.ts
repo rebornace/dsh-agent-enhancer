@@ -240,28 +240,6 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'instructionsSkillsChannelGithub' | 'instructionsSkillsChannelZip' | 'instructionsSkillsChannelUnknown' |
       'instructionsSkillsPreviewEmpty' | 'instructionsSkillsPreviewLoading' | 'instructionsSkillsPreviewBack' |
       'instructionsSkillsOpenInSidebar' | 'instructionsSkillsOpenInSidebarHint' |
-      'mcpConnectors' | 'mcpConnectorsDescription' | 'mcpConnectorsLeftNavUnsupported' |
-      'mcpConnectorsTitle' | 'mcpConnectorsIntro' | 'mcpConnectorsAdd' |
-      'mcpConnectorsRefresh' | 'mcpConnectorsRefreshHint' |
-      'mcpConnectorsPaneServers' | 'mcpConnectorsPaneAdd' | 'mcpConnectorsAddHint' |
-      'mcpConnectorsTransportStdio' | 'mcpConnectorsTransportRemote' |
-      'mcpConnectorsEnabled' | 'mcpConnectorsDisabled' |
-      'mcpConnectorsJson' |
-      'mcpConnectorsImport' | 'mcpConnectorsImporting' | 'mcpConnectorsImportedNote' |
-      'mcpConnectorsUninstall' | 'mcpConnectorsUninstallHint' | 'mcpConnectorsUninstallConfirm' |
-      'mcpConnectorsUninstallCancel' | 'mcpConnectorsUninstalling' | 'mcpConnectorsUninstalledNote' |
-      'mcpConnectorsEmpty' | 'mcpConnectorsLoading' | 'mcpConnectorsFailed' |
-      'mcpConnectorsBridgeMissing' | 'mcpConnectorsToolsTitle' | 'mcpConnectorsToolsEmpty' |
-      'mcpConnectorsToolsDisabled' | 'mcpConnectorsToolsPick' |
-      'mcpConnectorsToolsLoading' | 'mcpConnectorsForceOverwrite' | 'mcpConnectorsHostStale' |
-      'mcpConnectorsStatus' | 'mcpConnectorsStatus_disabled' | 'mcpConnectorsStatus_unmounted' |
-      'mcpConnectorsStatus_connecting' | 'mcpConnectorsStatus_connected' |
-      'mcpConnectorsStatus_reconnecting' | 'mcpConnectorsStatus_waiting-credentials' |
-      'mcpConnectorsStatus_failed' | 'mcpConnectorsStatus_closed' |
-      'mcpConnectorsRestart' | 'mcpConnectorsRestarting' | 'mcpConnectorsRestartOk' |
-      'mcpConnectorsRestartFailed' |
-      'mcpConnectorsProbe' | 'mcpConnectorsProbing' | 'mcpConnectorsProbeOk' |
-      'mcpConnectorsProbeFailed' | 'mcpConnectorsProbeUrlExpired' |
       'instructionsSkillsMdCopy' | 'instructionsSkillsMdCopied' | 'instructionsSkillsMdFootnotes' |
       'instructionsSkillsMdCode' | 'instructionsSkillsMdWrap' | 'instructionsSkillsMdUnwrap' |
       'fileEdit' | 'fileEditDescription' | 'fileEditTitle' | 'fileEditActionHint' |
@@ -336,7 +314,7 @@ export const agentLocales = {
     settingsAuxModelsTitle: '辅助功能模型',
     settingsAuxModelsIntro: '优化、建议下一条与上下文压缩所用模型；默认可跟随当前会话，或选用 Auto',
     history: '输入历史',
-    historyDescription: '用 ↑↓ 翻看已发送内容；Alt+R 搜索（部分环境可用 Ctrl+R）',
+    historyDescription: 'Alt+R 搜索已发送内容（部分环境可用 Ctrl+R）；↑↓ 翻看交给官方输入框',
     optimizeDescription: '一键优化输入框草稿或选中文字，并可撤销',
     predict: '建议下一条',
     predictDescription: '回复结束后给出一条建议，按 Tab 采纳',
@@ -872,60 +850,6 @@ export const agentLocales = {
     instructionsSkillsUninstalledNote: '已卸载 {name}',
     instructionsSkillsUninstallDenied: '该技能不在托管安装目录，无法在此卸载',
     instructionsSkillsRemoveBusy: '无法覆盖该技能：路径被占用或拒绝访问（常见于 junction / 预览页打开）。请关闭技能预览与相关文件页后重试。',
-    mcpConnectors: '连接器',
-    mcpConnectorsDescription: '用 mcp.json 管理 MCP 服务器；入口在左侧栏',
-    mcpConnectorsLeftNavUnsupported: '当前版本没有左侧连接器入口，请升级 DeepSeek Harness 或确认功能已开启',
-    mcpConnectorsTitle: '连接器',
-    mcpConnectorsIntro: '用 mcp.json 添加 MCP 服务器',
-    mcpConnectorsAdd: '添加',
-    mcpConnectorsRefresh: '刷新',
-    mcpConnectorsRefreshHint: '刷新',
-    mcpConnectorsPaneServers: '服务器',
-    mcpConnectorsPaneAdd: '添加',
-    mcpConnectorsAddHint: '添加',
-    mcpConnectorsTransportStdio: 'Stdio',
-    mcpConnectorsTransportRemote: 'Remote',
-    mcpConnectorsEnabled: '已启用',
-    mcpConnectorsDisabled: '已禁用',
-    mcpConnectorsJson: 'mcp.json',
-    mcpConnectorsImport: '应用',
-    mcpConnectorsImporting: '应用中…',
-    mcpConnectorsImportedNote: '已应用 {count} 个服务器',
-    mcpConnectorsUninstall: '删除',
-    mcpConnectorsUninstallHint: '删除',
-    mcpConnectorsUninstallConfirm: '确认删除',
-    mcpConnectorsUninstallCancel: '取消',
-    mcpConnectorsUninstalling: '删除中…',
-    mcpConnectorsUninstalledNote: '已删除 {name}',
-    mcpConnectorsEmpty: '还没有服务器',
-    mcpConnectorsLoading: '正在加载…',
-    mcpConnectorsFailed: '加载失败',
-    mcpConnectorsBridgeMissing: 'MCP 客户端不可用，暂时无法加载工具',
-    mcpConnectorsStatus: '运行状态',
-    mcpConnectorsStatus_disabled: '已禁用',
-    mcpConnectorsStatus_unmounted: '未挂载',
-    mcpConnectorsStatus_connecting: '连接中',
-    mcpConnectorsStatus_connected: '已连接',
-    mcpConnectorsStatus_reconnecting: '重连中',
-    'mcpConnectorsStatus_waiting-credentials': '等待凭据',
-    mcpConnectorsStatus_failed: '失败',
-    mcpConnectorsStatus_closed: '已关闭',
-    mcpConnectorsRestart: '重启连接',
-    mcpConnectorsRestarting: '重启中…',
-    mcpConnectorsRestartOk: '已重启连接',
-    mcpConnectorsRestartFailed: '重启失败',
-    mcpConnectorsProbe: '探测',
-    mcpConnectorsProbing: '探测中…',
-    mcpConnectorsProbeOk: '探测成功',
-    mcpConnectorsProbeFailed: '探测失败',
-    mcpConnectorsProbeUrlExpired: '远程 URL 已过期，请到服务商控制台重新复制 mcp.json 并覆盖导入',
-    mcpConnectorsToolsTitle: '工具',
-    mcpConnectorsToolsEmpty: '暂无工具',
-    mcpConnectorsToolsDisabled: '已禁用',
-    mcpConnectorsToolsPick: '选择服务器查看工具',
-    mcpConnectorsToolsLoading: '正在读取…',
-    mcpConnectorsForceOverwrite: '覆盖同名',
-    mcpConnectorsHostStale: '请完全退出应用（含托盘）后重开',
     sessionDelete: '删除会话',
     sessionDeleteDescription: '在侧栏会话菜单中永久删除会话及其本地数据（不可恢复）',
     sessionDeleteBusy: '会话运行中，无法删除',
@@ -1189,7 +1113,7 @@ export const agentLocales = {
     settingsAuxModelsTitle: 'Helper models',
     settingsAuxModelsIntro: 'Models for optimize, suggest next, and context compact — follow the session or pick Auto by default',
     history: 'Input history',
-    historyDescription: 'Use ↑↓ to browse sent messages; Alt+R to search (Ctrl+R in some environments)',
+    historyDescription: 'Alt+R to search sent prompts (Ctrl+R in some environments); ↑↓ browse stays with the official composer',
     optimizeDescription: 'Improve the draft or selection in one click, with undo',
     predict: 'Suggest next',
     predictDescription: 'After a reply, offer one suggestion; press Tab to accept',
@@ -1725,60 +1649,6 @@ export const agentLocales = {
     instructionsSkillsUninstalledNote: 'Uninstalled {name}',
     instructionsSkillsUninstallDenied: 'This skill is outside managed install roots and cannot be uninstalled here',
     instructionsSkillsRemoveBusy: 'Could not overwrite this skill: path is locked or access was denied (often a junction or open preview). Close the skill preview and related file tabs, then retry.',
-    mcpConnectors: 'Connectors',
-    mcpConnectorsDescription: 'Manage MCP servers with mcp.json from the left sidebar',
-    mcpConnectorsLeftNavUnsupported: 'This build has no left Connectors entry. Upgrade DeepSeek Harness or confirm the feature is on',
-    mcpConnectorsTitle: 'Connectors',
-    mcpConnectorsIntro: 'Add MCP servers with mcp.json',
-    mcpConnectorsAdd: 'Add',
-    mcpConnectorsRefresh: 'Refresh',
-    mcpConnectorsRefreshHint: 'Refresh',
-    mcpConnectorsPaneServers: 'Servers',
-    mcpConnectorsPaneAdd: 'Add',
-    mcpConnectorsAddHint: 'Add',
-    mcpConnectorsTransportStdio: 'Stdio',
-    mcpConnectorsTransportRemote: 'Remote',
-    mcpConnectorsEnabled: 'Enabled',
-    mcpConnectorsDisabled: 'Disabled',
-    mcpConnectorsJson: 'mcp.json',
-    mcpConnectorsImport: 'Apply',
-    mcpConnectorsImporting: 'Applying…',
-    mcpConnectorsImportedNote: 'Applied {count} server(s)',
-    mcpConnectorsUninstall: 'Remove',
-    mcpConnectorsUninstallHint: 'Remove',
-    mcpConnectorsUninstallConfirm: 'Confirm',
-    mcpConnectorsUninstallCancel: 'Cancel',
-    mcpConnectorsUninstalling: 'Removing…',
-    mcpConnectorsUninstalledNote: 'Removed {name}',
-    mcpConnectorsEmpty: 'No servers yet',
-    mcpConnectorsLoading: 'Loading…',
-    mcpConnectorsFailed: 'Failed to load',
-    mcpConnectorsBridgeMissing: 'MCP client unavailable; tools cannot load right now',
-    mcpConnectorsStatus: 'Runtime status',
-    mcpConnectorsStatus_disabled: 'Disabled',
-    mcpConnectorsStatus_unmounted: 'Not mounted',
-    mcpConnectorsStatus_connecting: 'Connecting',
-    mcpConnectorsStatus_connected: 'Connected',
-    mcpConnectorsStatus_reconnecting: 'Reconnecting',
-    'mcpConnectorsStatus_waiting-credentials': 'Waiting for credentials',
-    mcpConnectorsStatus_failed: 'Failed',
-    mcpConnectorsStatus_closed: 'Closed',
-    mcpConnectorsRestart: 'Restart',
-    mcpConnectorsRestarting: 'Restarting…',
-    mcpConnectorsRestartOk: 'Connection restarted',
-    mcpConnectorsRestartFailed: 'Restart failed',
-    mcpConnectorsProbe: 'Probe',
-    mcpConnectorsProbing: 'Probing…',
-    mcpConnectorsProbeOk: 'Probe succeeded',
-    mcpConnectorsProbeFailed: 'Probe failed',
-    mcpConnectorsProbeUrlExpired: 'Remote URL expired — copy a fresh mcp.json from the provider and re-import (overwrite)',
-    mcpConnectorsToolsTitle: 'Tools',
-    mcpConnectorsToolsEmpty: 'No tools',
-    mcpConnectorsToolsDisabled: 'Disabled',
-    mcpConnectorsToolsPick: 'Select a server to see tools',
-    mcpConnectorsToolsLoading: 'Reading…',
-    mcpConnectorsForceOverwrite: 'Overwrite existing',
-    mcpConnectorsHostStale: 'Fully quit the app (including tray) and reopen',
     sessionDelete: 'Delete session',
     sessionDeleteDescription: 'Permanently delete a session and its local data from the sidebar session menu (cannot be undone)',
     sessionDeleteBusy: 'Session is running; deletion unavailable',

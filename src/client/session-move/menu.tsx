@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import {
   IconFolderOpenOutlineRegular,
   MenuItemButton,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { requestSessionMove } from './store.ts'
 

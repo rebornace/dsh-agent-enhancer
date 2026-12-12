@@ -2,7 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import { Session, SessionId as brandSessionId } from '@deepseek-ai/dsh-session'
+import { SessionId as brandSessionId } from '@deepseek-ai/dsh-session'
+import { createTestSession } from './session-fixture.ts'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   appendTranscript,
@@ -186,7 +187,10 @@ describe('buildWebChatImportSeed', () => {
       data: { reason: { kind: 'completed' } },
     })
     expect(seed.at(-1)?.type).toBe('session/title')
-    const session = Session.create(brandSessionId('session-seed-check'), seed)
+    const session = createTestSession({
+      id: brandSessionId('session-seed-check'),
+      seed,
+    })
     expect(session.id).toBe('session-seed-check')
   })
 })

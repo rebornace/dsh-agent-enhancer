@@ -14,6 +14,7 @@ docs/superpowers
 docs/architecture
 docs/plans
 docs/roadmap.md
+docs/host-diff
 .cursor/
 .tmp-*/
 THIRD-PARTY-NOTICES.md

@@ -1,6 +1,6 @@
 ﻿import { useEffect, useState } from 'react'
 import type { PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
-import { GuideArtworkBrowser } from '@deepseek-ai/dsh-client-ui-primitives'
+import { GuideArtworkBrowser } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   browserAgentBrowsersForPlatform,
   coerceBrowserAgentBrowserForPlatform,

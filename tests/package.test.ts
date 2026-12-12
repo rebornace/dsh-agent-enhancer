@@ -6,6 +6,7 @@ const SHARED_RUNTIME = [
   '@deepseek-ai/dsh-agent-default-model',
   '@deepseek-ai/dsh-api-remotes',
   '@deepseek-ai/dsh-api-session-controller',
+  '@deepseek-ai/dsh-api-settings-controller',
   '@deepseek-ai/dsh-fs',
   '@deepseek-ai/dsh-tools',
   '@deepseek-ai/dsh-client-locale',
@@ -17,10 +18,13 @@ const SHARED_RUNTIME = [
   '@deepseek-ai/dsh-client-ui-settings',
   '@deepseek-ai/dsh-client-ui-sidebar-right',
   '@deepseek-ai/dsh-client-ui-session',
+  '@deepseek-ai/dsh-client-ui-session-status',
   '@deepseek-ai/dsh-client-ui-slots',
   '@deepseek-ai/dsh-llm',
   '@deepseek-ai/dsh-session',
+  '@deepseek-ai/dsh-session-data',
   '@deepseek-ai/dsh-session-projection',
+  '@deepseek-ai/dsh-session-store',
   '@deepseek-ai/dsh-token-meter',
   '@deepseek-ai/dsh-typert-protocol',
   '@deepseek-ai/dsh-typert-registry',
@@ -29,18 +33,18 @@ const SHARED_RUNTIME = [
 ] as const
 
 /**
- * Peers accept every 0.2.2 prerelease from rc.2 on, so the plugin loads on a
- * Desktop that has not taken the latest candidate yet; devDeps stay pinned to
- * the newest one we build and test against. Exact-mirroring peers is also fine
- * for packages with their own version line (cordis).
+ * Peers accept every 0.3.0 prerelease from rc.1 on; devDeps stay pinned to the
+ * newest candidate we build and test against. Exact-mirroring peers is also
+ * fine for packages with their own version line (cordis, react).
  */
-const PEER_RANGE = '>=0.2.2-rc.2 <0.3.0-0'
+const PEER_RANGE = '>=0.3.0-rc.1 <0.4.0-0'
 
 it('shares host runtime packages through peer and dev dependencies', async () => {
   const manifest = JSON.parse(await readFile('package.json', 'utf8')) as {
     dependencies: Record<string, string>
     devDependencies: Record<string, string>
     peerDependencies: Record<string, string>
+    engines: { readonly dsh?: string }
   }
   for (const name of SHARED_RUNTIME) {
     const dev = manifest.devDependencies[name]
@@ -56,6 +60,7 @@ it('shares host runtime packages through peer and dev dependencies', async () =>
   }
   // Host Config + RPC codecs are build externals; the profile pack must ship
   // concrete copies (Desktop does not seed these into plugin resolution).
-  expect(manifest.dependencies['@deepseek-ai/schemastery']).toBe('3.19.0')
+  expect(manifest.dependencies['@deepseek-ai/schemastery']).toBe('3.20.0')
   expect(manifest.dependencies.zod).toBeDefined()
+  expect(manifest.engines.dsh).toBe(PEER_RANGE)
 })

@@ -17,8 +17,8 @@ import { RollbackController } from '../src/client/rollback/controller.ts'
 import type { RollbackRemote } from '../src/client/rollback/controller.ts'
 import { CheckpointRollbackClientError } from '../src/client/rollback/remote.ts'
 
-vi.mock('@deepseek-ai/dsh-client-ui-primitives', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@deepseek-ai/dsh-client-ui-primitives')>()
+vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@deepseek-ai/dsh-client-ui-primitives/client')>()
   return { ...actual, writeClipboard: vi.fn(async () => true) }
 })
 

@@ -1,5 +1,5 @@
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useSyncExternalStore } from 'react'
 import type { OverlapHintStore } from './plugin-hints.ts'
 import styles from '../styles.module.css'

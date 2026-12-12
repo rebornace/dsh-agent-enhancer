@@ -95,7 +95,7 @@ it('mounts the shared Remote and host config entry and disposes the Remote', asy
   const fiber = await ctx.plugin({ apply })
 
   expect(get).toHaveBeenCalledWith('agent-enhancer')
-  expect(injectedSlots).toContain('settings.plugins.tab')
+  expect(injectedSlots).toContain('settings.section')
   expect(mount).toHaveBeenCalledWith(clientRemoteInfo)
   await vi.waitFor(() => { expect(mount).toHaveBeenCalledTimes(1) })
   await fiber.dispose()
@@ -128,7 +128,7 @@ it('registers settings before Remote $mount settles', async () => {
   } as never)
 
   const fiber = await ctx.plugin({ apply })
-  expect(injectedSlots).toContain('settings.plugins.tab')
+  expect(injectedSlots).toContain('settings.section')
   expect(mount).toHaveBeenCalledTimes(1)
   resolveMount(() => {})
   await fiber.dispose()
@@ -174,7 +174,7 @@ it('mounts settings tab without plugin self-update props', async () => {
         t: (key: string) => string
       }) => unknown,
     ) => {
-      if (options.name === 'settings.plugins.tab' && component !== undefined) {
+      if (options.name === 'settings.section' && component !== undefined) {
         const element = component({
           form: {
             getSnapshot: () => ({ value: {}, writable: true }),

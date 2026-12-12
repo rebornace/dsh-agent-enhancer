@@ -6,7 +6,7 @@ import {
   IconCopyOutlineRegular,
   Tooltip,
   writeClipboard,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { SoftPauseAction } from '../soft-pause/action.tsx'
 import type { SoftPauseController } from '../soft-pause/controller.ts'
