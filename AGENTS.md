@@ -74,19 +74,20 @@ When adding or restyling client UI that peers an official Desktop surface, read 
 
 **Only reference design tokens the theme defines.** A `var(--dsw-…)` with an unknown name is dropped, so the declaration silently never applies: that is how the browser approval banner lost its background and rendered see-through over the page (`--dsw-alias-bg-elevated` was never a token). `tests/client-design-tokens.test.ts` fails if `styles.module.css` mentions a token missing from `tests/fixtures/dsh-theme-tokens.txt`; refresh that fixture from `@deepseek-ai/dsh-client-ui-theme` when the Desktop host moves.
 
-## Product scope: yield official, absorb third-party
+## Product scope: catch up to mature agents · yield official · absorb third-party
 
-**This plugin exists to concentrate useful enhancements in one install.** Agents keep getting this wrong — fix it here.
+**Mission:** concentrate useful enhancements in one install so **DSH Desktop feels as clear and decisive as mature coding agents** (Cursor, Claude Code, Cline/Roo, Codex, …). Official owns the host kernels; we close the UX gap. Agents keep inverting “yield official” into “defer to any third-party” — fix both here.
 
 | Do | Do not |
 | --- | --- |
+| When designing, **name a mature-agent peer** and match its information hierarchy / decisions (see `.cursor/rules/learn-from-mature-agents.mdc`) | Ship a weaker local dialect with no peer, or answer only from DSH community plugins |
 | Skip / thin features the **official** Desktop already owns end-to-end (duplicate check below) | Treat a **third-party** plugin as ownership: “社区已有 X，我们不必做” |
 | Study good community UX and **fold the gap into this plugin** when official still leaves it open | Tell the user to install another plugin instead of evaluating it as our backlog |
 | Keep official permission / auto-review / compaction kernels; enhance presentation or remote surfaces around them | Rebuild official policy engines or replace official chrome wholesale |
 
-Still deferred “approval UX parallel product” means: do **not** replace Host permission presets / experimental auto-review. It does **not** mean “skip a clearer approval card because dsh-approval-bubble exists.”
+Still deferred “approval UX parallel product” means: do **not** replace Host permission presets / experimental auto-review. It does **not** mean “skip a clearer approval card because dsh-approval-bubble exists” — prefer Cursor/Claude-style human one-liners + locale chrome inside this plugin.
 
-See `.cursor/rules/yield-official-absorb-third-party.mdc`.
+See `.cursor/rules/yield-official-absorb-third-party.mdc` and `.cursor/rules/learn-from-mature-agents.mdc`.
 
 ## Backlog admission: prove the **official** surface does not do it
 
