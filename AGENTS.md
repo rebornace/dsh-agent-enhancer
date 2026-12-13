@@ -74,9 +74,25 @@ When adding or restyling client UI that peers an official Desktop surface, read 
 
 **Only reference design tokens the theme defines.** A `var(--dsw-…)` with an unknown name is dropped, so the declaration silently never applies: that is how the browser approval banner lost its background and rendered see-through over the page (`--dsw-alias-bg-elevated` was never a token). `tests/client-design-tokens.test.ts` fails if `styles.module.css` mentions a token missing from `tests/fixtures/dsh-theme-tokens.txt`; refresh that fixture from `@deepseek-ai/dsh-client-ui-theme` when the Desktop host moves.
 
-## Backlog admission: prove the official surface does not do it
+## Product scope: yield official, absorb third-party
 
-Before planning or implementing a roadmap item, write its three-line duplicate check: the official package/UI surface that would own it, the evidence (screenshot, code path, or test), and what stays uncovered. If the third line is empty, delete the item from the roadmap instead of building it — a plan for a duplicate feature is the most expensive kind of plan. Check by **surface**, not by feature name: L1 (run progress) was justified with "official Todos only cover the plan", missed the conversation's activity block, and had to be reverted after shipping.
+**This plugin exists to concentrate useful enhancements in one install.** Agents keep getting this wrong — fix it here.
+
+| Do | Do not |
+| --- | --- |
+| Skip / thin features the **official** Desktop already owns end-to-end (duplicate check below) | Treat a **third-party** plugin as ownership: “社区已有 X，我们不必做” |
+| Study good community UX and **fold the gap into this plugin** when official still leaves it open | Tell the user to install another plugin instead of evaluating it as our backlog |
+| Keep official permission / auto-review / compaction kernels; enhance presentation or remote surfaces around them | Rebuild official policy engines or replace official chrome wholesale |
+
+Still deferred “approval UX parallel product” means: do **not** replace Host permission presets / experimental auto-review. It does **not** mean “skip a clearer approval card because dsh-approval-bubble exists.”
+
+See `.cursor/rules/yield-official-absorb-third-party.mdc`.
+
+## Backlog admission: prove the **official** surface does not do it
+
+Before planning or implementing a roadmap item, write its three-line duplicate check: the **official** package/UI surface that would own it, the evidence (screenshot, code path, or test), and what stays uncovered. If the third line is empty, delete the item from the roadmap instead of building it — a plan for a duplicate of **official** is the most expensive kind of plan. Check by **surface**, not by feature name: L1 (run progress) was justified with "official Todos only cover the plan", missed the conversation's activity block, and had to be reverted after shipping.
+
+**Third-party plugins are not part of this check.** They may prove demand or UX; they never close the gap for this repo.
 
 Plans live in `docs/plans/<name>.md` (local-only); the check is the first section.
 
