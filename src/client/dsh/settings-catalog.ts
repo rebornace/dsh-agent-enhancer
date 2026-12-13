@@ -14,6 +14,7 @@ export type FeatureLabelKey =
   | 'rollback'
   | 'softPause'
   | 'runAlerts'
+  | 'toolAlive'
   | 'contextInspect'
   | 'usage'
   | 'sessionDelete'
@@ -23,6 +24,7 @@ export type FeatureLabelKey =
   | 'webChatBridge'
   | 'browserAgent'
   | 'remoteControl'
+  | 'clearApproval'
 
 export type FeatureDescriptionKey =
   | 'historyDescription'
@@ -32,6 +34,7 @@ export type FeatureDescriptionKey =
   | 'rollbackDescription'
   | 'softPauseDescription'
   | 'runAlertsDescription'
+  | 'toolAliveDescription'
   | 'contextInspectDescription'
   | 'usageDescription'
   | 'sessionDeleteDescription'
@@ -41,6 +44,7 @@ export type FeatureDescriptionKey =
   | 'webChatBridgeDescription'
   | 'browserAgentDescription'
   | 'remoteControlDescription'
+  | 'clearApprovalDescription'
 
 export interface SettingsFeatureEntry {
   readonly module: ModuleName
@@ -101,6 +105,18 @@ export const SETTINGS_FEATURE_GROUPS: readonly SettingsFeatureGroup[] = [
         module: 'runAlerts',
         labelKey: 'runAlerts',
         descriptionKey: 'runAlertsDescription',
+        modelFeature: null,
+      },
+      {
+        module: 'toolAlive',
+        labelKey: 'toolAlive',
+        descriptionKey: 'toolAliveDescription',
+        modelFeature: null,
+      },
+      {
+        module: 'clearApproval',
+        labelKey: 'clearApproval',
+        descriptionKey: 'clearApprovalDescription',
         modelFeature: null,
       },
       {

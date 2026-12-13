@@ -2,9 +2,9 @@ import { AUTO_MODEL, AUTO_PROVIDER } from './host/auto-route/sentinel.ts'
 import type { AutoRouteMap } from './host/auto-route/types.ts'
 
 export const MODULES = [
-  'history', 'optimize', 'predict', 'quote', 'rollback', 'softPause', 'runAlerts', 'contextInspect', 'usage',
+  'history', 'optimize', 'predict', 'quote', 'rollback', 'softPause', 'runAlerts', 'toolAlive', 'contextInspect', 'usage',
   'sessionDelete', 'sessionMove', 'fileEdit', 'instructionsSkills', 'webChatBridge', 'browserAgent',
-  'remoteControl',
+  'remoteControl', 'clearApproval',
 ] as const
 export type ModuleName = typeof MODULES[number]
 
@@ -219,6 +219,7 @@ export const DEFAULT_SETTINGS: EnhancerSettings = {
   fileEditEnabled: true,
   softPauseEnabled: true,
   runAlertsEnabled: true,
+  toolAliveEnabled: true,
   runAlertsLevel: 'unfocused',
   browserAgentEnabled: false,
   browserAgentBrowser: 'auto',
@@ -230,6 +231,7 @@ export const DEFAULT_SETTINGS: EnhancerSettings = {
   webChatBridgeEnabled: true,
   instructionsSkillsEnabled: true,
   remoteControlEnabled: true,
+  clearApprovalEnabled: true,
   remoteWeixinEnabled: true,
   remoteTelegramEnabled: true,
   remoteFeishuEnabled: true,
@@ -275,6 +277,7 @@ export function resolveSettings(value: Partial<EnhancerSettings> | undefined): E
     fileEditEnabled: value?.fileEditEnabled ?? true,
     softPauseEnabled: value?.softPauseEnabled ?? true,
     runAlertsEnabled: value?.runAlertsEnabled ?? true,
+    toolAliveEnabled: value?.toolAliveEnabled ?? true,
     runAlertsLevel: resolveRunAlertsLevel(value?.runAlertsLevel),
     browserAgentEnabled: value?.browserAgentEnabled ?? false,
     browserAgentBrowser: resolveBrowserAgentBrowser(value?.browserAgentBrowser),
@@ -286,6 +289,7 @@ export function resolveSettings(value: Partial<EnhancerSettings> | undefined): E
     webChatBridgeEnabled: value?.webChatBridgeEnabled ?? true,
     instructionsSkillsEnabled: value?.instructionsSkillsEnabled ?? true,
     remoteControlEnabled: value?.remoteControlEnabled ?? true,
+    clearApprovalEnabled: value?.clearApprovalEnabled ?? true,
     remoteWeixinEnabled: value?.remoteWeixinEnabled ?? true,
     remoteTelegramEnabled: value?.remoteTelegramEnabled ?? true,
     remoteFeishuEnabled: value?.remoteFeishuEnabled ?? true,

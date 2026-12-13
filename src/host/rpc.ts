@@ -809,17 +809,52 @@ const remoteSetChannelEnabledResultCodec = codec(
 )
 const remoteOkResultCodec = codec('dsh-agent-enhancer#RemoteOkResult', remoteOkResultSchema)
 
+export const osNotificationActionSchema = z.strictObject({
+  id: z.enum(['allow-once', 'allow-session', 'deny', 'reply', 'open']),
+  label: z.string().min(1).max(40),
+})
 export const showOsNotificationRequestSchema = z.strictObject({
   title: z.string().min(1).max(120),
   body: z.string().min(1).max(240),
   tag: z.string().max(120).optional(),
+  sessionId: z.string().min(1).max(200).optional(),
+  approvalId: z.string().min(1).max(200).optional(),
+  actions: z.array(osNotificationActionSchema).max(4).optional(),
+  hasReply: z.boolean().optional(),
+  replyPlaceholder: z.string().max(80).optional(),
 })
 export type ShowOsNotificationRequest = z.infer<typeof showOsNotificationRequestSchema>
 export const showOsNotificationResultSchema = z.strictObject({
   shown: z.boolean(),
   channel: z.enum(['electron', 'windows', 'none']),
+  interactive: z.boolean(),
 })
 export type ShowOsNotificationResult = z.infer<typeof showOsNotificationResultSchema>
+export const runAlertFocusSnapshotSchema = z.strictObject({
+  sessionId: z.string().nullable(),
+})
+export type RunAlertFocusSnapshot = z.infer<typeof runAlertFocusSnapshotSchema>
+const runAlertFocusSnapshotCodec = codec(
+  'dsh-agent-enhancer#RunAlertFocusSnapshot',
+  runAlertFocusSnapshotSchema,
+)
+export const runAlertConversationSnippetRequestSchema = z.strictObject({
+  sessionId: z.string().min(1),
+})
+export type RunAlertConversationSnippetRequest = z.infer<typeof runAlertConversationSnippetRequestSchema>
+const runAlertConversationSnippetRequestCodec = codec(
+  'dsh-agent-enhancer#RunAlertConversationSnippetRequest',
+  runAlertConversationSnippetRequestSchema,
+)
+export const runAlertConversationSnippetSchema = z.strictObject({
+  /** Latest human user/message text; null when the session has none yet. */
+  text: z.string().nullable(),
+})
+export type RunAlertConversationSnippet = z.infer<typeof runAlertConversationSnippetSchema>
+const runAlertConversationSnippetCodec = codec(
+  'dsh-agent-enhancer#RunAlertConversationSnippet',
+  runAlertConversationSnippetSchema,
+)
 const showOsNotificationRequestCodec = codec(
   'dsh-agent-enhancer#ShowOsNotificationRequest',
   showOsNotificationRequestSchema,
@@ -939,6 +974,74 @@ export type BrowserAgentSnapshot = z.infer<typeof browserAgentSnapshotSchema>
 const browserAgentSnapshotCodec = codec(
   'dsh-agent-enhancer#BrowserAgentSnapshot',
   browserAgentSnapshotSchema,
+)
+
+export const toolAliveSnapshotRequestSchema = z.strictObject({
+  sessionId: z.string().min(1),
+})
+export type ToolAliveSnapshotRequest = z.infer<typeof toolAliveSnapshotRequestSchema>
+const toolAliveSnapshotRequestCodec = codec(
+  'dsh-agent-enhancer#ToolAliveSnapshotRequest',
+  toolAliveSnapshotRequestSchema,
+)
+export const toolAliveEntrySchema = z.strictObject({
+  sessionId: z.string().min(1),
+  callId: z.string().min(1),
+  toolName: z.string().min(1),
+  headline: z.string().min(1),
+  startedAt: z.number(),
+})
+export const toolAliveSnapshotSchema = z.strictObject({
+  running: z.array(toolAliveEntrySchema),
+  /** Turn/start time; null when idle. */
+  turnStartedAt: z.number().nullable(),
+  /** Current/latest work step start (tool/call SessionEvent.time). */
+  workStartedAt: z.number().nullable(),
+  lastHeadline: z.string().nullable(),
+  lastToolName: z.string().nullable(),
+})
+export type ToolAliveSnapshot = z.infer<typeof toolAliveSnapshotSchema>
+const toolAliveSnapshotCodec = codec(
+  'dsh-agent-enhancer#ToolAliveSnapshot',
+  toolAliveSnapshotSchema,
+)
+
+export const clearApprovalPendingSchema = z.strictObject({
+  id: z.string().min(1),
+  sessionId: z.string().min(1),
+  toolName: z.string().min(1),
+  headline: z.string().min(1),
+  command: z.string().default(''),
+  risk: z.enum(['fullAccess', 'workspaceWrite', 'readOnly', 'other']),
+  raw: z.string(),
+  createdAt: z.number(),
+})
+export const clearApprovalSnapshotSchema = z.strictObject({
+  enabled: z.boolean(),
+  pending: clearApprovalPendingSchema.nullable(),
+})
+export type ClearApprovalSnapshot = z.infer<typeof clearApprovalSnapshotSchema>
+const clearApprovalSnapshotCodec = codec(
+  'dsh-agent-enhancer#ClearApprovalSnapshot',
+  clearApprovalSnapshotSchema,
+)
+export const clearApprovalResolveRequestSchema = z.strictObject({
+  id: z.string().min(1),
+  decision: z.enum(['allowed-once', 'allowed-session', 'rejected']),
+})
+export type ClearApprovalResolveRequest = z.infer<typeof clearApprovalResolveRequestSchema>
+const clearApprovalResolveRequestCodec = codec(
+  'dsh-agent-enhancer#ClearApprovalResolveRequest',
+  clearApprovalResolveRequestSchema,
+)
+export const clearApprovalResolveResultSchema = z.strictObject({
+  ok: z.boolean(),
+  snapshot: clearApprovalSnapshotSchema,
+})
+export type ClearApprovalResolveResult = z.infer<typeof clearApprovalResolveResultSchema>
+const clearApprovalResolveResultCodec = codec(
+  'dsh-agent-enhancer#ClearApprovalResolveResult',
+  clearApprovalResolveResultSchema,
 )
 
 export const browserAgentDemoRequestSchema = z.strictObject({
@@ -1870,6 +1973,56 @@ export const remoteInfo = createTypertRemoteInfo({
         strictCodec: showOsNotificationRequestCodec,
       }],
       result: showOsNotificationResultCodec,
+    },
+    'agentEnhancer/runAlertTakeFocus': {
+      service: 'agentEnhancer',
+      implementation: 'runAlertTakeFocus',
+      invocation: { kind: 'direct' },
+      parameters: [],
+      result: runAlertFocusSnapshotCodec,
+    },
+    'agentEnhancer/runAlertConversationSnippet': {
+      service: 'agentEnhancer',
+      implementation: 'runAlertConversationSnippet',
+      invocation: { kind: 'direct' },
+      parameters: [{
+        name: 'request',
+        source: 'json',
+        codec: runAlertConversationSnippetRequestCodec,
+        strictCodec: runAlertConversationSnippetRequestCodec,
+      }],
+      result: runAlertConversationSnippetCodec,
+    },
+    'agentEnhancer/clearApprovalSnapshot': {
+      service: 'agentEnhancer',
+      implementation: 'clearApprovalSnapshot',
+      invocation: { kind: 'direct' },
+      parameters: [],
+      result: clearApprovalSnapshotCodec,
+    },
+    'agentEnhancer/clearApprovalResolve': {
+      service: 'agentEnhancer',
+      implementation: 'clearApprovalResolve',
+      invocation: { kind: 'direct' },
+      parameters: [{
+        name: 'request',
+        source: 'json',
+        codec: clearApprovalResolveRequestCodec,
+        strictCodec: clearApprovalResolveRequestCodec,
+      }],
+      result: clearApprovalResolveResultCodec,
+    },
+    'agentEnhancer/toolAliveSnapshot': {
+      service: 'agentEnhancer',
+      implementation: 'toolAliveSnapshot',
+      invocation: { kind: 'direct' },
+      parameters: [{
+        name: 'request',
+        source: 'json',
+        codec: toolAliveSnapshotRequestCodec,
+        strictCodec: toolAliveSnapshotRequestCodec,
+      }],
+      result: toolAliveSnapshotCodec,
     },
     'agentEnhancer/browserAgentSnapshot': {
       service: 'agentEnhancer',

@@ -29,9 +29,17 @@ Recent conversation is only for resolving references; do not merge it into the d
 Do not guess or ask questions on ambiguities; if you cannot improve safely, return the original. A selection fragment must stay a fragment.
 Output only the replacement text — no explanation, quotes, or code fences; do not force a template on short drafts. Silently re-check these constraints before answering.`
 
-const PREDICT_SYSTEM_ZH = '预测始终是下一条用户提示词，不是助手回答、评论或向用户追问。根据最近完成的轮次，只返回一条简短的下一句建议，最多一条短问题，不补写用户正在输入的内容。'
+const PREDICT_SYSTEM_ZH = `你在预测用户准备发给 Agent 的下一句提示词。说话者必须是用户，不是助手。
+根据最近完成的一轮对话，只输出一条简短、可直接发送的用户请求（祈使句或用户决定），用第一人称对 Agent 下指令或确认范围。
+禁止：助手口吻、向用户反问、提议式客套（如「要我…吗？」「需要我帮你…？」「要不要…？」）、评论、解释、引号或代码围栏。
+正确示例：「先按 A 档清掉那约 107 GB」「按 A 档清理，别动其他盘」。错误示例：「要我先按 A 档清掉那约 107 GB 吗？」。
+不补写用户正在输入的内容；无法合理预测时输出空字符串。`
 
-const PREDICT_SYSTEM_EN = 'The prediction is always the next user prompt — never an assistant answer, commentary, or a question back to the user. From the latest completed turn, return only one short next-line suggestion, at most one brief question; do not continue text the user is already typing.'
+const PREDICT_SYSTEM_EN = `You predict the next user prompt the human will send to the Agent. The speaker must be the user, never the assistant.
+From the latest completed turn, output only one short, send-ready user request (imperative or a user decision), in the first person directing or confirming scope to the Agent.
+Forbidden: assistant voice, questions back to the user, offer-style hedging (“Should I…?”, “Want me to…?”, “Shall I…?”), commentary, explanation, quotes, or code fences.
+Good: “Clear that ~107 GB with tier A first”. Bad: “Should I clear that ~107 GB with tier A first?”.
+Do not continue text the user is already typing; if you cannot predict safely, output an empty string.`
 
 export function optimizeSystemPrompt(locale: UiLocale): string {
   return locale === 'en' ? OPTIMIZE_SYSTEM_EN : OPTIMIZE_SYSTEM_ZH
@@ -58,7 +66,11 @@ export function auxiliaryUserInput(
   maskedSource?: string,
 ): string {
   if (request.operation === 'predict') {
-    return formatExchange(request.context[request.context.length - 1]!, locale)
+    const exchange = formatExchange(request.context[request.context.length - 1]!, locale)
+    if (locale === 'en') {
+      return `${exchange}\n\nWrite the user's next message to the Agent (user voice only; not the Agent asking the user):`
+    }
+    return `${exchange}\n\n写出用户下一句要发给助手的话（必须是用户口吻，不是助手在问用户）：`
   }
   const source = maskedSource ?? request.source ?? ''
   if (request.context.length === 0) return source

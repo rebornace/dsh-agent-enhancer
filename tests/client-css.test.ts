@@ -20,6 +20,7 @@ interface ClientDefinition {
       configForms: { get: () => object; whileServed: () => Disposer }
       locale: { register: () => Disposer; bind: () => (key: string) => string; getLocale: () => { active: string; locales: readonly unknown[]; revision: number } }
       slots: { inject: () => Disposer }
+      uiSession?: { registerPendingInteraction: () => () => () => void }
     }) => void
   }
 }
@@ -29,6 +30,10 @@ it('installs and removes compiled CSS through the client effect', async () => {
   let definition: ClientDefinition | undefined
   runInNewContext(await readFile('lib/client.js', 'utf8'), {
     document: dom.window.document,
+    setInterval,
+    clearInterval,
+    setTimeout,
+    clearTimeout,
     window: {
       __ModuleLoader__: {
         load(value: ClientDefinition) {
@@ -56,6 +61,7 @@ it('installs and removes compiled CSS through the client effect', async () => {
     },
     locale: { register: () => () => {}, bind: () => (key: string) => key, getLocale: () => ({ active: 'en', locales: [], revision: 0 }) },
     slots: { inject: () => () => {} },
+    uiSession: { registerPendingInteraction: () => () => () => {} },
   })
 
   const style = dom.window.document.head.querySelector('style[data-dsh-agent-enhancer]')

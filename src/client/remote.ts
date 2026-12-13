@@ -42,9 +42,17 @@ import type {
   BrowserAgentDemoRecipesRequest,
   BrowserAgentDemoRecipesResult,
   BrowserAgentSnapshot,
+  ClearApprovalResolveRequest,
+  ClearApprovalResolveResult,
+  ClearApprovalSnapshot,
   RpcPayload,
   ShowOsNotificationRequest,
   ShowOsNotificationResult,
+  RunAlertFocusSnapshot,
+  RunAlertConversationSnippet,
+  RunAlertConversationSnippetRequest,
+  ToolAliveSnapshot,
+  ToolAliveSnapshotRequest,
   SoftPauseSetRequest,
   SoftPauseSnapshotRequest,
   SoftPauseState,
@@ -479,6 +487,66 @@ export const clientRemoteInfo = {
       codec: codec('dsh-agent-enhancer#ShowOsNotificationRequest'),
     }],
     result: codec('dsh-agent-enhancer#ShowOsNotificationResult'),
+  }, {
+    id: 'dsh-agent-enhancer#agentEnhancer/runAlertTakeFocus',
+    service: 'agentEnhancer',
+    namespace: 'agentEnhancer',
+    method: 'runAlertTakeFocus',
+    implementation: 'runAlertTakeFocus',
+    invocation: { kind: 'direct' },
+    parameters: [],
+    result: codec('dsh-agent-enhancer#RunAlertFocusSnapshot'),
+  }, {
+    id: 'dsh-agent-enhancer#agentEnhancer/runAlertConversationSnippet',
+    service: 'agentEnhancer',
+    namespace: 'agentEnhancer',
+    method: 'runAlertConversationSnippet',
+    implementation: 'runAlertConversationSnippet',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'request',
+      wire: 'request',
+      source: 'json',
+      codec: codec('dsh-agent-enhancer#RunAlertConversationSnippetRequest'),
+    }],
+    result: codec('dsh-agent-enhancer#RunAlertConversationSnippet'),
+  }, {
+    id: 'dsh-agent-enhancer#agentEnhancer/clearApprovalSnapshot',
+    service: 'agentEnhancer',
+    namespace: 'agentEnhancer',
+    method: 'clearApprovalSnapshot',
+    implementation: 'clearApprovalSnapshot',
+    invocation: { kind: 'direct' },
+    parameters: [],
+    result: codec('dsh-agent-enhancer#ClearApprovalSnapshot'),
+  }, {
+    id: 'dsh-agent-enhancer#agentEnhancer/clearApprovalResolve',
+    service: 'agentEnhancer',
+    namespace: 'agentEnhancer',
+    method: 'clearApprovalResolve',
+    implementation: 'clearApprovalResolve',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'request',
+      wire: 'request',
+      source: 'json',
+      codec: codec('dsh-agent-enhancer#ClearApprovalResolveRequest'),
+    }],
+    result: codec('dsh-agent-enhancer#ClearApprovalResolveResult'),
+  }, {
+    id: 'dsh-agent-enhancer#agentEnhancer/toolAliveSnapshot',
+    service: 'agentEnhancer',
+    namespace: 'agentEnhancer',
+    method: 'toolAliveSnapshot',
+    implementation: 'toolAliveSnapshot',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'request',
+      wire: 'request',
+      source: 'json',
+      codec: codec('dsh-agent-enhancer#ToolAliveSnapshotRequest'),
+    }],
+    result: codec('dsh-agent-enhancer#ToolAliveSnapshot'),
   }, {
     id: 'dsh-agent-enhancer#agentEnhancer/browserAgentSnapshot',
     service: 'agentEnhancer',
@@ -1097,6 +1165,55 @@ type ShowOsNotificationCall = (
   request: ShowOsNotificationRequest,
 ) => Promise<RemoteResult<ShowOsNotificationResult>>
 
+type RunAlertTakeFocusCall = () => Promise<RemoteResult<RunAlertFocusSnapshot>>
+type RunAlertConversationSnippetCall = (
+  request: RunAlertConversationSnippetRequest,
+) => Promise<RemoteResult<RunAlertConversationSnippet>>
+
+export const agentEnhancerRunAlertTakeFocus = {
+  async invoke(remote: unknown, signal?: AbortSignal): Promise<RunAlertFocusSnapshot> {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    const empty: RunAlertFocusSnapshot = { sessionId: null }
+    if (remote === null || remote === undefined || typeof remote !== 'object') return empty
+    const namespace = Reflect.get(remote, 'agentEnhancer') as object | undefined
+    if (namespace === undefined || typeof namespace !== 'object') return empty
+    const call = Reflect.get(namespace, 'runAlertTakeFocus') as RunAlertTakeFocusCall | undefined
+    if (typeof call !== 'function') return empty
+    try {
+      const result = await call.apply(namespace, [])
+      if (!result.ok) return empty
+      return result.value
+    } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
+      return empty
+    }
+  },
+}
+
+export const agentEnhancerRunAlertConversationSnippet = {
+  async invoke(
+    remote: unknown,
+    request: RunAlertConversationSnippetRequest,
+    signal?: AbortSignal,
+  ): Promise<RunAlertConversationSnippet> {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    const empty: RunAlertConversationSnippet = { text: null }
+    if (remote === null || remote === undefined || typeof remote !== 'object') return empty
+    const namespace = Reflect.get(remote, 'agentEnhancer') as object | undefined
+    if (namespace === undefined || typeof namespace !== 'object') return empty
+    const call = Reflect.get(namespace, 'runAlertConversationSnippet') as RunAlertConversationSnippetCall | undefined
+    if (typeof call !== 'function') return empty
+    try {
+      const result = await call.apply(namespace, [request])
+      if (!result.ok) return empty
+      return result.value
+    } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
+      return empty
+    }
+  },
+}
+
 function emptyRemoteStatus(): RemoteStatusWire {
   const off = (id: 'weixin' | 'telegram' | 'feishu'): RemoteStatusWire['channels'][number] => ({
     id,
@@ -1344,22 +1461,23 @@ export const agentEnhancerRemoteSetChannelEnabled = {
 export const agentEnhancerShowOsNotification = {
   async invoke(remote: unknown, request: ShowOsNotificationRequest, signal?: AbortSignal) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
-    if (remote === null || remote === undefined || typeof remote !== 'object') {
-      return { shown: false, channel: 'none' as const }
-    }
+    const empty = { shown: false, channel: 'none' as const, interactive: false }
+    if (remote === null || remote === undefined || typeof remote !== 'object') return empty
     const namespace = Reflect.get(remote, 'agentEnhancer') as object | undefined
-    if (namespace === undefined || typeof namespace !== 'object') {
-      return { shown: false, channel: 'none' as const }
-    }
+    if (namespace === undefined || typeof namespace !== 'object') return empty
     const call = Reflect.get(namespace, 'showOsNotification') as ShowOsNotificationCall | undefined
-    if (typeof call !== 'function') return { shown: false, channel: 'none' as const }
+    if (typeof call !== 'function') return empty
     try {
       const result = await call.apply(namespace, [request])
-      if (!result.ok) return { shown: false, channel: 'none' as const }
-      return result.value
+      if (!result.ok) return empty
+      return {
+        shown: result.value.shown,
+        channel: result.value.channel,
+        interactive: result.value.interactive === true,
+      }
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
-      return { shown: false, channel: 'none' as const }
+      return empty
     }
   },
 }
@@ -1802,6 +1920,96 @@ export const agentEnhancerBrowserAgentThumbnail = {
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
       return empty(error instanceof Error ? error.message : String(error))
+    }
+  },
+}
+
+type ClearApprovalSnapshotCall = () => Promise<RemoteResult<ClearApprovalSnapshot>>
+type ClearApprovalResolveCall = (
+  request: ClearApprovalResolveRequest,
+) => Promise<RemoteResult<ClearApprovalResolveResult>>
+
+function emptyClearApprovalSnapshot(): ClearApprovalSnapshot {
+  return { enabled: false, pending: null }
+}
+
+export const agentEnhancerClearApprovalSnapshot = {
+  async invoke(remote: unknown, signal?: AbortSignal): Promise<ClearApprovalSnapshot> {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    const empty = emptyClearApprovalSnapshot()
+    if (remote === null || remote === undefined || typeof remote !== 'object') return empty
+    const namespace = Reflect.get(remote, 'agentEnhancer') as object | undefined
+    if (namespace === undefined || typeof namespace !== 'object') return empty
+    const call = Reflect.get(namespace, 'clearApprovalSnapshot') as ClearApprovalSnapshotCall | undefined
+    if (typeof call !== 'function') return empty
+    try {
+      const result = await call.apply(namespace, [])
+      if (!result.ok) return empty
+      return result.value
+    } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
+      return empty
+    }
+  },
+}
+
+export const agentEnhancerClearApprovalResolve = {
+  async invoke(
+    remote: unknown,
+    request: ClearApprovalResolveRequest,
+    signal?: AbortSignal,
+  ): Promise<ClearApprovalResolveResult> {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    const empty: ClearApprovalResolveResult = {
+      ok: false,
+      snapshot: emptyClearApprovalSnapshot(),
+    }
+    if (remote === null || remote === undefined || typeof remote !== 'object') return empty
+    const namespace = Reflect.get(remote, 'agentEnhancer') as object | undefined
+    if (namespace === undefined || typeof namespace !== 'object') return empty
+    const call = Reflect.get(namespace, 'clearApprovalResolve') as ClearApprovalResolveCall | undefined
+    if (typeof call !== 'function') return empty
+    try {
+      const result = await call.apply(namespace, [request])
+      if (!result.ok) return empty
+      return result.value
+    } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
+      return empty
+    }
+  },
+}
+
+type ToolAliveSnapshotCall = (
+  request: ToolAliveSnapshotRequest,
+) => Promise<RemoteResult<ToolAliveSnapshot>>
+
+export const agentEnhancerToolAliveSnapshot = {
+  async invoke(
+    remote: unknown,
+    request: ToolAliveSnapshotRequest,
+    signal?: AbortSignal,
+  ): Promise<ToolAliveSnapshot> {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    const empty: ToolAliveSnapshot = {
+      running: [],
+      turnStartedAt: null,
+      workStartedAt: null,
+      lastHeadline: null,
+      lastToolName: null,
+    }
+    if (remote === null || remote === undefined || typeof remote !== 'object') return empty
+    const namespace = Reflect.get(remote, 'agentEnhancer') as object | undefined
+    if (namespace === undefined || typeof namespace !== 'object') return empty
+    const call = Reflect.get(namespace, 'toolAliveSnapshot') as ToolAliveSnapshotCall | undefined
+    if (typeof call !== 'function') return empty
+    try {
+      const result = await call.apply(namespace, [request])
+      if (!result.ok) return empty
+      return result.value
+    } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
+      return empty
     }
   },
 }

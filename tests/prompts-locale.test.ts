@@ -23,8 +23,10 @@ describe('ui locale packs', () => {
   it('selects bilingual optimize/predict prompts and user wrappers', () => {
     expect(optimizeSystemPrompt('zh')).toContain('提示词改写器')
     expect(optimizeSystemPrompt('en')).toContain('prompt rewriter')
-    expect(predictSystemPrompt('zh')).toContain('下一条用户提示词')
-    expect(predictSystemPrompt('en')).toContain('next user prompt')
+    expect(predictSystemPrompt('zh')).toContain('说话者必须是用户，不是助手')
+    expect(predictSystemPrompt('zh')).toContain('要我先按 A 档清掉那约 107 GB 吗？')
+    expect(predictSystemPrompt('en')).toContain('speaker must be the user')
+    expect(predictSystemPrompt('en')).toContain('Should I…?')
     expect(auxiliaryUserInput({
       operation: 'optimize',
       source: 'hello',
@@ -33,6 +35,10 @@ describe('ui locale packs', () => {
     expect(auxiliaryUserInput({
       operation: 'predict',
       context: [{ turn: 2, prompt: 'p', response: 'r' }],
-    }, 'zh')).toContain('轮次 2')
+    }, 'zh')).toContain('必须是用户口吻')
+    expect(auxiliaryUserInput({
+      operation: 'predict',
+      context: [{ turn: 2, prompt: 'p', response: 'r' }],
+    }, 'en')).toContain('user voice only')
   })
 })

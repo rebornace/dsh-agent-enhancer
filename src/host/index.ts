@@ -51,6 +51,11 @@ import type { SessionCut } from './checkpoint/cut-store.ts'
 import { CheckpointStore } from './checkpoint/store.ts'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { Session, SessionStore } from '@deepseek-ai/dsh-session'
+import { ClearApprovalGate } from './clear-approval/gate.ts'
+import { installClearApprovalBridge } from './clear-approval/bridge.ts'
+import type { ClearApprovalBridge } from './clear-approval/bridge.ts'
+import { installToolAlive } from './tool-alive/install.ts'
+import type { ToolAliveTracker } from './tool-alive/tracker.ts'
 import { compactContextNow } from './context-compact.ts'
 import type {
   CompactCommandRuntime,
@@ -241,8 +246,24 @@ import type {
   RemoteFeishuConnectResult,
   RemoteSetChannelEnabledRequest,
   RemoteSetChannelEnabledResult,
+  ClearApprovalSnapshot,
+  ClearApprovalResolveRequest,
+  ClearApprovalResolveResult,
+  RunAlertFocusSnapshot,
+  RunAlertConversationSnippetRequest,
+  RunAlertConversationSnippet,
+  ToolAliveSnapshotRequest,
+  ToolAliveSnapshot,
 } from './rpc.ts'
-import { showOsNotificationNow } from './run-alerts/notify.ts'
+import { FocusSessionStore } from './run-alerts/focus-session.ts'
+import {
+  focusDesktopWindow,
+  showOsNotificationNow,
+} from './run-alerts/notify.ts'
+import type { OsNotificationActionId } from './run-alerts/notify.ts'
+import { readLatestUserPrompt } from './run-alerts/conversation-snippet.ts'
+import { installToastQuestionBridge } from './run-alerts/toast-question-bridge.ts'
+import type { ToastQuestionHub } from './run-alerts/toast-question-hub.ts'
 import { RemoteHub } from './remote/hub.ts'
 import type { AuxiliaryResult } from './types.ts'
 export const name = PLUGIN_ID
@@ -270,6 +291,8 @@ export const Config = z.object({
   runAlertsEnabled: z.boolean().default(true).volatile(),
   /** Coerced via resolveRunAlertsLevel in readSettings (`hidden` | `unfocused` | `always`). */
   runAlertsLevel: z.string().default('unfocused').volatile(),
+  /** Per-step elapsed + quiet keepalive beside the official spinner. */
+  toolAliveEnabled: z.boolean().default(true).volatile(),
   /** High-risk; default off. */
   browserAgentEnabled: z.boolean().default(false).volatile(),
   browserAgentBrowser: z.string().default('auto').volatile(),
@@ -291,6 +314,7 @@ export const Config = z.object({
   webChatBridgeEnabled: z.boolean().default(true).volatile(),
   /** WeChat + Telegram remote control; on by default, inert until a chat is paired. */
   remoteControlEnabled: z.boolean().default(true).volatile(),
+  clearApprovalEnabled: z.boolean().default(true).volatile(),
   remoteWeixinEnabled: z.boolean().default(true).volatile(),
   remoteTelegramEnabled: z.boolean().default(true).volatile(),
   remoteFeishuEnabled: z.boolean().default(true).volatile(),
@@ -374,6 +398,12 @@ export class AgentEnhancerService extends TypertRemoteService {
     ),
     /** Null while the remote-control feature is off or unavailable. */
     private readonly remoteControl: () => RemoteHub | null = () => null,
+    /** Null while clear-approval is off or the bridge is not mounted. */
+    private readonly clearApprovalGate: () => ClearApprovalGate | null = () => null,
+    private readonly clearApprovalEnabled: () => boolean = () => false,
+    private readonly toastQuestions: () => ToastQuestionHub | null = () => null,
+    private readonly focusSessions: FocusSessionStore = new FocusSessionStore(),
+    private readonly toolAliveTracker: () => ToolAliveTracker | null = () => null,
   ) {
     super(ctx, 'agentEnhancer')
   }
@@ -1233,7 +1263,48 @@ export class AgentEnhancerService extends TypertRemoteService {
   /** Desktop OS notification for run alerts (Electron / Windows Action Center). */
   async showOsNotification(request: ShowOsNotificationRequest): Promise<ShowOsNotificationResult> {
     this.assertOwner()
-    return await showOsNotificationNow(request)
+    const sessionId = request.sessionId
+    const approvalId = request.approvalId
+    return await showOsNotificationNow(request, {
+      onAction: (actionId: OsNotificationActionId) => {
+        if (actionId === 'allow-once' || actionId === 'allow-session' || actionId === 'deny') {
+          if (approvalId === undefined) return
+          const decision = actionId === 'allow-once'
+            ? 'allowed-once'
+            : actionId === 'allow-session'
+              ? 'allowed-session'
+              : 'rejected'
+          this.clearApprovalGate()?.resolve(approvalId, decision)
+          return
+        }
+        if (actionId === 'open' && sessionId !== undefined) {
+          this.focusSessions.request(sessionId)
+          focusDesktopWindow()
+        }
+      },
+      onReply: (text: string) => {
+        if (sessionId === undefined) return
+        this.toastQuestions()?.answer(sessionId, text)
+      },
+      onClick: () => {
+        if (sessionId !== undefined) this.focusSessions.request(sessionId)
+        focusDesktopWindow()
+      },
+    })
+  }
+
+  async runAlertTakeFocus(): Promise<RunAlertFocusSnapshot> {
+    this.assertOwner()
+    return { sessionId: this.focusSessions.take() }
+  }
+
+  /** Latest human prompt for OS toast body (描述) — not the durable session/project title. */
+  async runAlertConversationSnippet(
+    request: RunAlertConversationSnippetRequest,
+  ): Promise<RunAlertConversationSnippet> {
+    this.assertOwner()
+    const text = await readLatestUserPrompt(this.ctx, request.sessionId)
+    return { text: text === undefined ? null : text }
   }
 
   /** Pause or resume one channel without clearing its credentials. */
@@ -1244,6 +1315,46 @@ export class AgentEnhancerService extends TypertRemoteService {
       return ok ? { ok: true } : { ok: false, error: '远程控制还没有启动' }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+
+  async clearApprovalSnapshot(): Promise<ClearApprovalSnapshot> {
+    this.assertOwner()
+    return this.clearApprovalSnapshotNow()
+  }
+
+  async clearApprovalResolve(request: ClearApprovalResolveRequest): Promise<ClearApprovalResolveResult> {
+    this.assertOwner()
+    const ok = this.clearApprovalGate()?.resolve(request.id, request.decision) ?? false
+    return { ok, snapshot: this.clearApprovalSnapshotNow() }
+  }
+
+  private clearApprovalSnapshotNow(): ClearApprovalSnapshot {
+    return {
+      enabled: this.clearApprovalEnabled(),
+      pending: this.clearApprovalGate()?.current() ?? null,
+    }
+  }
+
+  /** Live tool pulse for the composer dock (per-step elapsed + quiet keepalive). */
+  async toolAliveSnapshot(request: ToolAliveSnapshotRequest): Promise<ToolAliveSnapshot> {
+    this.assertOwner()
+    const snap = this.toolAliveTracker()?.snapshot(request.sessionId)
+    if (snap === undefined) {
+      return {
+        running: [],
+        turnStartedAt: null,
+        workStartedAt: null,
+        lastHeadline: null,
+        lastToolName: null,
+      }
+    }
+    return {
+      running: [...snap.running],
+      turnStartedAt: snap.turnStartedAt,
+      workStartedAt: snap.workStartedAt,
+      lastHeadline: snap.lastHeadline,
+      lastToolName: snap.lastToolName,
     }
   }
 
@@ -1609,6 +1720,7 @@ function readSettings(config: Config): EnhancerSettings {
     fileEditEnabled: config.fileEditEnabled.get(),
     softPauseEnabled: config.softPauseEnabled.get(),
     runAlertsEnabled: config.runAlertsEnabled.get(),
+    toolAliveEnabled: config.toolAliveEnabled.get(),
     runAlertsLevel: resolveRunAlertsLevel(config.runAlertsLevel.get()),
     browserAgentEnabled: config.browserAgentEnabled.get(),
     browserAgentBrowser: hostBrowserPreference(config.browserAgentBrowser.get()),
@@ -1619,6 +1731,7 @@ function readSettings(config: Config): EnhancerSettings {
     browserAgentUnattendedActions: config.browserAgentUnattendedActions.get(),
     webChatBridgeEnabled: config.webChatBridgeEnabled.get(),
     remoteControlEnabled: config.remoteControlEnabled.get(),
+    clearApprovalEnabled: config.clearApprovalEnabled.get(),
     remoteWeixinEnabled: config.remoteWeixinEnabled.get(),
     remoteTelegramEnabled: config.remoteTelegramEnabled.get(),
     remoteFeishuEnabled: config.remoteFeishuEnabled.get(),
@@ -1740,6 +1853,11 @@ export function apply(ctx: Context, config: Config): void {
     },
   })
 
+  // Clear approval owns the desktop card when on; remote's host-bridge must
+  // stay quiet so IM pushes go through offerClearApproval instead of a second hold.
+  const clearApprovalLive = { enabled: settings().clearApprovalEnabled }
+  let clearApprovalBridge: ClearApprovalBridge | null = null
+
   // Remote channels (WeChat + Telegram). One hub is created per plugin load and
   // only started while the feature toggle is on; the service sees null until
   // then so settings can render "not enabled" without touching any platform.
@@ -1760,6 +1878,7 @@ export function apply(ctx: Context, config: Config): void {
     desktopNotify: input => {
       void showOsNotificationNow(input).catch(() => {})
     },
+    suppressHostApprovalHold: () => clearApprovalLive.enabled,
   })
   let remoteRunning = false
   const syncRemoteControl = async (enabled: boolean): Promise<void> => {
@@ -1783,6 +1902,36 @@ export function apply(ctx: Context, config: Config): void {
       remoteHub.forgetSession(sessionId)
     },
   })
+
+  clearApprovalBridge = installClearApprovalBridge(ctx, {
+    enabled: () => clearApprovalLive.enabled,
+    locale: () => 'zh',
+    offerRemote: (sessionId, prompt) => {
+      if (!remoteControlLive.enabled) return null
+      return remoteHub.offerClearApproval(sessionId, prompt)
+    },
+    onDecided: ({ sessionId, decision }) => {
+      if (!remoteControlLive.enabled) return
+      remoteHub.notifyClearApprovalDecided(sessionId, decision)
+    },
+  })
+  sessionCleanup.register({
+    id: 'clear-approval-grants',
+    label: 'Clear approval session grants',
+    async purge(sessionId) {
+      clearApprovalBridge?.grants.revoke(sessionId)
+    },
+  })
+  const toolAliveInstall = installToolAlive(ctx)
+  sessionCleanup.register({
+    id: 'tool-alive',
+    label: 'Tool-alive running entries',
+    async purge(sessionId) {
+      toolAliveInstall.tracker.clearSession(sessionId)
+    },
+  })
+  const toastQuestionBridge = installToastQuestionBridge(ctx)
+  const focusSessionStore = new FocusSessionStore()
 
   new AgentEnhancerService(ctx, models, {
       async summarize(range) {
@@ -1816,6 +1965,11 @@ export function apply(ctx: Context, config: Config): void {
     },
     browserAgentProfileDir,
     () => (remoteControlLive.enabled ? remoteHub : null),
+    () => clearApprovalBridge?.gate ?? null,
+    () => clearApprovalLive.enabled,
+    () => toastQuestionBridge.hub,
+    focusSessionStore,
+    () => toolAliveInstall.tracker,
   )
   ctx.effect(() => {
     const unsubscribe = ctx.on('internal/update', (resolvedConfig, next) => {
@@ -1824,6 +1978,7 @@ export function apply(ctx: Context, config: Config): void {
       browserAgentLive.enabled = cfg.browserAgentEnabled.get()
       browserAgentLive.browser = hostBrowserPreference(cfg.browserAgentBrowser.get())
       browserAgentLive.demonstrate = cfg.browserAgentDemonstrate.get()
+      clearApprovalLive.enabled = cfg.clearApprovalEnabled.get()
       remoteHub.applyChannelSettings(remoteChannelFlags(readSettings(cfg)))
       void syncRemoteControl(cfg.remoteControlEnabled.get())
       // Always refresh: heals missing browser_* tools after live pack reload /
@@ -1844,6 +1999,10 @@ export function apply(ctx: Context, config: Config): void {
     })
     return async () => {
       unsubscribe()
+      clearApprovalBridge?.dispose()
+      clearApprovalBridge = null
+      toolAliveInstall.dispose()
+      toastQuestionBridge.dispose()
       await browserAgent.dispose()
       remoteHub.stop()
     }

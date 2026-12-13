@@ -24,9 +24,9 @@ import {
 describe('composer settings', () => {
   it('enables history, optimize, predict, and rollback by default', () => {
     expect(MODULES).toEqual([
-      'history', 'optimize', 'predict', 'quote', 'rollback', 'softPause', 'runAlerts', 'contextInspect', 'usage',
+      'history', 'optimize', 'predict', 'quote', 'rollback', 'softPause', 'runAlerts', 'toolAlive', 'contextInspect', 'usage',
       'sessionDelete', 'sessionMove', 'fileEdit', 'instructionsSkills', 'webChatBridge', 'browserAgent',
-      'remoteControl',
+      'remoteControl', 'clearApproval',
     ])
     expect(DEFAULT_SETTINGS.autoClassifierEnabled).toBe(false)
     expect(DEFAULT_SETTINGS.browserAgentEnabled).toBe(false)
@@ -40,6 +40,7 @@ describe('composer settings', () => {
       rollbackEnabled: true,
       softPauseEnabled: true,
       runAlertsEnabled: true,
+      toolAliveEnabled: true,
       runAlertsLevel: 'unfocused',
       browserAgentEnabled: false,
       browserAgentBrowser: 'auto',
@@ -50,6 +51,7 @@ describe('composer settings', () => {
       browserAgentUnattendedActions: 30,
       webChatBridgeEnabled: true,
       remoteControlEnabled: true,
+      clearApprovalEnabled: true,
       remoteWeixinEnabled: true,
       remoteTelegramEnabled: true,
       remoteFeishuEnabled: true,
@@ -99,6 +101,7 @@ describe('composer settings', () => {
       rollbackEnabled: false,
       softPauseEnabled: true,
       runAlertsEnabled: true,
+      toolAliveEnabled: true,
       runAlertsLevel: 'unfocused',
       browserAgentEnabled: false,
       browserAgentBrowser: 'auto',
@@ -109,6 +112,7 @@ describe('composer settings', () => {
       browserAgentUnattendedActions: 30,
       webChatBridgeEnabled: true,
       remoteControlEnabled: true,
+      clearApprovalEnabled: true,
       remoteWeixinEnabled: true,
       remoteTelegramEnabled: true,
       remoteFeishuEnabled: true,
@@ -153,6 +157,7 @@ describe('composer settings', () => {
       rollbackEnabled: true,
       softPauseEnabled: true,
       runAlertsEnabled: true,
+      toolAliveEnabled: true,
       runAlertsLevel: 'unfocused',
       browserAgentEnabled: false,
       browserAgentBrowser: 'auto',
@@ -163,6 +168,7 @@ describe('composer settings', () => {
       browserAgentUnattendedActions: 30,
       webChatBridgeEnabled: true,
       remoteControlEnabled: true,
+      clearApprovalEnabled: true,
       remoteWeixinEnabled: true,
       remoteTelegramEnabled: true,
       remoteFeishuEnabled: true,

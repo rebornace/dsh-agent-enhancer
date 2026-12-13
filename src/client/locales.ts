@@ -42,8 +42,10 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'softPause' | 'softPauseDescription' | 'softPauseDescriptionTree' | 'softPausePause' | 'softPauseResume' |
       'runAlerts' | 'runAlertsDescription' | 'runAlertsLevel' |
       'runAlertsLevel_hidden' | 'runAlertsLevel_unfocused' | 'runAlertsLevel_always' |
-      'runAlertsFinished' | 'runAlertsWaitingApproval' | 'runAlertsWaitingQuestion' |
+      'runAlertsFinished' | 'runAlertsWaitingApproval' | 'runAlertsWaitingApprovalDetail' |
+      'runAlertsWaitingQuestion' | 'runAlertsWaitingQuestionDetail' |
       'runAlertsWaitingPlanReview' | 'runAlertsWaitingBrowserHuman' | 'runAlertsWaiting' | 'runAlertsError' |
+      'runAlertsAllowOnce' | 'runAlertsAllowSession' | 'runAlertsDeny' | 'runAlertsReplyPlaceholder' |
       'webChatBridge' | 'webChatBridgeDescription' |
       'webChat' | 'webChatLeftNavUnsupported' |
       'webChatTitle' | 'webChatIntro' |
@@ -117,6 +119,12 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'browserAgentSidebarLoading' | 'browserAgentSidebarConnected' |
       'browserAgentSidebarDisconnected' | 'browserAgentSidebarChatHint' |
       'remoteControl' | 'remoteControlDescription' | 'remoteManage' |
+      'toolAlive' | 'toolAliveDescription' |
+      'toolAliveRunning' | 'toolAliveQuiet' | 'toolAliveTurnWorking' |
+      'clearApproval' | 'clearApprovalDescription' |
+      'clearApprovalWaiting' | 'clearApprovalDetailAria' | 'clearApprovalEscalation' |
+      'clearApprovalAllowOnce' | 'clearApprovalAllowSession' | 'clearApprovalDeny' |
+      'clearApprovalShowRaw' | 'clearApprovalHideRaw' |
       'remoteDisabledHint' | 'remoteOpenFeatures' |
       'remotePillOff' | 'remotePillOn' | 'remotePillNoChannel' | 'remotePillBusy' | 'remotePillConnecting' |
       'remotePillTooltipOn' | 'remotePillTooltipOff' |
@@ -421,18 +429,24 @@ export const agentLocales = {
     softPausePause: '暂停下一轮',
     softPauseResume: '继续下一轮',
     runAlerts: '运行通知',
-    runAlertsDescription: '任务结束、等待批准或出错时提醒你。可选：仅后台 / 失焦时（双屏或切到其他应用，推荐）/ 总是。系统通知不可用时，回到窗口后会用提示条补一条。',
+    runAlertsDescription: '任务结束、等待批准或出错时提醒你；描述用本次对话内容，不用会话任务名。Windows 上可在通知里允许/拒绝或短答；可选：仅后台 / 失焦时（双屏或切到其他应用，推荐）/ 总是。系统通知不可用时，回到窗口后会用提示条补一条。',
     runAlertsLevel: '通知级别',
     runAlertsLevel_hidden: '仅后台',
     runAlertsLevel_unfocused: '失焦时',
     runAlertsLevel_always: '总是',
-    runAlertsFinished: '{title}：已完成',
-    runAlertsWaitingApproval: '{title}：等待批准',
-    runAlertsWaitingQuestion: '{title}：等待回答',
-    runAlertsWaitingPlanReview: '{title}：等待审阅计划',
-    runAlertsWaitingBrowserHuman: '{title}：浏览器需要登录或验证',
-    runAlertsWaiting: '{title}：等待你的操作',
-    runAlertsError: '{title}：出错 — {message}',
+    runAlertsFinished: '已完成',
+    runAlertsWaitingApproval: '等待批准',
+    runAlertsWaitingApprovalDetail: '等待批准 — {detail}',
+    runAlertsWaitingQuestion: '等待回答',
+    runAlertsWaitingQuestionDetail: '等待回答 — {detail}',
+    runAlertsWaitingPlanReview: '等待审阅计划',
+    runAlertsWaitingBrowserHuman: '浏览器需要登录或验证',
+    runAlertsWaiting: '等待你的操作',
+    runAlertsError: '出错 — {message}',
+    runAlertsAllowOnce: '允许一次',
+    runAlertsAllowSession: '此次对话都允许',
+    runAlertsDeny: '拒绝',
+    runAlertsReplyPlaceholder: '输入回答…',
     webChatBridge: '网页聊天',
     webChatBridgeDescription:
       '在主区打开官方网页版聊天。首次需在网页内登录；可将当前对话，或任意账号的公开分享链接，转到工作区继续（单段保真）。全量 deepseek_data ZIP 请用官方实验插件「DeepSeek 会话导入」。默认开启。不会把网页账号额度接到本地 API。',
@@ -498,6 +512,21 @@ export const agentLocales = {
     browserAgentDescription: '让智能体用专用浏览器打开并操作网页（点击、填写等需你批准）。Mac 为 Safari / Chrome，Windows 为 Chrome / Edge。默认关闭。开启后可在对话中自动启动。不同于官方侧栏网页浏览。',
     remoteControl: '远程控制',
     remoteControlDescription: '人离开电脑后，用微信、Telegram 或飞书查看任务、批准或拒绝、暂停继续、追加指令。只控制已有会话，不新开会话；只在需要你时发消息。默认开启；未绑定任何聊天时不会工作。到「远程连接」页扫码或填凭据连接，再在聊天里发送一次性绑定码。',
+    toolAlive: '工具保活',
+    toolAliveDescription: '整轮任务跑久时（含「启动后轮询」这类短工具），在输入框上方显示本步/最近步骤，以及从该步开始执行起的累计用时（取自会话轨迹时间，与官方「深度搜索中」整轮用时区分）；约 30 秒仍无新输出时补充「仍在执行」提示。不改官方工作详情设置，不替换官方终端块。默认开启。',
+    toolAliveRunning: '正在执行：{detail} · {time}',
+    toolAliveQuiet: '仍在执行（暂无新输出）：{detail} · {time}',
+    toolAliveTurnWorking: '任务进行中',
+    clearApproval: '清晰审批',
+    clearApprovalDescription: '在输入框位置用与官方同款的审批卡（composer 接管），先显示要执行的命令/路径/网址；原始参数默认折叠。支持允许一次、此次对话都允许、拒绝；Enter 允许一次、Esc 拒绝；超时仍回退官方卡。默认开启。',
+    clearApprovalWaiting: '等待审批',
+    clearApprovalDetailAria: '审批详情',
+    clearApprovalEscalation: '工具 {toolName} 请求越权执行',
+    clearApprovalAllowOnce: '允许一次',
+    clearApprovalAllowSession: '此次对话都允许',
+    clearApprovalDeny: '拒绝',
+    clearApprovalShowRaw: '查看原始参数',
+    clearApprovalHideRaw: '收起原始参数',
     remoteManage: '管理远程连接',
     remoteDisabledHint: '远程控制当前未开启。先到「功能」页打开开关，再回来连接渠道。',
     remoteOpenFeatures: '去功能页开启',
@@ -1220,18 +1249,24 @@ export const agentLocales = {
     softPausePause: 'Pause next turn',
     softPauseResume: 'Resume next turn',
     runAlerts: 'Run notifications',
-    runAlertsDescription: 'Notify you when a run finishes, waits for approval, or errors. Choose: background only / when unfocused (dual monitor or another app — recommended) / always. If system notifications are unavailable, a toast appears when you return.',
+    runAlertsDescription: 'Notify you when a run finishes, waits for approval, or errors. The toast body is this turn’s conversation text, not the session task name. On Windows you can allow/deny or type a short reply on the toast. Choose: background only / when unfocused (dual monitor or another app — recommended) / always. If system notifications are unavailable, a toast appears when you return.',
     runAlertsLevel: 'Notification level',
     runAlertsLevel_hidden: 'Background only',
     runAlertsLevel_unfocused: 'When unfocused',
     runAlertsLevel_always: 'Always',
-    runAlertsFinished: '{title}: finished',
-    runAlertsWaitingApproval: '{title}: waiting for approval',
-    runAlertsWaitingQuestion: '{title}: waiting for your answer',
-    runAlertsWaitingPlanReview: '{title}: waiting for plan review',
-    runAlertsWaitingBrowserHuman: '{title}: browser needs login or verification',
-    runAlertsWaiting: '{title}: waiting for you',
-    runAlertsError: '{title}: error — {message}',
+    runAlertsFinished: 'Finished',
+    runAlertsWaitingApproval: 'Waiting for approval',
+    runAlertsWaitingApprovalDetail: 'Waiting for approval — {detail}',
+    runAlertsWaitingQuestion: 'Waiting for your answer',
+    runAlertsWaitingQuestionDetail: 'Waiting for your answer — {detail}',
+    runAlertsWaitingPlanReview: 'Waiting for plan review',
+    runAlertsWaitingBrowserHuman: 'Browser needs login or verification',
+    runAlertsWaiting: 'Waiting for you',
+    runAlertsError: 'Error — {message}',
+    runAlertsAllowOnce: 'Allow once',
+    runAlertsAllowSession: 'Allow for this conversation',
+    runAlertsDeny: 'Deny',
+    runAlertsReplyPlaceholder: 'Type your answer…',
     webChat: 'Web chat',
     webChatLeftNavUnsupported: 'No left Web chat entry in this build. Upgrade DeepSeek Harness or confirm the feature is on',
     webChatTitle: 'Web chat',
@@ -1297,6 +1332,21 @@ export const agentLocales = {
     browserAgentDescription: 'Let the agent open and use a dedicated browser window (clicks and typing need your approval). Mac: Safari / Chrome; Windows: Chrome / Edge. Off by default. Auto-launches from chat when needed. Not the official sidebar browser.',
     remoteControl: 'Remote control',
     remoteControlDescription: 'While you are away from the computer, use WeChat, Telegram or Feishu to see tasks, approve or reject, pause/resume and send follow-ups. It only drives existing sessions, never opens a shadow one, and messages you only when you are needed. On by default and inert until a chat is paired. Connect on the Remote tab by scanning or pasting credentials, then send a one-time pairing code from that chat.',
+    toolAlive: 'Tool keepalive',
+    toolAliveDescription: 'While a turn runs for a long time (including short poll tools after a launch), show this step / latest step above the composer with elapsed time since that step started (from the session trajectory clock — distinct from official “Deep searching” turn elapsed); after ~30s with no new output, add a “still working” keepalive. Does not change the official work-details setting, and does not replace the official terminal block. On by default.',
+    toolAliveRunning: 'Running: {detail} · {time}',
+    toolAliveQuiet: 'Still working (quiet output): {detail} · {time}',
+    toolAliveTurnWorking: 'Working',
+    clearApproval: 'Clear approval',
+    clearApprovalDescription: 'Official-style approval card in the composer seat (same takeover as Desktop), with a bilingual headline (command/path/URL); raw arguments stay collapsed. Allow once, allow for this conversation, or deny; Enter allows once, Esc denies. Falls back to the official card on timeout. On by default.',
+    clearApprovalWaiting: 'Waiting for approval',
+    clearApprovalDetailAria: 'Approval details',
+    clearApprovalEscalation: 'Tool {toolName} requests privileged execution',
+    clearApprovalAllowOnce: 'Allow once',
+    clearApprovalAllowSession: 'Allow for this conversation',
+    clearApprovalDeny: 'Reject',
+    clearApprovalShowRaw: 'Show raw arguments',
+    clearApprovalHideRaw: 'Hide raw arguments',
     remoteManage: 'Manage remote connections',
     remoteDisabledHint: 'Remote control is off. Turn it on in Features, then come back to connect a channel.',
     remoteOpenFeatures: 'Open Features',

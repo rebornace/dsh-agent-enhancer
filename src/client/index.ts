@@ -44,6 +44,7 @@ import type { ContextInspectCategory } from '../host/context-inspect.ts'
 import { agentLocales } from './locales.ts'
 import {
   agentEnhancerCall,
+  agentEnhancerClearApprovalSnapshot,
   agentEnhancerUsageSummary,
   agentEnhancerProviderBalances,
   agentEnhancerCompactContext,
@@ -60,6 +61,15 @@ import {
 } from './browser-agent/kind.ts'
 import { BrowserAgentOverlay } from './browser-agent/overlay.tsx'
 import { BrowserAgentTab, BrowserAgentTabTitle } from './browser-agent/tab.tsx'
+import {
+  ClearApprovalComposer,
+  selectClearApproval,
+} from './clear-approval/overlay.tsx'
+import { pendingFromSnapshot } from './clear-approval/pending.ts'
+import type { ClearApprovalPending } from './clear-approval/pending.ts'
+import { ToolAliveInputDock } from './tool-alive/dock.tsx'
+import type { ComposerChainProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import { SoftPauseController } from './soft-pause/controller.ts'
 import { ProviderBalanceChip } from './dsh/provider-balance-chip.tsx'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
@@ -127,6 +137,8 @@ export const inject = [
   // paint. Persist probes settings softly at save time instead.
   'remote', 'remote.session', 'remote.pluginInventory', 'configForms', 'locale', 'slots',
   'sidebarRightTabs', 'sidebarRight',
+  // Clear-approval composer seat uses official pending-interaction publish.
+  'uiSession',
 ]
 
 export function apply(ctx: Context): void {
@@ -397,6 +409,90 @@ export function apply(ctx: Context): void {
     }
   })
 
+  // Clear approval: same composer-seat takeover as official ApprovalPanel
+  // (conversation.composer chain), not a floating shell.overlay card.
+  ctx.effect(() => {
+    const disposers: Array<() => void> = []
+    const clear = () => {
+      while (disposers.length > 0) disposers.pop()?.()
+    }
+    const synchronize = () => {
+      clear()
+      if (!resolveSettings(form.getSnapshot().value).clearApprovalEnabled) return
+      type UiSession = {
+        registerPendingInteraction: <T extends ClearApprovalPending>(
+          precedence: (interaction: T) => number,
+        ) => (
+          interaction: T,
+          delegate: () => Promise<void>,
+        ) => () => void
+      }
+      let uiSession: UiSession | undefined
+      try {
+        uiSession = (ctx as { uiSession?: UiSession }).uiSession
+      } catch {
+        return
+      }
+      if (uiSession === undefined || typeof uiSession.registerPendingInteraction !== 'function') return
+      const publish = uiSession.registerPendingInteraction<ClearApprovalPending>(() => 10)
+      let removePublished: (() => void) | undefined
+      let publishedId: string | null = null
+      let published: ClearApprovalPending | null = null
+
+      const dropPublished = () => {
+        removePublished?.()
+        removePublished = undefined
+        publishedId = null
+        published = null
+      }
+
+      const syncPending = async () => {
+        try {
+          const snap = await agentEnhancerClearApprovalSnapshot.invoke(agentEnhancerRemote)
+          const next = pendingFromSnapshot(snap)
+          if (next === null) {
+            dropPublished()
+            return
+          }
+          if (publishedId === next.id && published !== null) return
+          dropPublished()
+          published = next
+          publishedId = next.id
+          removePublished = publish(next, async () => {
+            next.settle()
+          })
+        } catch {
+          // Host unreachable — leave any published card until the next tick.
+        }
+      }
+
+      disposers.push(ctx.slots.inject('conversation.composer', () => ctx.slots.register({
+        name: 'conversation.composer',
+        // Before official approval (priority 1) when our pending is published.
+        priority: 0,
+        select: (props: ComposerChainProps) => selectClearApproval(props),
+        locale: 'agent-enhancer',
+      }, (props: { matched: ClearApprovalPending }) => createElement(ClearApprovalComposer, {
+        t,
+        matched: props.matched,
+        getRemote: () => agentEnhancerRemote,
+      }))))
+
+      void syncPending()
+      const timer = setInterval(() => { void syncPending() }, 400)
+      disposers.push(() => {
+        clearInterval(timer)
+        dropPublished()
+      })
+    }
+    const unsubscribe = form.subscribe(synchronize)
+    synchronize()
+    return () => {
+      unsubscribe()
+      clear()
+    }
+  })
+
   const hints = new OverlapHintStore()
   ctx.effect(() => {
     let active = true
@@ -495,6 +591,7 @@ export function apply(ctx: Context): void {
 
     const contextInspectEnabled = () => resolveSettings(form.getSnapshot().value).contextInspectEnabled
     const usageEnabled = () => resolveSettings(form.getSnapshot().value).usageEnabled
+    const toolAliveEnabled = () => resolveSettings(form.getSnapshot().value).toolAliveEnabled
     const inspectContext = (
       sessionId: SessionId,
       category: ContextInspectCategory,
@@ -504,6 +601,11 @@ export function apply(ctx: Context): void {
       sessionId: SessionId,
       signal: AbortSignal,
     ) => agentEnhancerCompactContext.invoke(mountedCtx.remote, { sessionId }, signal)
+    const AliveDock = (props: PropsRuntime<'conversation.input.dock'>) => createElement(ToolAliveInputDock, {
+      ...props,
+      t: tContext,
+      getRemote: () => agentEnhancerRemote,
+    })
     const ContextDock = (props: PropsRuntime<'conversation.composer.dock'>) => createElement(ContextInspectDock, {
       ...props,
       enabled: contextInspectEnabled,
@@ -594,6 +696,26 @@ export function apply(ctx: Context): void {
       BrowserAgentTabTitle,
       { ...props, t: tContext },
     )
+    mountedCtx.effect(() => {
+      const disposers: Array<() => void> = []
+      const synchronize = () => {
+        if (!toolAliveEnabled()) {
+          while (disposers.length > 0) disposers.pop()?.()
+          return
+        }
+        if (disposers.length > 0) return
+        disposers.push(mountedCtx.slots.inject('conversation.input.dock', () => mountedCtx.slots.register({
+          name: 'conversation.input.dock', id: 'agent-enhancer-tool-alive', order: 30,
+          locale: 'agent-enhancer',
+        }, AliveDock)))
+      }
+      const unsubscribe = form.subscribe(synchronize)
+      synchronize()
+      return () => {
+        unsubscribe()
+        while (disposers.length > 0) disposers.pop()?.()
+      }
+    })
     mountedCtx.effect(() => {
       const disposers: Array<() => void> = []
       const synchronize = () => {

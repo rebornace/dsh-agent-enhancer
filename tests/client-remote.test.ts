@@ -30,6 +30,9 @@ const contexts: Context[] = []
 function provideSidebar(ctx: Context) {
   ctx.provide('sidebarRight', { openResource: vi.fn(), openTab: vi.fn() } as never)
   ctx.provide('sidebarRightTabs', { register: vi.fn(() => () => {}) } as never)
+  ctx.provide('uiSession', {
+    registerPendingInteraction: () => () => () => {},
+  } as never)
 }
 
 function remotePayload() {

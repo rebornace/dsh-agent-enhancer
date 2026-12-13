@@ -43,6 +43,11 @@ export interface RemoteHubOptions {
   readonly desktopNotify?: (input: { readonly title: string; readonly body: string; readonly tag: string }) => void
   /** Tests use 1ms; production polls already held for ~35s. */
   readonly emptyPageDelayMs?: number
+  /**
+   * When true, the host-bridge approval listener stays quiet so clear-approval
+   * can own both the desktop card and the IM push.
+   */
+  readonly suppressHostApprovalHold?: () => boolean
 }
 
 const TELEGRAM_CAPABILITIES: ChannelCapabilities = {
@@ -191,7 +196,9 @@ export class RemoteHub {
     this.bridge = installRemoteHostBridge(this.options.ctx, {
       ports,
       capabilities: this.weixinCapabilities,
-      shouldHold: () => bindings.list().length > 0 && this.anyRunning(),
+      shouldHold: () => !(this.options.suppressHostApprovalHold?.() ?? false)
+        && bindings.list().length > 0
+        && this.anyRunning(),
       debugLog: line => {
         try {
           this.debugNotice({ stage: 'bridge', detail: JSON.parse(line) as unknown })
@@ -387,6 +394,39 @@ export class RemoteHub {
     // Only release held asks when nobody is left who could answer them.
     if (!this.anyRunning()) this.controller?.releasePending()
     this.refreshPhase()
+  }
+
+  /**
+   * Push one approval to paired chats while clear-approval owns the desktop card.
+   * Returns null when nothing is listening (no bindings / channels down / not started).
+   */
+  offerClearApproval(
+    sessionId: string,
+    prompt: string,
+  ): { readonly code: string; readonly wait: Promise<'approve' | 'reject'>; drop(): void } | null {
+    if (this.controller === undefined) return null
+    if ((this.bindings?.list().length ?? 0) === 0 || !this.anyRunning()) return null
+    try {
+      const handle = this.controller.askApproval(sessionId, { prompt, risk: 'other' })
+      void this.pushNotice({ kind: 'approval', sessionId, code: handle.code })
+      return {
+        code: handle.code,
+        wait: handle.wait,
+        drop: () => {
+          this.controller?.dropPending(handle.code)
+        },
+      }
+    } catch {
+      return null
+    }
+  }
+
+  /** Desktop clear-approval card settled — tell paired chats so they drop the ask. */
+  notifyClearApprovalDecided(
+    sessionId: string,
+    decision: 'approve' | 'reject',
+  ): void {
+    this.pushNotice({ kind: 'decided', sessionId, decision })
   }
 
   /** Session deleted: drop it from the board and clear any chat that followed it. */

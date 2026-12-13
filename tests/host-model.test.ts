@@ -276,9 +276,10 @@ describe('AuxiliaryModels', () => {
     expect(content.text).toContain('如何测试？')
     expect(content.text).toContain('先写失败测试。')
     expect(content.text).not.toContain('旧问题')
-    expect(audit.system).toContain('预测始终是下一条用户提示词，不是助手回答、评论或向用户追问')
-    expect(audit.system).toContain('最多一条短问题')
+    expect(audit.system).toContain('说话者必须是用户，不是助手')
+    expect(audit.system).toContain('要我…吗？')
     expect(audit.system).toContain('不补写用户正在输入的内容')
+    expect(content.text).toContain('必须是用户口吻')
   })
 
   it('uses English prompt packs when Desktop uiLocale is en', async () => {

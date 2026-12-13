@@ -4,8 +4,13 @@ import type { PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RunAlertsLevel } from '../../config.ts'
 import type { BrowserAgentSnapshot } from '../../host/rpc.ts'
-import { agentEnhancerBrowserAgentSnapshot } from '../remote.ts'
-import { runAlertBody } from './copy.ts'
+import {
+  agentEnhancerBrowserAgentSnapshot,
+  agentEnhancerClearApprovalSnapshot,
+  agentEnhancerRunAlertConversationSnippet,
+  agentEnhancerRunAlertTakeFocus,
+} from '../remote.ts'
+import { runAlertCopy } from './copy.ts'
 import { RunAlertDedupe } from './dedupe.ts'
 import { detectSessionError, detectStatusEdges } from './detect.ts'
 import { showSystemNotification } from './deliver.ts'
@@ -45,7 +50,7 @@ function asStatusMap(snapshot: unknown): SessionStatusMap {
 }
 
 function sessionListSnapshot(ctx: RunAlertsHostProps['ctx']): {
-  byId?: Record<string, { displayTitle?: string; title?: string; retainedBy?: { mainView?: number } }>
+  byId?: Record<string, { retainedBy?: { mainView?: number } }>
 } | undefined {
   try {
     const sessions = ctx?.get?.('sessions') as {
@@ -57,23 +62,13 @@ function sessionListSnapshot(ctx: RunAlertsHostProps['ctx']): {
     const snap = sessions?.list?.getSnapshot?.() ?? sessions?.list?.value
     if (snap !== null && typeof snap === 'object') {
       return snap as {
-        byId?: Record<string, { displayTitle?: string; title?: string; retainedBy?: { mainView?: number } }>
+        byId?: Record<string, { retainedBy?: { mainView?: number } }>
       }
     }
   } catch {
     // ignore
   }
   return undefined
-}
-
-function titleFor(ctx: RunAlertsHostProps['ctx'], sessionId: SessionId): string {
-  const list = sessionListSnapshot(ctx)
-  const row = list?.byId?.[sessionId]
-  const display = typeof row?.displayTitle === 'string' ? row.displayTitle.trim() : ''
-  if (display !== '') return display
-  const durable = typeof row?.title === 'string' ? row.title.trim() : ''
-  if (durable !== '') return durable
-  return String(sessionId)
 }
 
 function isMainViewSession(ctx: RunAlertsHostProps['ctx'], sessionId: SessionId): boolean {
@@ -164,25 +159,93 @@ export function RunAlertsHost(props: RunAlertsHostProps) {
       isMainView: isMainViewSession(current.ctx, event.sessionId),
     })) return
 
-    const body = runAlertBody(current.t, event, titleFor(current.ctx, event.sessionId))
     const channel = deliverChannel({ documentHidden: hidden, windowFocused: focused })
     const tone = event.kind === 'finished' ? 'success' as const : undefined
+    const remote = current.getRemote?.()
 
-    if (channel === 'notification') {
-      void showSystemNotification({
-        title: current.t('runAlerts'),
-        body,
-        tag: `agent-enhancer-run-alert:${event.sessionId}:${event.kind}`,
-        remote: current.getRemote?.(),
-      }).then(ok => {
-        if (ok) return
-        // OS path unavailable — show Toast when the user returns (not while away).
-        showToast({ text: body, tone })
+    const finish = (copy: { readonly title: string; readonly body: string }, extras?: {
+      readonly approvalId?: string
+      readonly actions?: Array<{ id: 'allow-once' | 'allow-session' | 'deny'; label: string }>
+      readonly hasReply?: boolean
+      readonly replyPlaceholder?: string
+    }) => {
+      if (channel === 'notification') {
+        void showSystemNotification({
+          // Title = status; body = this turn's user prompt (never session/project title).
+          title: copy.title,
+          body: copy.body,
+          tag: `agent-enhancer-run-alert:${event.sessionId}:${event.kind}:${event.pendingKind ?? ''}`,
+          sessionId: String(event.sessionId),
+          remote,
+          ...(extras?.approvalId === undefined ? {} : { approvalId: extras.approvalId }),
+          ...(extras?.actions === undefined ? {} : { actions: extras.actions }),
+          ...(extras?.hasReply === true ? { hasReply: true } : {}),
+          ...(extras?.replyPlaceholder === undefined ? {} : { replyPlaceholder: extras.replyPlaceholder }),
+        }).then(ok => {
+          if (ok) return
+          showToast({ text: `${copy.title} · ${copy.body}`, tone })
+        })
+        return
+      }
+      showToast({ text: `${copy.title} · ${copy.body}`, tone })
+    }
+
+    const withConversation = async (
+      detail: string | undefined,
+      extras?: {
+        readonly approvalId?: string
+        readonly actions?: Array<{ id: 'allow-once' | 'allow-session' | 'deny'; label: string }>
+        readonly hasReply?: boolean
+        readonly replyPlaceholder?: string
+      },
+    ) => {
+      // Never fall back to displayTitle / project task name — empty → sessionId in copy.
+      let conversation = ''
+      if (remote !== undefined) {
+        try {
+          const snippet = await agentEnhancerRunAlertConversationSnippet.invoke(remote, {
+            sessionId: String(event.sessionId),
+          })
+          if (typeof snippet.text === 'string' && snippet.text.trim() !== '') {
+            conversation = snippet.text.trim()
+          }
+        } catch {
+          // leave empty; copy uses sessionId rather than a misleading task title
+        }
+      }
+      finish(runAlertCopy(current.t, event, conversation, detail), extras)
+    }
+
+    if (event.kind === 'pending' && event.pendingKind === 'approval' && remote !== undefined) {
+      void agentEnhancerClearApprovalSnapshot.invoke(remote).then(snap => {
+        const pending = snap.pending
+        const match = pending !== null && pending.sessionId === String(event.sessionId)
+        const detail = match ? pending.headline : undefined
+        void withConversation(detail, match
+          ? {
+            approvalId: pending.id,
+            actions: [
+              { id: 'allow-once', label: current.t('runAlertsAllowOnce') },
+              { id: 'allow-session', label: current.t('runAlertsAllowSession') },
+              { id: 'deny', label: current.t('runAlertsDeny') },
+            ],
+          }
+          : undefined)
+      }).catch(() => {
+        void withConversation(undefined)
       })
       return
     }
 
-    showToast({ text: body, tone })
+    if (event.kind === 'pending' && event.pendingKind === 'question') {
+      void withConversation(undefined, {
+        hasReply: true,
+        replyPlaceholder: current.t('runAlertsReplyPlaceholder'),
+      })
+      return
+    }
+
+    void withConversation(undefined)
   }
 
   useEffect(() => {
@@ -215,12 +278,55 @@ export function RunAlertsHost(props: RunAlertsHostProps) {
     needsHumanKey: string | null
     conflictKey: string | null
   }>({ pendingId: null, needsHumanKey: null, conflictKey: null })
+  // Clear-approval holds the Host waterfall, so official pendingInteraction never
+  // rises — poll the plugin gate so Windows/OS toasts still fire for approvals.
+  const clearApprovalPrevIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     const getRemote = props.getRemote
     if (getRemote === undefined) return
     let cancelled = false
     const tick = async () => {
+      try {
+        const focus = await agentEnhancerRunAlertTakeFocus.invoke(getRemote())
+        if (!cancelled && focus.sessionId !== null && focus.sessionId !== '') {
+          const uiWorkspace = propsRef.current.ctx?.get?.('uiWorkspace') as {
+            openSession?: (id: string) => void
+          } | undefined
+          uiWorkspace?.openSession?.(focus.sessionId)
+          try {
+            window.focus()
+          } catch {
+            // ignore
+          }
+        }
+      } catch {
+        // ignore focus poll errors
+      }
+
+      try {
+        const clearSnap = await agentEnhancerClearApprovalSnapshot.invoke(getRemote())
+        if (!cancelled) {
+          const clearId = clearSnap.enabled && clearSnap.pending !== null
+            ? clearSnap.pending.id
+            : null
+          if (
+            clearId !== null
+            && clearId !== clearApprovalPrevIdRef.current
+            && clearSnap.pending !== null
+          ) {
+            deliver({
+              sessionId: clearSnap.pending.sessionId as SessionId,
+              kind: 'pending',
+              pendingKind: 'approval',
+            })
+          }
+          clearApprovalPrevIdRef.current = clearId
+        }
+      } catch {
+        if (!cancelled) clearApprovalPrevIdRef.current = null
+      }
+
       if (props.browserAgentEnabled?.() !== true) {
         browserPrevRef.current = { pendingId: null, needsHumanKey: null, conflictKey: null }
         return

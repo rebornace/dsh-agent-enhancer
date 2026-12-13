@@ -49,10 +49,12 @@ describe('composer configuration and Remote metadata', () => {
     expect(Config.dict!.fileEditEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.softPauseEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.runAlertsEnabled?.meta.volatile).toBe(true)
+    expect(Config.dict!.toolAliveEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.browserAgentEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.browserAgentBrowser?.meta.volatile).toBe(true)
     expect(Config.dict!.webChatBridgeEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.remoteControlEnabled?.meta.volatile).toBe(true)
+    expect(Config.dict!.clearApprovalEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.instructionsSkillsEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.optimizeProvider?.meta.volatile).toBe(true)
     expect(Config.dict!.optimizeModel?.meta.volatile).toBe(true)
@@ -74,6 +76,7 @@ describe('composer configuration and Remote metadata', () => {
       fileEditEnabled: true,
       softPauseEnabled: true,
       runAlertsEnabled: true,
+      toolAliveEnabled: true,
       runAlertsLevel: 'unfocused',
       browserAgentEnabled: false,
       browserAgentBrowser: 'auto',
@@ -84,6 +87,7 @@ describe('composer configuration and Remote metadata', () => {
       browserAgentUnattendedActions: 30,
       webChatBridgeEnabled: true,
       remoteControlEnabled: true,
+      clearApprovalEnabled: true,
       remoteWeixinEnabled: true,
       remoteTelegramEnabled: true,
       remoteFeishuEnabled: true,
@@ -124,6 +128,7 @@ describe('composer configuration and Remote metadata', () => {
       fileEditEnabled: true,
       softPauseEnabled: false,
       runAlertsEnabled: false,
+      toolAliveEnabled: false,
       runAlertsLevel: 'always',
       browserAgentEnabled: true,
       browserAgentBrowser: 'chrome',
@@ -160,6 +165,7 @@ describe('composer configuration and Remote metadata', () => {
       fileEditEnabled: true,
       softPauseEnabled: false,
       runAlertsEnabled: false,
+      toolAliveEnabled: false,
       runAlertsLevel: 'always',
       browserAgentEnabled: true,
       browserAgentBrowser: 'chrome',
@@ -170,6 +176,7 @@ describe('composer configuration and Remote metadata', () => {
       browserAgentUnattendedActions: 30,
       webChatBridgeEnabled: true,
       remoteControlEnabled: false,
+      clearApprovalEnabled: true,
       remoteWeixinEnabled: true,
       remoteTelegramEnabled: true,
       remoteFeishuEnabled: true,
@@ -200,10 +207,11 @@ describe('composer configuration and Remote metadata', () => {
     expect(Object.keys(Config({}))).toEqual([
       'historyEnabled', 'optimizeEnabled', 'predictEnabled', 'quoteEnabled', 'rollbackEnabled', 'contextInspectEnabled',
       'usageEnabled', 'sessionDeleteEnabled', 'sessionMoveEnabled', 'fileEditEnabled', 'softPauseEnabled', 'runAlertsEnabled', 'runAlertsLevel',
+      'toolAliveEnabled',
       'browserAgentEnabled', 'browserAgentBrowser', 'browserAgentDebugTools', 'browserAgentDemonstrate', 'browserAgentIdleClose',
       'browserAgentUnattendedMinutes', 'browserAgentUnattendedActions',
       'webChatBridgeEnabled',
-      'remoteControlEnabled', 'remoteWeixinEnabled', 'remoteTelegramEnabled', 'remoteFeishuEnabled',
+      'remoteControlEnabled', 'clearApprovalEnabled', 'remoteWeixinEnabled', 'remoteTelegramEnabled', 'remoteFeishuEnabled',
       'instructionsSkillsEnabled',
       'optimizeProvider', 'optimizeModel', 'optimizeReasoningEffort',
       'predictProvider', 'predictModel', 'predictReasoningEffort',
