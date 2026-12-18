@@ -1,4 +1,4 @@
-import { originOfUrl } from './protocol.ts'
+import { originOfUrl, siteKeyOfUrl } from './protocol.ts'
 
 export type BrowserApprovalDecision = 'allow-once' | 'allow-origin' | 'deny'
 
@@ -57,6 +57,7 @@ export interface BrowserApprovalGateOptions {
 /** In-memory approval gate for mutating browser tools (dialog-driven only). */
 export class BrowserApprovalGate {
   private readonly pending = new Map<string, Pending>()
+  /** Session-scoped "allow this site" keys (siteKeyOfUrl, subdomains share). */
   private readonly allowedOrigins = new Map<string, Set<string>>()
   private readonly grants = new Map<string, BrowserOriginGrant>()
   private readonly waitTimeoutMs: number
@@ -94,22 +95,22 @@ export class BrowserApprovalGate {
     readonly ttlMs: number
     readonly actions: number
   }): boolean {
-    const origin = originOfUrl(input.url)
-    if (origin === undefined || input.actions <= 0 || input.ttlMs <= 0) return false
-    this.grants.set(this.grantKey(input.sessionId, origin), {
+    const site = siteKeyOfUrl(input.url)
+    if (site === undefined || input.actions <= 0 || input.ttlMs <= 0) return false
+    this.grants.set(this.grantKey(input.sessionId, site), {
       sessionId: input.sessionId,
-      origin,
+      origin: site,
       expiresAt: Date.now() + input.ttlMs,
       remaining: input.actions,
     })
     return true
   }
 
-  /** Drop the grant for one origin, e.g. because its run was denied. */
+  /** Drop the grant for one site, e.g. because its run was denied. */
   revokeOrigin(input: { readonly sessionId: string; readonly url: string }): boolean {
-    const origin = originOfUrl(input.url)
-    if (origin === undefined) return false
-    return this.grants.delete(this.grantKey(input.sessionId, origin))
+    const site = siteKeyOfUrl(input.url)
+    if (site === undefined) return false
+    return this.grants.delete(this.grantKey(input.sessionId, site))
   }
 
   /** Active grants, for the panel and for tests. */
@@ -157,10 +158,10 @@ export class BrowserApprovalGate {
    * Read-only tools should skip this gate entirely.
    */
   isPreauthorized(sessionId: string, url: string | undefined): boolean {
-    const origin = url === undefined ? undefined : originOfUrl(url)
-    if (origin === undefined) return false
-    if (this.allowedOrigins.get(sessionId)?.has(origin) === true) return true
-    const key = this.grantKey(sessionId, origin)
+    const site = url === undefined ? undefined : siteKeyOfUrl(url)
+    if (site === undefined) return false
+    if (this.allowedOrigins.get(sessionId)?.has(site) === true) return true
+    const key = this.grantKey(sessionId, site)
     const grant = this.grants.get(key)
     if (grant === undefined) return false
     if (grant.expiresAt <= Date.now() || grant.remaining <= 0) {
@@ -200,6 +201,7 @@ export class BrowserApprovalGate {
     this.seq += 1
     const id = `ba-${this.seq}`
     const origin = input.url === undefined ? undefined : originOfUrl(input.url)
+    const site = input.url === undefined ? undefined : siteKeyOfUrl(input.url)
     const request: BrowserApprovalRequest = {
       id,
       sessionId: input.sessionId,
@@ -250,13 +252,13 @@ export class BrowserApprovalGate {
     })
 
     if (decision === 'deny') return 'deny'
-    if (decision === 'allow-origin' && origin !== undefined) {
+    if (decision === 'allow-origin' && site !== undefined) {
       let set = this.allowedOrigins.get(input.sessionId)
       if (set === undefined) {
         set = new Set()
         this.allowedOrigins.set(input.sessionId, set)
       }
-      set.add(origin)
+      set.add(site)
     }
     return 'allow'
   }
