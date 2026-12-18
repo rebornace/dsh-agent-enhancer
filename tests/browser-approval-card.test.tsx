@@ -14,9 +14,9 @@ const snapshot: BrowserAgentSnapshot = {
     id: 'ba-1',
     sessionId: 'session-c',
     tool: 'browser_navigate',
-    summary: 'Navigate to https://hotel.qunar.com/',
-    url: 'https://hotel.qunar.com/',
-    origin: 'https://hotel.qunar.com',
+    summary: 'Navigate to https://hotel.example.com/',
+    url: 'https://hotel.example.com/',
+    origin: 'https://hotel.example.com',
   },
   needsHuman: null,
   tabConflict: null,
@@ -31,13 +31,13 @@ describe('browserPendingFromSnapshot', () => {
   it('moves a background browser approval into the currently viewed session card', () => {
     const pending = browserPendingFromSnapshot(snapshot, {
       activeSessionId: 'session-b' as SessionId,
-      sourceSessionTitle: '去哪儿采集',
+      sourceSessionTitle: '后台采集',
     })
     expect(pending?.sessionId).toBe('session-b')
     expect(pending?.id).toBe('ba-1')
     expect(pending?.key).toBe('browser-approval:ba-1')
     expect(pending?.sourceSessionId).toBe('session-c')
-    expect(pending?.sourceSessionTitle).toBe('去哪儿采集')
+    expect(pending?.sourceSessionTitle).toBe('后台采集')
   })
 
   it('keeps the owning session when active and avoids masking another pending interaction', () => {
@@ -46,7 +46,7 @@ describe('browserPendingFromSnapshot', () => {
     expect(own?.sourceSessionId).toBeUndefined()
     const blocked = browserPendingFromSnapshot(snapshot, {
       activeSessionId: 'session-b' as SessionId,
-      sourceSessionTitle: '去哪儿采集',
+      sourceSessionTitle: '后台采集',
       hasActiveSessionOtherPending: true,
     })
     expect(blocked?.sessionId).toBe('session-c')
@@ -78,7 +78,7 @@ describe('BrowserApprovalComposer', () => {
   it('uses the same composer approval card layout with browser actions', () => {
     const pending = browserPendingFromSnapshot(snapshot, {
       activeSessionId: 'session-b' as SessionId,
-      sourceSessionTitle: '去哪儿采集',
+      sourceSessionTitle: '后台采集',
     })!
     const onOpenSession = vi.fn()
     const { container } = render(
@@ -91,8 +91,8 @@ describe('BrowserApprovalComposer', () => {
     )
     expect(container.querySelector('[data-browser-approval-key="ba-1"]')).toBeTruthy()
     expect(screen.getByText('等待审批')).toBeTruthy()
-    expect(screen.getByText('来自会话：去哪儿采集')).toBeTruthy()
-    expect(screen.getByText('Navigate to https://hotel.qunar.com/')).toBeTruthy()
+    expect(screen.getByText('来自会话：后台采集')).toBeTruthy()
+    expect(screen.getByText('Navigate to https://hotel.example.com/')).toBeTruthy()
     expect(screen.getByRole('button', { name: '拒绝' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '允许本站本次会话' })).toBeTruthy()
     expect(screen.getByRole('button', { name: '允许本次' })).toBeTruthy()

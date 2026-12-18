@@ -93,7 +93,7 @@ async function loadPlaywright(): Promise<PlaywrightModule> {
  * Chromium flags for the dedicated window.
  *
  * `--disable-blink-features=AutomationControlled` clears `navigator.webdriver`,
- * which many login gates (Bilibili among them) read before anything else. It is
+ * which some login gates read before anything else. It is
  * the one signal we can remove honestly: the user is logging into their own
  * account in their own dedicated browser. Do not grow this into a stealth
  * toolkit (patched plugins, canvas noise); those break on the next Chrome.

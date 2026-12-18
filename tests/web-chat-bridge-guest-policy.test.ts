@@ -104,7 +104,7 @@ describe('isAllowedWebChatGuestOpenUrl', () => {
     expect(isAllowedWebChatGuestOpenUrl('http://chat.deepseek.com/')).toBe(false)
     expect(isAllowedWebChatGuestOpenUrl('https://evil.example/')).toBe(false)
     expect(isAllowedWebChatGuestOpenUrl('https://platform.deepseek.com/')).toBe(false)
-    expect(isAllowedWebChatGuestOpenUrl('https://accounts.google.com/')).toBe(false)
+    expect(isAllowedWebChatGuestOpenUrl('https://accounts.example.com/')).toBe(false)
     expect(isAllowedWebChatGuestOpenUrl('https://user:pw@chat.deepseek.com/')).toBe(false)
     expect(isAllowedWebChatGuestOpenUrl('javascript:alert(1)')).toBe(false)
     expect(isAllowedWebChatGuestOpenUrl('not a url')).toBe(false)

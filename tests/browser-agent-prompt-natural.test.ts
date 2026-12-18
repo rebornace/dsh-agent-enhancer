@@ -17,7 +17,7 @@ describe('browser agent prompt', () => {
     }
     const dispose = registerBrowserAgentPrompt(ctx as never)
     expect(text).toContain('Do NOT require the words')
-    expect(text).toContain('查一下携程厦门集美区的五星级酒店，统计并保存 CSV')
+    expect(text).toContain('查一下某网站上的条目列表，统计并保存 CSV')
     expect(text).toContain('browser_navigate')
     expect(text).toContain('browser_collect')
     expect(text).toContain('转为快速采集')

@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
  * WeChat iLink transport.
  *
  * Facts and shapes verified against real frames (2026-11-25) and the MIT
- * Tencent implementation. This module moves bytes only: no task model, no
+ * upstream implementation. This module moves bytes only: no task model, no
  * rendering, no binding. All calls are allowlisted to WeChat hosts because the
  * bearer token must never be sent anywhere else.
  */

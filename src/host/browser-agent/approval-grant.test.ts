@@ -54,9 +54,9 @@ describe('origin grants', () => {
 
   it('grants cover subdomains of the same site and revoke by site', () => {
     const gate = new BrowserApprovalGate()
-    gate.grantOrigin({ sessionId: 's1', url: 'https://hotel.qunar.com/list', ttlMs: 60_000, actions: 5 })
-    expect(gate.isPreauthorized('s1', 'https://www.qunar.com/detail')).toBe(true)
-    expect(gate.revokeOrigin({ sessionId: 's1', url: 'https://touch.qunar.com/x' })).toBe(true)
-    expect(gate.isPreauthorized('s1', 'https://hotel.qunar.com/list')).toBe(false)
+    gate.grantOrigin({ sessionId: 's1', url: 'https://hotel.example.com/list', ttlMs: 60_000, actions: 5 })
+    expect(gate.isPreauthorized('s1', 'https://www.example.com/detail')).toBe(true)
+    expect(gate.revokeOrigin({ sessionId: 's1', url: 'https://touch.example.com/x' })).toBe(true)
+    expect(gate.isPreauthorized('s1', 'https://hotel.example.com/list')).toBe(false)
   })
 })

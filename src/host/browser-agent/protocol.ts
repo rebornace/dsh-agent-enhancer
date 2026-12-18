@@ -162,8 +162,8 @@ export function originOfUrl(url: string): string | undefined {
 }
 
 /**
- * Common two-label public suffixes so `foo.com.cn` and `bar.com.cn` are not
- * grouped as one site. Unknown TLDs fall back to the last two labels.
+ * Common two-label public suffixes so two different `*.com.cn` registrable
+ * domains are not grouped as one site. Unknown TLDs fall back to the last two labels.
  */
 const MULTI_LABEL_PUBLIC_SUFFIXES = new Set([
   'com.cn', 'net.cn', 'org.cn', 'gov.cn', 'edu.cn', 'ac.cn', 'mil.cn',
@@ -207,7 +207,7 @@ const MULTI_LABEL_PUBLIC_SUFFIXES = new Set([
 
 /**
  * Site key for "允许本站本次会话" and unattended grants: same scheme +
- * registrable domain, so hotel.qunar.com / www.qunar.com / qunar.com share
+ * registrable domain, so hotel.example.com / www.example.com / example.com share
  * one grant, while unrelated domains and different multi-label public
  * suffixes stay separate. localhost, IP literals and single-label hosts keep
  * their origin (including port).

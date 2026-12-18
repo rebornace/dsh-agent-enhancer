@@ -85,32 +85,32 @@ describe('BrowserApprovalGate', () => {
       sessionId: 's1',
       tool: 'browser_navigate',
       summary: 'Navigate',
-      url: 'https://hotel.qunar.com/',
+      url: 'https://hotel.example.com/',
       signal: new AbortController().signal,
     })
-    expect(gate.current()?.origin).toBe('https://hotel.qunar.com')
+    expect(gate.current()?.origin).toBe('https://hotel.example.com')
     gate.resolve(gate.current()!.id, 'allow-origin')
     await expect(first).resolves.toBe('allow')
-    expect(gate.isPreauthorized('s1', 'https://www.qunar.com/list')).toBe(true)
-    expect(gate.isPreauthorized('s1', 'https://qunar.com/')).toBe(true)
-    expect(gate.isPreauthorized('s1', 'https://touch.qunar.com/hotel')).toBe(true)
-    expect(gate.isPreauthorized('s1', 'https://evil-qunar.com/')).toBe(false)
-    expect(gate.isPreauthorized('s1', 'http://www.qunar.com/')).toBe(false)
+    expect(gate.isPreauthorized('s1', 'https://www.example.com/list')).toBe(true)
+    expect(gate.isPreauthorized('s1', 'https://example.com/')).toBe(true)
+    expect(gate.isPreauthorized('s1', 'https://touch.example.com/hotel')).toBe(true)
+    expect(gate.isPreauthorized('s1', 'https://evil.example/')).toBe(false)
+    expect(gate.isPreauthorized('s1', 'http://www.example.com/')).toBe(false)
     await expect(gate.requestApproval({
       sessionId: 's1',
       tool: 'browser_click',
       summary: 'Click',
-      url: 'https://www.qunar.com/list',
+      url: 'https://www.example.com/list',
       signal: new AbortController().signal,
     })).resolves.toBe('allow')
   })
 
   it('site keys group subdomains, keep multi-label public suffixes apart, and keep localhost/IP ports', () => {
-    expect(siteKeyOfUrl('https://hotel.qunar.com/x')).toBe('https://qunar.com')
-    expect(siteKeyOfUrl('https://www.qunar.com/y')).toBe('https://qunar.com')
-    expect(siteKeyOfUrl('https://qunar.com/')).toBe('https://qunar.com')
-    expect(siteKeyOfUrl('https://a.foo.com.cn/x')).toBe('https://foo.com.cn')
-    expect(siteKeyOfUrl('https://b.bar.com.cn/x')).toBe('https://bar.com.cn')
+    expect(siteKeyOfUrl('https://hotel.example.com/x')).toBe('https://example.com')
+    expect(siteKeyOfUrl('https://www.example.com/y')).toBe('https://example.com')
+    expect(siteKeyOfUrl('https://example.com/')).toBe('https://example.com')
+    expect(siteKeyOfUrl('https://a.dsh-enhancer-test-9f3a.com.cn/x')).toBe('https://dsh-enhancer-test-9f3a.com.cn')
+    expect(siteKeyOfUrl('https://b.dsh-enhancer-other-7b2c.com.cn/x')).toBe('https://dsh-enhancer-other-7b2c.com.cn')
     expect(siteKeyOfUrl('http://localhost:3000/x')).toBe('http://localhost:3000')
     expect(siteKeyOfUrl('https://127.0.0.1:8443/x')).toBe('https://127.0.0.1:8443')
     expect(siteKeyOfUrl('about:blank')).toBeUndefined()
