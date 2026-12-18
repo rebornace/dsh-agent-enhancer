@@ -37,10 +37,44 @@ interface QuestionRequestLike {
   readonly agent?: HostAgent
   readonly sessionId?: string
   readonly questions?: readonly HostQuestion[]
+  /** Aborted when the caller cancels or the Host deadline expires (0.3.0-rc.4+). */
+  readonly signal?: AbortSignal
+  /** Host deadline handle for a blocking timed question (0.3.0-rc.4+). */
+  readonly timeout?: { readonly id?: string }
 }
 
 interface LooseContext {
   on(name: string, listener: (...args: never[]) => unknown, options?: { prepend?: boolean; global?: boolean }): () => void
+  get?(name: string): unknown
+}
+
+interface HostUserQuestions {
+  holdTimeout?(agent: unknown, timeoutId: unknown): boolean
+}
+
+function userQuestionsService(ctx: Context): HostUserQuestions | undefined {
+  try {
+    const service = (ctx as unknown as LooseContext).get?.('userQuestions')
+    if (service === null || typeof service !== 'object') return undefined
+    return typeof (service as HostUserQuestions).holdTimeout === 'function'
+      ? service as HostUserQuestions
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function signalAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true
+}
+
+function questionAbortReason(signal: AbortSignal): { readonly kind: 'timeout' | 'cancelled'; readonly error: Error } {
+  const raw = signal.reason
+  if (raw instanceof Error) {
+    const code = (raw as { code?: unknown }).code
+    return { kind: code === 'ASK_TIMED_OUT' ? 'timeout' : 'cancelled', error: raw }
+  }
+  return { kind: 'cancelled', error: new Error('user question aborted') }
 }
 
 /** Host effects the bridge cannot perform itself. */
@@ -62,6 +96,8 @@ export interface HostBridgePorts {
 export type BridgeNotice =
   | { readonly kind: 'approval' | 'question'; readonly sessionId: string; readonly code: string }
   | { readonly kind: 'decided'; readonly sessionId: string; readonly decision: 'approve' | 'reject' | 'answered'; readonly chatId?: string }
+  /** The ask closed without a decision (Host deadline or caller cancellation). */
+  | { readonly kind: 'expired'; readonly sessionId: string; readonly reason: 'timeout' | 'cancelled' }
   | { readonly kind: 'failed'; readonly sessionId: string; readonly error?: string }
   | { readonly kind: 'done'; readonly sessionId: string; readonly answer?: string }
 
@@ -208,12 +244,41 @@ export function installRemoteHostBridge(ctx: Context, options: HostBridgeOptions
       // A channel that cannot push must not break the watermark.
     }
   }
+  /**
+   * Timed questions the host can expire on its own (0.3.0-rc.4+). A remote
+   * command from a paired chat is the IM counterpart of moving the pointer over
+   * the desktop card: it holds the deadline so the user can finish answering.
+   */
+  const timedQuestions = new Map<string, { readonly agent: unknown; readonly timeoutId: unknown }>()
+  const pendingRequestCleanups = new Set<() => void>()
+  const holdTimedQuestions = (): void => {
+    if (timedQuestions.size === 0) return
+    const service = userQuestionsService(ctx)
+    if (service === undefined) {
+      timedQuestions.clear()
+      return
+    }
+    for (const [code, entry] of [...timedQuestions]) {
+      if (!controller.tasks().some(task => task.pending?.code === code)) {
+        timedQuestions.delete(code)
+        continue
+      }
+      try {
+        service.holdTimeout?.(entry.agent, entry.timeoutId)
+      } catch {
+        // Request already closed or the service moved on: nothing to hold.
+      }
+      timedQuestions.delete(code)
+    }
+  }
+
   const controller = new RemoteController({
     actions: {
       sendPrompt: (sessionId, text) => options.ports.prompt(sessionId, text, 'queue'),
       setPaused: (sessionId, paused) => options.ports.setPaused(sessionId, paused),
       stop: sessionId => options.ports.cancel(sessionId),
     },
+    onActivity: () => holdTimedQuestions(),
     onDecision: info => notify({
       kind: 'decided',
       sessionId: info.sessionId,
@@ -365,9 +430,12 @@ export function installRemoteHostBridge(ctx: Context, options: HostBridgeOptions
     if (!canAnswer()) return next()
     const sessionId = sessionIdOf(request?.agent) ?? (typeof request?.sessionId === 'string' ? request.sessionId : undefined)
     if (sessionId === undefined) return next()
+    if (signalAborted(request.signal)) return next()
     if (!known(sessionId)) {
       await refreshSessions().catch(() => 0)
       if (!known(sessionId)) return next()
+      // The caller may have cancelled while the session list loaded.
+      if (signalAborted(request.signal)) return next()
     }
     const questions = Array.isArray(request.questions) ? request.questions : []
     // One card per message is all the remote UX can answer honestly.
@@ -385,12 +453,56 @@ export function installRemoteHostBridge(ctx: Context, options: HostBridgeOptions
         prompt,
         ...(labels.length === 0 ? {} : { options: labels }),
       })
+      const timeoutId = request.timeout?.id
+      if (typeof timeoutId === 'string' && timeoutId !== '' && request.agent !== undefined) {
+        // 0.3.0-rc.4+: CUA app/system-input approvals carry a Host deadline.
+        timedQuestions.set(handle.code, { agent: request.agent, timeoutId })
+      }
       notify({ kind: 'question', sessionId, code: handle.code })
       const remote = handle.wait.then(text => ({
         answers: [{ id: questionId, ...pickAnswer(labels, text) }],
       }))
+
+      // A Host deadline expiry or caller cancellation closes the question even
+      // if the remote chat never answers. Drop the stale card and tell chats,
+      // so a later tap cannot look like a decision and a new ask is not blocked.
+      const signal = request.signal
+      let settled = false
+      let rejectAbort: ((error: Error) => void) | undefined
+      let aborted: Promise<never> | undefined
+      let onAbort: (() => void) | undefined
+      const cleanup = (): void => {
+        timedQuestions.delete(handle.code)
+        if (signal !== undefined && onAbort !== undefined) signal.removeEventListener('abort', onAbort)
+        pendingRequestCleanups.delete(cleanup)
+      }
+      if (signal !== undefined) {
+        onAbort = (): void => {
+          if (settled) return
+          settled = true
+          const stillPending = controller.tasks()
+            .some(task => task.id === sessionId && task.pending?.code === handle.code)
+          if (stillPending) controller.dropPending(handle.code)
+          cleanup()
+          const reason = questionAbortReason(signal)
+          if (stillPending) notify({ kind: 'expired', sessionId, reason: reason.kind })
+          rejectAbort?.(reason.error)
+        }
+        aborted = new Promise<never>((_, reject) => {
+          rejectAbort = reject
+        })
+        pendingRequestCleanups.add(cleanup)
+        signal.addEventListener('abort', onAbort, { once: true })
+      }
+      const finish = <T>(promise: Promise<T>): Promise<T> => promise.finally(() => {
+        settled = true
+        cleanup()
+      })
+
       const desktop = callNext(next)
-      if (desktop === undefined) return remote
+      if (desktop === undefined) {
+        return finish(aborted === undefined ? remote : Promise.race([remote, aborted]))
+      }
       const fromDesktop = Promise.resolve(desktop).then(
         answer => {
           if (!hasAnswer(answer)) return never()
@@ -400,7 +512,8 @@ export function installRemoteHostBridge(ctx: Context, options: HostBridgeOptions
         },
         () => never(),
       )
-      return Promise.race([remote, fromDesktop])
+      const race = aborted === undefined ? [remote, fromDesktop] : [remote, fromDesktop, aborted]
+      return finish(Promise.race(race))
     } catch {
       return next()
     }
@@ -417,6 +530,8 @@ export function installRemoteHostBridge(ctx: Context, options: HostBridgeOptions
     controller,
     refreshSessions,
     dispose() {
+      for (const cleanup of [...pendingRequestCleanups]) cleanup()
+      timedQuestions.clear()
       for (const dispose of disposers) {
         try {
           dispose()

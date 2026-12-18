@@ -398,6 +398,40 @@ describe('RemoteHub', () => {
     hub.stop()
   })
 
+  it('tells paired chats when a timed question expires without an answer', async () => {
+    const { hub, sent, handlers, weixinPages, telegramPages } = harness({
+      weixin: { baseUrl: 'https://ilinkai.weixin.qq.com/', token: 'token' },
+      telegram: { token: '123456:ABC-def_ghi' },
+    })
+    await hub.start()
+    const wx = hub.issueBindCode('weixin')
+    weixinPages.push({ cursor: 'c1', messages: [message('wx-chat', wx.code)] })
+    await until(() => hub.devices('weixin').length === 1)
+    const tg = hub.issueBindCode('telegram')
+    telegramPages.push({ cursor: 't1', messages: [message('tg-chat', tg.code)] })
+    await until(() => hub.devices('telegram').length === 1)
+
+    sent.length = 0
+    const onQuestion = handlers.get('user-questions/request')
+    if (onQuestion === undefined) throw new Error('missing user-questions/request handler')
+    const abort = new AbortController()
+    const pending = onQuestion({
+      agent: { session: { id: 's1' } },
+      questions: [{ id: 'q1', header: '允许系统输入？', options: [{ label: '允许' }, { label: '拒绝' }] }],
+      signal: abort.signal,
+      timeout: { id: 'timeout-1' },
+    } as never, (() => new Promise(() => {})) as never) as Promise<unknown>
+    void pending.catch(() => {})
+
+    await until(() => sent.filter(entry => entry.text.includes('允许系统输入')).length === 2)
+    abort.abort(Object.assign(new Error('user question timed out'), { code: 'ASK_TIMED_OUT' }))
+    await until(() => sent.filter(entry => entry.text.includes('问题已超时')).length === 2)
+    expect(sent.some(entry => entry.text.includes('未采纳任何回答'))).toBe(true)
+    const telegram = sent.find(entry => entry.channel === 'telegram' && entry.text.includes('问题已超时'))
+    expect(telegram?.buttons).toEqual([{ label: '详情', command: '详情 1' }])
+    hub.stop()
+  })
+
   it('surfaces a WeChat push failure instead of claiming the channel is fine', async () => {
     const desktopNotify = vi.fn()
     const { hub, handlers, weixinPages, weixinTransport } = harness({

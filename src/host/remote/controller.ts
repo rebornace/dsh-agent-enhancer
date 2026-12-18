@@ -51,6 +51,11 @@ export interface RemoteControllerOptions {
   }) => void
   /** Cold-safe last assistant text for `详情` when no live answer is cached. */
   readonly readAnswer?: (sessionId: TaskId) => Promise<string | undefined>
+  /**
+   * A paired chat interacted with remote control. Timed Host questions use
+   * this to hold their deadline, the IM counterpart of touching the card.
+   */
+  readonly onActivity?: (chatId: string) => void
 }
 
 export interface SessionRow {
@@ -245,6 +250,11 @@ export class RemoteController {
 
   /** Handle one inbound message for a chat. Returns the reply text. */
   async execute(chatId: string, input: string, capabilities: ChannelCapabilities, at = this.now()): Promise<Reply> {
+    try {
+      this.options.onActivity?.(chatId)
+    } catch {
+      // An interaction hint must never break a remote command.
+    }
     const command = parseCommand(input)
     if (command.kind === 'invalid') return { text: this.invalidText(command.reason) }
     if (command.kind === 'tasks') {

@@ -60,7 +60,7 @@ it('shares host runtime packages through peer and dev dependencies', async () =>
   }
   // Host Config + RPC codecs are build externals; the profile pack must ship
   // concrete copies (Desktop does not seed these into plugin resolution).
-  expect(manifest.dependencies['@deepseek-ai/schemastery']).toBe('3.20.0')
+  expect(manifest.dependencies['@deepseek-ai/schemastery']).toBe('3.20.1')
   expect(manifest.dependencies.zod).toBeDefined()
   expect(manifest.engines.dsh).toBe(PEER_RANGE)
 })

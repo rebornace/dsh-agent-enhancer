@@ -16,7 +16,10 @@ const textOnly: ChannelCapabilities = {
 
 type Listener = (...args: unknown[]) => unknown
 
-function harness(options: { readonly shouldHold?: () => boolean } = {}) {
+function harness(options: {
+  readonly shouldHold?: () => boolean
+  readonly userQuestions?: { holdTimeout?: (agent: unknown, timeoutId: unknown) => boolean }
+} = {}) {
   const handlers = new Map<string, Listener>()
   const ctx = {
     on: (name: string, listener: Listener) => {
@@ -25,6 +28,7 @@ function harness(options: { readonly shouldHold?: () => boolean } = {}) {
         handlers.delete(name)
       }
     },
+    get: (name: string) => (name === 'userQuestions' ? options.userQuestions : undefined),
   } as unknown as Context
   const notices: BridgeNotice[] = []
   const ports: HostBridgePorts = {
@@ -234,6 +238,100 @@ describe('installRemoteHostBridge', () => {
     await expect(answer).resolves.toEqual(fromDesktop)
     expect(bridge.controller.tasks()[0]?.pending).toBeUndefined()
     expect(notices).toContainEqual({ kind: 'decided', sessionId: 's1', decision: 'answered' })
+  })
+
+  it('holds a timed question when a paired chat interacts and keeps the answer', async () => {
+    const holdTimeout = vi.fn(() => true)
+    const { bridge, handlers, notices } = harness({ userQuestions: { holdTimeout } })
+    await bridge.refreshSessions()
+    emit(handlers, 'session/event', { id: 's1' }, { type: 'turn/start', time: 10, data: {} })
+
+    const abort = new AbortController()
+    const desktop = new Promise<never>(() => {})
+    const answer = emit(handlers, 'user-questions/request', {
+      agent: { session: { id: 's1' } },
+      questions: [{ id: 'q1', header: '允许系统输入？', options: [{ label: '允许' }, { label: '拒绝' }] }],
+      signal: abort.signal,
+      timeout: { id: 'timeout-1' },
+    }, vi.fn(() => desktop)) as Promise<unknown>
+    await Promise.resolve()
+
+    const code = bridge.controller.tasks()[0]?.pending?.code
+    expect(code).toBeTruthy()
+    if (code === undefined) return
+    // Offering the card alone does not hold the Host deadline; a chat
+    // interaction is the IM counterpart of touching the desktop card.
+    expect(holdTimeout).not.toHaveBeenCalled()
+
+    await bridge.controller.execute('chat-1', `回答 ${code} 允许`, textOnly)
+    expect(holdTimeout).toHaveBeenCalledWith({ session: { id: 's1' } }, 'timeout-1')
+    await expect(answer).resolves.toEqual({ answers: [{ id: 'q1', selected: ['允许'] }] })
+
+    // The deadline closing after a settled answer must not push an expiry notice.
+    abort.abort(Object.assign(new Error('late deadline close'), { code: 'ASK_TIMED_OUT' }))
+    await Promise.resolve()
+    expect(notices.some(notice => notice.kind === 'expired')).toBe(false)
+  })
+
+  it('drops a timed question and notifies chats when the Host deadline expires', async () => {
+    const { bridge, handlers, notices } = harness({ userQuestions: { holdTimeout: vi.fn(() => true) } })
+    await bridge.refreshSessions()
+    emit(handlers, 'session/event', { id: 's1' }, { type: 'turn/start', time: 10, data: {} })
+
+    const abort = new AbortController()
+    const answer = emit(handlers, 'user-questions/request', {
+      agent: { session: { id: 's1' } },
+      questions: [{ id: 'q1', header: '允许系统输入？', options: [{ label: '允许' }, { label: '拒绝' }] }],
+      signal: abort.signal,
+      timeout: { id: 'timeout-1' },
+    }, vi.fn(() => new Promise(() => {}))) as Promise<unknown>
+    await Promise.resolve()
+    const code = bridge.controller.tasks()[0]?.pending?.code
+    expect(code).toBeTruthy()
+
+    abort.abort(Object.assign(new Error('user question timed out before the user answered'), { code: 'ASK_TIMED_OUT' }))
+    await expect(answer).rejects.toMatchObject({ code: 'ASK_TIMED_OUT' })
+    expect(bridge.controller.tasks()[0]?.pending).toBeUndefined()
+    expect(notices).toContainEqual({ kind: 'expired', sessionId: 's1', reason: 'timeout' })
+
+    if (code === undefined) return
+    const late = await bridge.controller.execute('chat-1', `回答 ${code} 允许`, textOnly)
+    expect(late.text).not.toContain('已回复')
+  })
+
+  it('reports a plain cancellation separately from a timeout', async () => {
+    const { bridge, handlers, notices } = harness()
+    await bridge.refreshSessions()
+    emit(handlers, 'session/event', { id: 's1' }, { type: 'turn/start', time: 10, data: {} })
+    const abort = new AbortController()
+    const answer = emit(handlers, 'user-questions/request', {
+      agent: { session: { id: 's1' } },
+      questions: [{ id: 'q1', header: '选哪个模板？', options: [{ label: '简洁' }] }],
+      signal: abort.signal,
+    }, vi.fn(() => new Promise(() => {}))) as Promise<unknown>
+    await Promise.resolve()
+
+    abort.abort(new Error('turn cancelled'))
+    await expect(answer).rejects.toThrow('turn cancelled')
+    expect(notices).toContainEqual({ kind: 'expired', sessionId: 's1', reason: 'cancelled' })
+  })
+
+  it('does not offer a remote card for an already-aborted question', async () => {
+    const { bridge, handlers, notices } = harness()
+    await bridge.refreshSessions()
+    emit(handlers, 'session/event', { id: 's1' }, { type: 'turn/start', time: 10, data: {} })
+    const abort = new AbortController()
+    abort.abort()
+    const next = vi.fn(() => 'desktop')
+    const result = await emit(handlers, 'user-questions/request', {
+      agent: { session: { id: 's1' } },
+      questions: [{ id: 'q1', header: '选哪个模板？' }],
+      signal: abort.signal,
+    }, next)
+    expect(next).toHaveBeenCalledOnce()
+    expect(result).toBe('desktop')
+    expect(notices).toEqual([])
+    expect(bridge.controller.tasks()[0]?.pending).toBeUndefined()
   })
 
   it('refreshes the board when an unseen session emits an event', async () => {

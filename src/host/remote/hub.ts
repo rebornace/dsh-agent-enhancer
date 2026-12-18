@@ -556,6 +556,11 @@ export class RemoteHub {
             : '回答'
         text += `\n\n已由${where}${verb}`
       }
+      if (notice.kind === 'expired') {
+        text += notice.reason === 'timeout'
+          ? '\n\n问题已超时，未采纳任何回答'
+          : '\n\n问题已取消，未采纳任何回答'
+      }
       const task = controller.tasks().find(entry => entry.id === notice.sessionId)
       const pending = task?.pending
       let buttons: { label: string; command: string }[] | undefined
@@ -574,7 +579,7 @@ export class RemoteHub {
               command: `回答 ${pending.code} ${option}`,
             }))
           }
-        } else if (notice.kind === 'done' || notice.kind === 'failed' || notice.kind === 'decided') {
+        } else if (notice.kind === 'done' || notice.kind === 'failed' || notice.kind === 'decided' || notice.kind === 'expired') {
           // Reading the answer and replying afterwards go through this task.
           buttons = [{ label: '详情', command: number === undefined ? '详情' : `详情 ${number}` }]
         }

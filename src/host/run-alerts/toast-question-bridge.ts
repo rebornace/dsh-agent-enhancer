@@ -16,6 +16,9 @@ interface QuestionRequestLike {
   readonly agent?: HostAgent
   readonly sessionId?: string
   readonly questions?: readonly QuestionLike[]
+  /** Aborted when the caller cancels or the Host deadline expires (0.3.0-rc.4+). */
+  readonly signal?: AbortSignal
+  readonly timeout?: { readonly id?: string }
 }
 
 interface LooseContext {
@@ -86,6 +89,7 @@ export function installToastQuestionBridge(ctx: Context): ToastQuestionBridge {
     const sessionId = sessionIdOf(request)
     const questions = Array.isArray(request.questions) ? request.questions : []
     if (sessionId === undefined || questions.length !== 1) return next()
+    if (request.signal?.aborted === true) return next()
     const question = questions[0]
     if (question === undefined) return next()
     const questionId = typeof question.id === 'string' ? question.id : undefined
@@ -103,6 +107,29 @@ export function installToastQuestionBridge(ctx: Context): ToastQuestionBridge {
       prompt,
       ...(labels.length === 0 ? {} : { options: labels }),
     })
+
+    // 0.3.0-rc.4+: a timed question can be aborted by the Host deadline. Drop
+    // the toast entry and settle the race so no stale short-answer awaits it.
+    const signal = request.signal
+    let rejectAbort: ((error: unknown) => void) | undefined
+    let aborted: Promise<never> | undefined
+    let onAbort: (() => void) | undefined
+    const cleanup = (): void => {
+      if (signal !== undefined && onAbort !== undefined) signal.removeEventListener('abort', onAbort)
+    }
+    if (signal !== undefined) {
+      onAbort = () => {
+        hub.drop(sessionId, 'aborted')
+        cleanup()
+        const reason = signal.reason
+        rejectAbort?.(reason instanceof Error ? reason : new Error('user question aborted'))
+      }
+      aborted = new Promise<never>((_, reject) => {
+        rejectAbort = reject
+      })
+      signal.addEventListener('abort', onAbort, { once: true })
+    }
+
     const toastWait = toast.wait.then(
       text => ({
         source: 'toast' as const,
@@ -122,8 +149,13 @@ export function installToastQuestionBridge(ctx: Context): ToastQuestionBridge {
       },
       () => never<{ source: 'desktop'; answer: unknown }>(),
     )
-    const winner = await Promise.race([toastWait, desktopWait])
-    return winner.answer
+    const race = aborted === undefined ? [toastWait, desktopWait] : [toastWait, desktopWait, aborted]
+    try {
+      const winner = await Promise.race(race)
+      return winner.answer
+    } finally {
+      cleanup()
+    }
   }
 
   const disposeListener = loose.on(

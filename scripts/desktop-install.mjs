@@ -161,8 +161,8 @@ function ensureProfileReleaseAgeExcludes() {
   if (!existsSync(workspacePath)) return
   let text = readFileSync(workspacePath, 'utf8').replace(/\r\n/g, '\n')
   const needed = [
-    "'@deepseek-ai/cosmokit@1.10.0'",
-    "'@deepseek-ai/schemastery@3.20.0'",
+    "'@deepseek-ai/cosmokit@1.10.1'",
+    "'@deepseek-ai/schemastery@3.20.1'",
     `dsh-agent-enhancer@${repoPkg.version}`,
   ]
   const missing = needed.filter((entry) => {
