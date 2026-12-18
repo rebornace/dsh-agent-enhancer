@@ -20,6 +20,7 @@ import { SettingsAboutPanel } from './settings-about.tsx'
 import { SETTINGS_TABS } from './settings-catalog.ts'
 import type { AutoRouteTier, SettingsTabId } from './settings-catalog.ts'
 import { SettingsFeaturesPanel } from './settings-features.tsx'
+import { SettingsBrowserPanel } from './settings-browser.tsx'
 import {
   skillsLeftNavPanellistSupported,
   subscribeSkillsLeftNavPanellist,
@@ -72,6 +73,8 @@ function tabLabel(
   switch (tab) {
     case 'features':
       return t('settingsTabFeatures')
+    case 'browser':
+      return t('settingsTabBrowser')
     case 'remote':
       return t('settingsTabRemote')
     case 'models':
@@ -451,20 +454,12 @@ function PluginSettingsBody({ form, t, persist, loadCatalog, getRemote }: Plugin
           t={t}
           onToggle={(module, checked) => { void onToggle(module, checked) }}
           onRunAlertsLevel={level => { void onRunAlertsLevel(level) }}
-          onBrowserAgentBrowser={browser => { void onBrowserAgentBrowser(browser) }}
-          onBrowserAgentDebugTools={enabled => { void onBrowserAgentDebugTools(enabled) }}
-          onBrowserAgentDemonstrate={enabled => { void onBrowserAgentDemonstrate(enabled) }}
-          onBrowserAgentCollect={enabled => { void onBrowserAgentCollect(enabled) }}
-          onBrowserAgentCollectEvidence={enabled => { void onBrowserAgentCollectEvidence(enabled) }}
-          onBrowserAgentHeadless={enabled => { void onBrowserAgentHeadless(enabled) }}
-          onBrowserAgentIdleClose={value => { void onBrowserAgentIdleClose(value) }}
-          onBrowserAgentUnattendedMinutes={value => { void onBrowserAgentUnattendedMinutes(value) }}
-          onBrowserAgentUnattendedActions={value => { void onBrowserAgentUnattendedActions(value) }}
           onOpenModel={feature => {
             setHighlightFeature(feature)
             setTab('models')
           }}
           onOpenRemote={() => { setTab('remote') }}
+          onOpenBrowser={() => { setTab('browser') }}
           featureExtraDescription={module => {
             if (module === 'instructionsSkills') {
               if (!settings.instructionsSkillsEnabled || skillsLeftNavSeatReady) return undefined
@@ -476,6 +471,25 @@ function PluginSettingsBody({ form, t, persist, loadCatalog, getRemote }: Plugin
             }
             return undefined
           }}
+        />
+      )
+      break
+    case 'browser':
+      panel = (
+        <SettingsBrowserPanel
+          settings={settings}
+          busy={busy}
+          t={t}
+          onBrowserAgentBrowser={browser => { void onBrowserAgentBrowser(browser) }}
+          onBrowserAgentDebugTools={enabled => { void onBrowserAgentDebugTools(enabled) }}
+          onBrowserAgentDemonstrate={enabled => { void onBrowserAgentDemonstrate(enabled) }}
+          onBrowserAgentCollect={enabled => { void onBrowserAgentCollect(enabled) }}
+          onBrowserAgentCollectEvidence={enabled => { void onBrowserAgentCollectEvidence(enabled) }}
+          onBrowserAgentHeadless={enabled => { void onBrowserAgentHeadless(enabled) }}
+          onBrowserAgentIdleClose={value => { void onBrowserAgentIdleClose(value) }}
+          onBrowserAgentUnattendedMinutes={value => { void onBrowserAgentUnattendedMinutes(value) }}
+          onBrowserAgentUnattendedActions={value => { void onBrowserAgentUnattendedActions(value) }}
+          onOpenFeatures={() => { setTab('features') }}
         />
       )
       break

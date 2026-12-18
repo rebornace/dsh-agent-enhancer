@@ -553,6 +553,30 @@ export function BrowserAgentTab(props: BrowserAgentTabProps) {
     setRenameValue(recipe.name)
   }
 
+  const convertRecipe = async (recipe: DemoRecipeMetaWire) => {
+    setRecipeBusy(true)
+    setHint(null)
+    try {
+      const result = await agentEnhancerBrowserAgentDemoRecipes.invoke(remote(), {
+        action: 'toCollect',
+        id: recipe.id,
+      })
+      if (result.recipes !== undefined) setRecipes(result.recipes)
+      if (!result.ok) {
+        setHint(result.error ?? t('browserAgentDemoRecipeFailed'))
+        return
+      }
+      setMenuFor(null)
+      void loadCollectRecipes()
+      setHint(t('browserAgentDemoCollectConverted')
+        .replace('{name}', result.collectRecipeName ?? recipe.name)
+        .replace('{rows}', String(result.collectRows ?? 0))
+        .replace('{cols}', String(result.collectColumns?.length ?? 0)))
+    } finally {
+      setRecipeBusy(false)
+    }
+  }
+
   const submitRename = async (recipe: DemoRecipeMetaWire) => {
     const name = renameValue.trim()
     if (name === '') {
@@ -925,6 +949,15 @@ export function BrowserAgentTab(props: BrowserAgentTabProps) {
                             onClick={() => { setMenuFor(null); startRename(recipe) }}
                           >
                             {t('browserAgentDemoRecipeRename')}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.browserAgentRecipeMenuButton}
+                            disabled={recipeBusy || snapshot?.collect.enabled !== true}
+                            title={snapshot?.collect.enabled === true ? undefined : t('settingsEnableFirst')}
+                            onClick={() => { void convertRecipe(recipe) }}
+                          >
+                            {t('browserAgentDemoToCollect')}
                           </button>
                           {confirmDeleteId === recipe.id ? (
                             <>

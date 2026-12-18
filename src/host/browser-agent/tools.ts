@@ -390,7 +390,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
     if (options.demonstrate?.() === true) return
     throw new Error(
       'browser_demonstrate: demonstration recording is off. Nothing is recording. '
-      + 'Ask the user to enable 设置 → 智能体增强 → 功能 → 浏览器 Agent → 演示录制, then retry.',
+      + 'Ask the user to enable 设置 → 浏览器控制 → 工具与采集 → 演示录制, then retry.',
     )
   }
 
@@ -399,7 +399,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
     if (options.collect?.() === true) return
     throw new Error(
       'browser_collect: collection mode is off. Nothing ran. '
-      + 'Ask the user to enable 设置 → 智能体增强 → 功能 → 浏览器控制 → 高级设置 → 采集模式, then retry.',
+      + 'Ask the user to enable 设置 → 浏览器控制 → 工具与采集 → 采集模式, then retry.',
     )
   }
 

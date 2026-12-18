@@ -1193,6 +1193,7 @@ export const browserAgentDemoRecipesRequestSchema = z.discriminatedUnion('action
   }),
   z.strictObject({ action: z.literal('heal'), id: z.string().min(1), accept: z.boolean() }),
   z.strictObject({ action: z.literal('rollback'), id: z.string().min(1) }),
+  z.strictObject({ action: z.literal('toCollect'), id: z.string().min(1) }),
 ])
 export type BrowserAgentDemoRecipesRequest = z.infer<typeof browserAgentDemoRecipesRequestSchema>
 const browserAgentDemoRecipesRequestCodec = codec(
@@ -1216,6 +1217,10 @@ export const browserAgentDemoRecipesResultSchema = z.strictObject({
   stoppedAt: z.number().int().optional(),
   reason: z.string().optional(),
   error: z.string().optional(),
+  /** action=toCollect: saved collection recipe name and preview shape. */
+  collectRecipeName: z.string().optional(),
+  collectRows: z.number().int().optional(),
+  collectColumns: z.array(z.string()).optional(),
 })
 export type BrowserAgentDemoRecipesResult = z.infer<typeof browserAgentDemoRecipesResultSchema>
 const browserAgentDemoRecipesResultCodec = codec(

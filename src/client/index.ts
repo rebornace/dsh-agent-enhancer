@@ -65,6 +65,7 @@ import {
   ClearApprovalComposer,
   selectClearApproval,
 } from './clear-approval/overlay.tsx'
+import { ClearApprovalFloating } from './clear-approval/floating.tsx'
 import { pendingFromSnapshot } from './clear-approval/pending.ts'
 import type { ClearApprovalPending } from './clear-approval/pending.ts'
 import { ToolAliveInputDock } from './tool-alive/dock.tsx'
@@ -476,6 +477,18 @@ export function apply(ctx: Context): void {
         t,
         matched: props.matched,
         getRemote: () => agentEnhancerRemote,
+      }))))
+
+      // A pending approval in a background Session still gets the custom
+      // card (as a floating surface) instead of only a Windows notification.
+      disposers.push(ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+        name: 'shell.overlay',
+        id: 'agent-enhancer-clear-approval-floating',
+        order: 164,
+      }, () => createElement(ClearApprovalFloating, {
+        t,
+        getRemote: () => agentEnhancerRemote,
+        ctx,
       }))))
 
       void syncPending()

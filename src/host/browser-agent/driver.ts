@@ -15,6 +15,7 @@ import type {
   TabListBody,
 } from './protocol.ts'
 import type { CollectRequest, CollectResult } from './collect.ts'
+import type { CollectDetection } from './demo-to-collect.ts'
 
 export interface EmulateResult {
   readonly url: string
@@ -64,6 +65,8 @@ export interface BrowserDriver {
   extract(input?: { readonly focus?: string; readonly maxChars?: number }): Promise<ExtractBody>
   /** Structured batch extraction over repeated items with host-side pagination/scroll. */
   collect?(input: CollectRequest): Promise<CollectResult>
+  /** Heuristic repeated-item detection on the current recorded page (no model call). */
+  detectCollect?(input?: { readonly url?: string; readonly signal?: AbortSignal }): Promise<CollectDetection>
   click(ref: number): Promise<BrowserActResult>
   type(ref: number, text: string): Promise<BrowserActResult>
   /** Choose an option in a <select> by label or value (replaying a recorded change). */

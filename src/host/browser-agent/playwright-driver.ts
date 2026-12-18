@@ -68,6 +68,11 @@ import {
 } from './collect.ts'
 import { TabRegistry } from './tab-registry.ts'
 import { clampThumbnailClip, keepThumbnail } from './approval-thumbnail.ts'
+import { samePage } from './demo-replay.ts'
+import {
+  COLLECT_DETECT_FUNCTION,
+  type CollectDetection,
+} from './demo-to-collect.ts'
 
 type PlaywrightModule = typeof import('playwright-core')
 
@@ -851,6 +856,47 @@ export class PlaywrightDriver implements BrowserDriver {
       tabId,
       startedAt,
       elapsedMs: Date.now() - startedAt,
+    }
+  }
+
+  /**
+   * Probe the current (or recorded start) page for repeated list items and
+   * consistent fields. Used when converting a demonstrated flow into a saved
+   * collection recipe without a model call.
+   */
+  async detectCollect(input?: {
+    readonly url?: string
+    readonly signal?: AbortSignal
+  }): Promise<CollectDetection> {
+    await this.ensureReady()
+    const page = await this.requirePage()
+    const wanted = input?.url?.trim() ?? ''
+    const aborted = (): boolean => input?.signal?.aborted === true
+    if (aborted()) throw new Error('collection detection aborted')
+    if (wanted !== '' && /^https?:\/\//i.test(wanted) && !samePage(page.url(), wanted)) {
+      const response = await page.goto(wanted, { waitUntil: 'domcontentloaded', timeout: 20_000 })
+      const status = response?.status()
+      if (status !== undefined && (status >= 500 || status === 408 || status === 429)) {
+        throw new Error(`HTTP ${status} loading ${wanted}`)
+      }
+      await settlePage(page)
+    }
+    if (aborted()) throw new Error('collection detection aborted')
+    if (!/^https?:\/\//i.test(page.url())) {
+      throw new Error('the browser is not on an http(s) page')
+    }
+    const result = await page.evaluate(`(${COLLECT_DETECT_FUNCTION})()`) as Partial<CollectDetection> & { readonly error?: string }
+    if (result === null || typeof result !== 'object') {
+      throw new Error('collection detection returned no data')
+    }
+    const item = typeof result.item === 'string' ? result.item.trim() : ''
+    if (item === '') throw new Error(result.error ?? 'no repeated list items found on the page')
+    return {
+      url: typeof result.url === 'string' && /^https?:\/\//i.test(result.url) ? result.url : page.url(),
+      title: typeof result.title === 'string' ? result.title : await page.title().catch(() => ''),
+      item,
+      count: Number.isFinite(result.count) ? Number(result.count) : 0,
+      fields: Array.isArray(result.fields) ? result.fields : [],
     }
   }
 

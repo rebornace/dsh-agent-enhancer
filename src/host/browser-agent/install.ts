@@ -34,6 +34,7 @@ import { browserPermission, registerBrowserTools, type BrowserPermissionMode } f
 import { DemoRepairTracker, createRepairHooks } from './demo-heal.ts'
 import type { CollectRecipeMeta, CollectRecipeStore } from './collect-recipes.ts'
 import type { CollectEvidenceInput } from './collect.ts'
+import { convertDemoToCollect } from './demo-to-collect.ts'
 
 /** Idle sweep cadence; the tab age comes from browserAgentIdleClose. */
 const IDLE_TICK_MS = 60_000
@@ -81,7 +82,7 @@ export interface BrowserAgentRuntime {
    * back, or delete it. Steps are stored sanitized; secrets stay `***`.
    */
   demoRecipes(input: {
-    readonly action: 'list' | 'save' | 'run' | 'delete' | 'steps' | 'rename' | 'parameterize' | 'variable' | 'unvariable' | 'unattended' | 'heal' | 'rollback'
+    readonly action: 'list' | 'save' | 'run' | 'delete' | 'steps' | 'rename' | 'parameterize' | 'variable' | 'unvariable' | 'unattended' | 'heal' | 'rollback' | 'toCollect'
     readonly name?: string
     readonly id?: string
     readonly index?: number
@@ -112,6 +113,10 @@ export interface BrowserAgentRuntime {
     readonly stoppedAt?: number
     readonly reason?: string
     readonly error?: string
+    /** action=toCollect: saved collection recipe name and preview shape. */
+    readonly collectRecipeName?: string
+    readonly collectRows?: number
+    readonly collectColumns?: readonly string[]
   }>
   /** Bumped when a saved flow changes; the sidebar re-reads the list on change. */
   recipesRevision(): number
@@ -621,7 +626,7 @@ export function installBrowserAgent(
     async demoStart() {
       if (!options.enabled()) return { ok: false, error: 'Browser agent disabled' }
       if (options.demonstrate?.() !== true) {
-        return { ok: false, error: '演示录制未开启：设置 → 功能 → 浏览器 Agent' }
+        return { ok: false, error: '演示录制未开启：设置 → 浏览器控制 → 工具与采集' }
       }
       try {
         const aligned = await alignToPreference()
@@ -672,7 +677,7 @@ export function installBrowserAgent(
     async collectRecipes(input) {
       if (!options.enabled()) return { ok: false, error: 'Browser agent disabled' }
       if (options.collect?.() === false) {
-        return { ok: false, error: 'Collection mode is off: 设置 → 功能 → 浏览器控制 → 高级设置' }
+        return { ok: false, error: 'Collection mode is off: 设置 → 浏览器控制 → 工具与采集 → 采集模式' }
       }
       const store = options.collectRecipes
       if (store === undefined) return { ok: false, error: 'collection recipe store unavailable' }
@@ -717,7 +722,7 @@ export function installBrowserAgent(
       }
       if (input.action === 'save') {
         if (options.demonstrate?.() !== true) {
-          return { ok: false, error: '演示录制未开启：设置 → 功能 → 浏览器 Agent' }
+          return { ok: false, error: '演示录制未开启：设置 → 浏览器控制 → 工具与采集' }
         }
         if (lastDemoSteps.length === 0) {
           return { ok: false, error: '先录制一次，再保存为流程', recipes: recipes.list() }
@@ -861,6 +866,41 @@ export function installBrowserAgent(
           outcome: 'ok',
         })
         return { ok: true, recipe: restored.recipe, recipes: recipes.list() }
+      }
+      if (input.action === 'toCollect') {
+        if (options.collect?.() === false) {
+          return { ok: false, error: '采集模式未开启：设置 → 浏览器控制 → 工具与采集', recipes: recipes.list() }
+        }
+        const collectStore = options.collectRecipes
+        if (collectStore === undefined) {
+          return { ok: false, error: '采集配方存储不可用', recipes: recipes.list() }
+        }
+        const recipe = recipes.get(input.id ?? '')
+        if (recipe === undefined) return { ok: false, error: '流程不存在', recipes: recipes.list() }
+        const driver = activeDriver
+        if (driver === null) {
+          return { ok: false, error: '专用浏览器还没启动：先运行一次该流程或打开浏览器，再转换', recipes: recipes.list() }
+        }
+        const converted = await convertDemoToCollect({
+          name: recipe.name,
+          steps: recipe.steps,
+          driver,
+          store: collectStore,
+        })
+        if (!converted.ok) return { ok: false, error: converted.error, recipes: recipes.list() }
+        sessions.record({
+          sessionId: 'sidebar',
+          tool: 'browser_collect_recipe',
+          summary: `Converted demonstration flow "${recipe.name}" into collection recipe "${converted.recipe.name}"`,
+          outcome: 'ok',
+        })
+        return {
+          ok: true,
+          recipes: recipes.list(),
+          collectRecipeName: converted.recipe.name,
+          ...(converted.previewRows === undefined ? {} : { collectRows: converted.previewRows }),
+          ...(converted.previewColumns === undefined ? {} : { collectColumns: [...converted.previewColumns] }),
+        }
       }
       // run
       const recipe = recipes.get(input.id ?? '')

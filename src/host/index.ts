@@ -1632,6 +1632,9 @@ export class AgentEnhancerService extends TypertRemoteService {
       ...(result.stoppedAt === undefined ? {} : { stoppedAt: result.stoppedAt }),
       ...(result.reason === undefined ? {} : { reason: result.reason }),
       ...(result.error === undefined ? {} : { error: result.error }),
+      ...(result.collectRecipeName === undefined ? {} : { collectRecipeName: result.collectRecipeName }),
+      ...(result.collectRows === undefined ? {} : { collectRows: result.collectRows }),
+      ...(result.collectColumns === undefined ? {} : { collectColumns: [...result.collectColumns] }),
     }
   }
 

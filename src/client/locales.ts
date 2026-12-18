@@ -13,6 +13,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'modelLabel' | 'modelFollowSession' | 'modelAuto' | 'modelUnconfigured' | 'reasoningDefault' |
       'settingsBack' | 'settingsConfigure' |
       'settingsTabFeatures' | 'settingsTabRemote' | 'settingsTabModels' | 'settingsTabAbout' |
+      'settingsTabBrowser' | 'browserAgentManage' | 'browserSettingsIntro' |
+      'browserSettingsBrowserGroup' | 'browserSettingsToolsGroup' | 'browserSettingsUnattendedGroup' |
       'settingsGroupChat' | 'settingsGroupWorkspace' | 'settingsOpenModel' |
       'settingsAdvanced' | 'settingsAdvancedHide' | 'settingsEnableFirst' |
       'settingsAuxModelsTitle' | 'settingsAuxModelsIntro' |
@@ -97,7 +99,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'browserAgentDemoRecordingAgent' | 'browserAgentDemoEmpty' | 'browserAgentDemoCopy' |
       'browserAgentDemoCopied' | 'browserAgentDemoCopyFailed' | 'browserAgentDemoFailed' |
       'browserAgentDemoSend' | 'browserAgentDemoSendLead' | 'browserAgentDemoSent' |
-      'browserAgentDemoSendFailed' | 'browserAgentDemoLastSteps' | 'browserAgentDemoRecipeName' | 'browserAgentDemoRecipeSave' | 'browserAgentDemoRecipeSaved' | 'browserAgentDemoRecipeFailed' | 'browserAgentDemoRecipeNameRequired' | 'browserAgentDemoRecipeRan' | 'browserAgentDemoRecipeStopped' | 'browserAgentDemoRecipesTitle' | 'browserAgentDemoRecipeStepCount' | 'browserAgentDemoRecipeRun' | 'browserAgentDemoRecipeDelete' | 'browserAgentDemoRecipeRename' | 'browserAgentDemoRecipeRenameSave' | 'browserAgentDemoRecipeCancel' | 'browserAgentDemoRecipeRenamed' | 'browserAgentDemoRecipeSetVar' | 'browserAgentDemoSuggestTitle' | 'browserAgentDemoSuggestRow' | 'browserAgentDemoSuggestMake' | 'browserAgentDemoSuggestKeep' | 'browserAgentDemoRecipeVarHint' | 'browserAgentDemoVarsTitle' | 'browserAgentDemoRecipeHealBadge' | 'browserAgentDemoRecipeUnattendedBadge' | 'browserAgentDemoRecipeDetails' | 'browserAgentDemoRecipeMore' | 'browserAgentDemoRecipeConfirmDelete' | 'browserAgentDemoRunOptions' | 'browserAgentDemoStepsShow' | 'browserAgentDemoUnattendedHint' | 'browserAgentDemoLastRunBadge' | 'browserAgentDemoLastRunOk' | 'browserAgentDemoLastRunStopped' | 'browserAgentDemoLastRunFailed' | 'browserAgentDemoUnattendedOn' | 'browserAgentDemoUnattendedEnable' | 'browserAgentDemoUnattendedDisable' | 'browserAgentDemoUnattendedNoSite' | 'browserAgentDemoVarLabel' | 'browserAgentDemoVarAskToggle' | 'browserAgentDemoVarAskPlaceholder' | 'browserAgentDemoVarRevert' | 'browserAgentDemoVarReverted' | 'browserAgentDemoRecipeVarWorking' | 'browserAgentDemoRecipeParameterized' | 'browserAgentDemoHealText' | 'browserAgentDemoHealInserted' | 'browserAgentDemoHealKeep' | 'browserAgentDemoHealSkip' | 'browserAgentDemoHealKept' | 'browserAgentDemoHealSkipped' | 'browserAgentDemoRecipeUndo' | 'browserAgentDemoRecipeRestored' | 'browserAgentDemoRecipeVersion' |
+      'browserAgentDemoSendFailed' | 'browserAgentDemoLastSteps' | 'browserAgentDemoRecipeName' | 'browserAgentDemoRecipeSave' | 'browserAgentDemoRecipeSaved' | 'browserAgentDemoRecipeFailed' |
+      'browserAgentDemoToCollect' | 'browserAgentDemoCollectConverted' | 'browserAgentDemoRecipeNameRequired' | 'browserAgentDemoRecipeRan' | 'browserAgentDemoRecipeStopped' | 'browserAgentDemoRecipesTitle' | 'browserAgentDemoRecipeStepCount' | 'browserAgentDemoRecipeRun' | 'browserAgentDemoRecipeDelete' | 'browserAgentDemoRecipeRename' | 'browserAgentDemoRecipeRenameSave' | 'browserAgentDemoRecipeCancel' | 'browserAgentDemoRecipeRenamed' | 'browserAgentDemoRecipeSetVar' | 'browserAgentDemoSuggestTitle' | 'browserAgentDemoSuggestRow' | 'browserAgentDemoSuggestMake' | 'browserAgentDemoSuggestKeep' | 'browserAgentDemoRecipeVarHint' | 'browserAgentDemoVarsTitle' | 'browserAgentDemoRecipeHealBadge' | 'browserAgentDemoRecipeUnattendedBadge' | 'browserAgentDemoRecipeDetails' | 'browserAgentDemoRecipeMore' | 'browserAgentDemoRecipeConfirmDelete' | 'browserAgentDemoRunOptions' | 'browserAgentDemoStepsShow' | 'browserAgentDemoUnattendedHint' | 'browserAgentDemoLastRunBadge' | 'browserAgentDemoLastRunOk' | 'browserAgentDemoLastRunStopped' | 'browserAgentDemoLastRunFailed' | 'browserAgentDemoUnattendedOn' | 'browserAgentDemoUnattendedEnable' | 'browserAgentDemoUnattendedDisable' | 'browserAgentDemoUnattendedNoSite' | 'browserAgentDemoVarLabel' | 'browserAgentDemoVarAskToggle' | 'browserAgentDemoVarAskPlaceholder' | 'browserAgentDemoVarRevert' | 'browserAgentDemoVarReverted' | 'browserAgentDemoRecipeVarWorking' | 'browserAgentDemoRecipeParameterized' | 'browserAgentDemoHealText' | 'browserAgentDemoHealInserted' | 'browserAgentDemoHealKeep' | 'browserAgentDemoHealSkip' | 'browserAgentDemoHealKept' | 'browserAgentDemoHealSkipped' | 'browserAgentDemoRecipeUndo' | 'browserAgentDemoRecipeRestored' | 'browserAgentDemoRecipeVersion' |
       'browserAgentDiagnosis_idle' | 'browserAgentDiagnosis_disabled' |
       'browserAgentDiagnosis_webkit_missing' | 'browserAgentDiagnosis_browser_missing' |
       'browserAgentDiagnosis_profile_locked' | 'browserAgentDiagnosis_launch_failed' |
@@ -134,6 +137,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'clearApprovalWaiting' | 'clearApprovalDetailAria' | 'clearApprovalEscalation' |
       'clearApprovalAllowOnce' | 'clearApprovalAllowSession' | 'clearApprovalDeny' |
       'clearApprovalShowRaw' | 'clearApprovalHideRaw' |
+      'clearApprovalOpenSession' |
       'remoteDisabledHint' | 'remoteOpenFeatures' |
       'remotePillOff' | 'remotePillOn' | 'remotePillNoChannel' | 'remotePillBusy' | 'remotePillConnecting' |
       'remotePillTooltipOn' | 'remotePillTooltipOff' |
@@ -319,6 +323,7 @@ export const agentLocales = {
     settingsTitle: '智能体增强',
     settingsSubtitle: '补齐常用智能体能力，可按需开关',
     settingsTabFeatures: '功能',
+    settingsTabBrowser: '浏览器控制',
     settingsTabRemote: '远程连接',
     settingsTabModels: '模型与路由',
     settingsTabAbout: '关于',
@@ -519,6 +524,11 @@ export const agentLocales = {
     webChatShareFetchFailed: '分享内容读取失败。请确认链接仍有效（任意账号的公开分享均可），或重新生成分享后再试。',
     browserAgent: '浏览器控制',
     browserAgentDescription: '让智能体用专用浏览器打开并操作网页（点击、填写等需你批准）。Mac 为 Safari / Chrome，Windows 为 Chrome / Edge。默认关闭。开启后可在对话中自动启动。不同于官方侧栏网页浏览。',
+    browserAgentManage: '浏览器设置',
+    browserSettingsIntro: '专用浏览器、审批授权与批量采集。总开关仍在「功能」页。',
+    browserSettingsBrowserGroup: '浏览器与运行方式',
+    browserSettingsToolsGroup: '工具与采集',
+    browserSettingsUnattendedGroup: '无人值守授权',
     remoteControl: '远程控制',
     remoteControlDescription: '人离开电脑后，用微信、Telegram 或飞书查看任务、批准或拒绝、暂停继续、追加指令。只控制已有会话，不新开会话；只在需要你时发消息。默认开启；未绑定任何聊天时不会工作。到「远程连接」页扫码或填凭据连接，再在聊天里发送一次性绑定码。',
     toolAlive: '工具保活',
@@ -536,6 +546,7 @@ export const agentLocales = {
     clearApprovalDeny: '拒绝',
     clearApprovalShowRaw: '查看原始参数',
     clearApprovalHideRaw: '收起原始参数',
+    clearApprovalOpenSession: '打开会话',
     remoteManage: '管理远程连接',
     remoteDisabledHint: '远程控制当前未开启。先到「功能」页打开开关，再回来连接渠道。',
     remoteOpenFeatures: '去功能页开启',
@@ -681,6 +692,8 @@ export const agentLocales = {
     browserAgentDemoRecipeSave: '保存为流程',
     browserAgentDemoRecipeSaved: '已保存「{name}」',
     browserAgentDemoRecipeFailed: '流程操作失败',
+    browserAgentDemoToCollect: '转为快速采集',
+    browserAgentDemoCollectConverted: '已转为采集配方「{name}」：{rows} 条 / {cols} 列，之后用 browser_collect recipe 运行',
     browserAgentDemoRecipeNameRequired: '先给流程起个名字',
     browserAgentDemoRecipeRan: '已运行「{name}」：{n} 步',
     browserAgentDemoRecipeStopped: '停在第 {step} 步：{reason}',
@@ -1157,6 +1170,7 @@ export const agentLocales = {
     settingsTitle: 'Agent Enhancer',
     settingsSubtitle: 'Everyday agent features — turn each one on or off',
     settingsTabFeatures: 'Features',
+    settingsTabBrowser: 'Browser control',
     settingsTabRemote: 'Remote',
     settingsTabModels: 'Models & routing',
     settingsTabAbout: 'About',
@@ -1357,6 +1371,11 @@ export const agentLocales = {
       'Opens official web chat in the main area. Sign in on the web the first time. Move the current chat, or any account’s public share link, into a workspace session (single conversation). For bulk deepseek_data ZIP, use the official experimental DeepSeek chat import plugin. On by default. Does not connect web-account quota to the local API.',
     browserAgent: 'Browser control',
     browserAgentDescription: 'Let the agent open and use a dedicated browser window (clicks and typing need your approval). Mac: Safari / Chrome; Windows: Chrome / Edge. Off by default. Auto-launches from chat when needed. Not the official sidebar browser.',
+    browserAgentManage: 'Browser settings',
+    browserSettingsIntro: 'Dedicated browser, approvals, and batch collection. The master switch stays on Features.',
+    browserSettingsBrowserGroup: 'Browser & runtime',
+    browserSettingsToolsGroup: 'Tools & collection',
+    browserSettingsUnattendedGroup: 'Unattended grant',
     remoteControl: 'Remote control',
     remoteControlDescription: 'While you are away from the computer, use WeChat, Telegram or Feishu to see tasks, approve or reject, pause/resume and send follow-ups. It only drives existing sessions, never opens a shadow one, and messages you only when you are needed. On by default and inert until a chat is paired. Connect on the Remote tab by scanning or pasting credentials, then send a one-time pairing code from that chat.',
     toolAlive: 'Tool keepalive',
@@ -1374,6 +1393,7 @@ export const agentLocales = {
     clearApprovalDeny: 'Reject',
     clearApprovalShowRaw: 'Show raw arguments',
     clearApprovalHideRaw: 'Hide raw arguments',
+    clearApprovalOpenSession: 'Open session',
     remoteManage: 'Manage remote connections',
     remoteDisabledHint: 'Remote control is off. Turn it on in Features, then come back to connect a channel.',
     remoteOpenFeatures: 'Open Features',
@@ -1519,6 +1539,8 @@ export const agentLocales = {
     browserAgentDemoRecipeSave: 'Save as flow',
     browserAgentDemoRecipeSaved: 'Saved "{name}"',
     browserAgentDemoRecipeFailed: 'Flow action failed',
+    browserAgentDemoToCollect: 'Convert to fast collection',
+    browserAgentDemoCollectConverted: 'Converted to collection recipe "{name}": {rows} rows / {cols} columns; run it with browser_collect recipe',
     browserAgentDemoRecipeNameRequired: 'Name the flow first',
     browserAgentDemoRecipeRan: 'Ran "{name}": {n} steps',
     browserAgentDemoRecipeStopped: 'Stopped at step {step}: {reason}',

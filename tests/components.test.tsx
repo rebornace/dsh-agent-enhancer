@@ -183,8 +183,19 @@ const translations: Record<string, string> = {
   browserAgentBrowser_edge: 'Microsoft Edge',
   browserAgentOpenLinkHint: 'Alt+click a chat link to open it in the browser-agent bound tab',
   settingsTabFeatures: 'Features',
+  settingsTabBrowser: 'Browser control',
   settingsTabModels: 'Models & routing',
   settingsTabAbout: 'About',
+  browserAgentManage: 'Browser settings',
+  browserSettingsIntro: 'Dedicated browser, approvals, and batch collection. The master switch stays on Features.',
+  browserSettingsBrowserGroup: 'Browser & runtime',
+  browserSettingsToolsGroup: 'Tools & collection',
+  browserSettingsUnattendedGroup: 'Unattended grant',
+  browserAgentHeadless: 'Run in background',
+  browserAgentIdleClose: 'Close idle tabs',
+  browserAgentUnattendedMinutes: 'Grant minutes',
+  browserAgentUnattendedActions: 'Action budget',
+  remoteOpenFeatures: 'Open Features',
   settingsGroupChat: 'Conversation',
   settingsGroupWorkspace: 'Workspace & sessions',
   settingsOpenModel: 'Model',
@@ -1108,6 +1119,7 @@ describe('PluginSettings', () => {
       'Remote control',
     ])
     expect(screen.getByRole('tab', { name: 'Features' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Browser control' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Models & routing' })).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'About' })).toBeTruthy()
     expect(screen.queryByText('Use a small model to help Auto classify')).toBeNull()
@@ -1127,14 +1139,30 @@ describe('PluginSettings', () => {
     }
   })
 
-  it('folds only the large browser-agent options and exposes them on request', () => {
+  it('moves the browser options to a dedicated Browser control tab', () => {
     settingsHarness(undefined, { browserAgentEnabled: true })
     expect(screen.queryByRole('combobox', { name: 'Dedicated browser' })).toBeNull()
-    const toggle = screen.getByRole('button', { name: 'Browser agent Advanced settings' })
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(toggle)
-    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    const shortcut = screen.getByRole('button', { name: 'Browser settings' })
+    fireEvent.click(shortcut)
     expect(screen.getByRole('combobox', { name: 'Dedicated browser' })).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Close idle tabs' })).toBeTruthy()
+    expect(screen.getByRole('switch', { name: 'Run in background' })).toBeTruthy()
+    expect(screen.getByRole('spinbutton', { name: 'Grant minutes' })).toBeTruthy()
+    expect(screen.getByText('Dedicated browser, approvals, and batch collection. The master switch stays on Features.')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Browser control' }).getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(screen.getByRole('tab', { name: 'Features' }))
+    expect(screen.queryByRole('combobox', { name: 'Dedicated browser' })).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Browser control' }))
+    expect(screen.getByRole('combobox', { name: 'Dedicated browser' })).toBeTruthy()
+  })
+
+  it('points to Features when browser agent is off on the Browser control tab', () => {
+    settingsHarness(undefined, { browserAgentEnabled: false })
+    fireEvent.click(screen.getByRole('tab', { name: 'Browser control' }))
+    expect(screen.getByText('Turn this feature on before configuring the options below.')).toBeTruthy()
+    expect(screen.queryByRole('combobox', { name: 'Dedicated browser' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open Features' }))
+    expect(screen.getByRole('tab', { name: 'Features' }).getAttribute('aria-selected')).toBe('true')
   })
 
   it('writes each requested value directly and follows the next accepted snapshot', async () => {
