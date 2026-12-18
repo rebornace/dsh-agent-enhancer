@@ -300,6 +300,8 @@ export const Config = z.object({
   browserAgentDebugTools: z.boolean().default(false).volatile(),
   /** "Show me" recorder; observes user actions in the bound tab, default off. */
   browserAgentDemonstrate: z.boolean().default(false).volatile(),
+  /** Structured batch collection tool (browser_collect); default on with the browser agent. */
+  browserAgentCollect: z.boolean().default(true).volatile(),
   /** Close idle agent tabs after ~10 min; coerced via resolveBrowserAgentIdleClose. */
   browserAgentIdleClose: z.union([z.boolean(), z.string()]).default('10m').volatile(),
   /** Unattended-run grant: bounded minutes (default 20). */
@@ -1726,6 +1728,7 @@ function readSettings(config: Config): EnhancerSettings {
     browserAgentBrowser: hostBrowserPreference(config.browserAgentBrowser.get()),
     browserAgentDebugTools: config.browserAgentDebugTools.get(),
     browserAgentDemonstrate: config.browserAgentDemonstrate.get(),
+    browserAgentCollect: config.browserAgentCollect.get(),
     browserAgentIdleClose: resolveBrowserAgentIdleClose(config.browserAgentIdleClose.get()),
     browserAgentUnattendedMinutes: config.browserAgentUnattendedMinutes.get(),
     browserAgentUnattendedActions: config.browserAgentUnattendedActions.get(),
@@ -1825,6 +1828,7 @@ export function apply(ctx: Context, config: Config): void {
     browserPreference: () => browserAgentLive.browser,
     debugTools: () => settings().browserAgentDebugTools,
     demonstrate: () => settings().browserAgentDemonstrate,
+    collect: () => settings().browserAgentCollect,
     idleClose: () => settings().browserAgentIdleClose,
     unattended: () => ({
       minutes: settings().browserAgentUnattendedMinutes,

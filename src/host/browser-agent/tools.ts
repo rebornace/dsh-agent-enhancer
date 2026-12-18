@@ -14,6 +14,14 @@ import { demoTabLegend, describeDemoStep, summarizeDemoSteps, type DemoStep } fr
 import { applyRecipeVars, prepareRecipeValues, type DemoRecipeStore } from './demo-recipes.ts'
 import { normalizeControlName, replayDemoSteps } from './demo-replay.ts'
 import type { BrowserRepairHooks, DemoObservedAction } from './demo-heal.ts'
+import {
+  COLLECT_TOOL_TIMEOUT_MS,
+  formatCollectSummary,
+  inferCollectFormat,
+  parseCollectArgs,
+  renderCollectOutput,
+} from './collect.ts'
+import { writeWorkspaceFileNow } from '../file-edit/io.ts'
 
 type ToolExec = {
   readonly signal: AbortSignal
@@ -155,6 +163,12 @@ function formatBridgeError(error: unknown): string {
   if ((error as { needsHuman?: boolean })?.needsHuman === true || /needs_human|captcha|验证码|人机验证/i.test(message)) {
     return `${message}\nneeds_human: true\nAction: Call browser_ask_user now (blocking). Do not retry clicks. After it returns, call browser_snapshot.`
   }
+  if (/Invalid (item|field|next) selector/i.test(message)) {
+    return `${message}\nAction: fix the invalid CSS selector or use a simpler selector, then retry browser_collect.`
+  }
+  if (/browser_collect aborted/i.test(message)) {
+    return 'browser_collect was cancelled before finishing; partial rows were not returned. Retry or reduce maxPages/maxItems.'
+  }
   return message
 }
 
@@ -225,6 +239,8 @@ export interface BrowserToolsOptions {
   readonly debugTools?: () => boolean
   /** "Show me" recorder switch (browser_demonstrate). */
   readonly demonstrate?: () => boolean
+  /** Structured batch collection switch (browser_collect). */
+  readonly collect?: () => boolean
   /**
    * Unattended-run grant budget: how long one saved flow may act on its recorded
    * origin, and for how many actions. Defaults to 20 minutes / 30 actions.
@@ -354,6 +370,15 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
     throw new Error(
       'browser_demonstrate: demonstration recording is off. Nothing is recording. '
       + 'Ask the user to enable 设置 → 智能体增强 → 功能 → 浏览器 Agent → 演示录制, then retry.',
+    )
+  }
+
+  /** Structured batch collection is user-facing and switchable. */
+  const requireCollect = () => {
+    if (options.collect?.() === true) return
+    throw new Error(
+      'browser_collect: collection mode is off. Nothing ran. '
+      + 'Ask the user to enable 设置 → 智能体增强 → 功能 → 浏览器控制 → 高级设置 → 采集模式, then retry.',
     )
   }
 
@@ -1236,6 +1261,122 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
         throw error
       }
     },
+  )))
+
+  disposers.push(ctx.tools.register(textTool(
+    'browser_collect',
+    'Batch-extract structured rows from repeated items on the dedicated browser in one call. Use for lists, search results, tables, paginated pages or infinite scroll instead of snapshot/click per item. Provide item (CSS selector for each row) and fields (selector/attr/all/absoluteUrl). Host-side pagination: nextSelector (next link/button), urlTemplate with {page}, or scroll=true. Optional saveTo writes full rows to a workspace CSV/JSON/JSONL/Markdown file by extension; otherwise returns a compact preview. Requires approval once (or full access); read-only tabs are refused. Images/fonts/media are blocked by default for speed. Selector-based, not visual; login-gated pages return 0 rows (use browser_ask_user).',
+    {
+      item: {
+        type: 'string',
+        required: true,
+        description: 'CSS selector matching each repeated item/row (e.g. "article.result", "table tbody tr").',
+      },
+      fields: {
+        type: 'array',
+        required: true,
+        description: 'Fields to read from each item (1-40). Each field has name plus optional selector (CSS within each item; omit to read the item itself), attr (read an attribute like href/src/data-id instead of text), all (true collects every match as an array), absoluteUrl (resolve relative URLs).',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            name: { type: 'string', required: true, description: 'Column name in the result.' },
+            selector: { type: 'string', description: 'CSS selector relative to each item; omit to read the item element itself.' },
+            attr: { type: 'string', description: 'Attribute name to read instead of text (e.g. href, src, data-id).' },
+            all: { type: 'boolean', description: 'Collect all matching descendants as an array instead of only the first match.' },
+            absoluteUrl: { type: 'boolean', description: 'Resolve the value against the page URL (for relative href/src).' },
+          },
+        },
+      },
+      url: { type: 'string', description: 'Optional absolute http(s) URL to start from. Omit to collect the bound tab.' },
+      nextSelector: { type: 'string', description: 'CSS selector for the next-page link/button. Use only one pagination mode.' },
+      urlTemplate: { type: 'string', description: 'Page URL template containing "{page}" (e.g. "https://site/list?page={page}"). Use only one pagination mode.' },
+      startPage: { type: 'number', description: 'First page number for urlTemplate (default 1).' },
+      scroll: { type: 'boolean', description: 'Infinite-scroll mode: scroll to bottom and collect newly loaded items (use only one pagination mode).' },
+      maxPages: { type: 'number', description: 'Maximum pages or scroll rounds (default 10 with pagination modes, 1 otherwise; max 50).' },
+      maxItems: { type: 'number', description: 'Maximum unique rows (default 200; max 2000).' },
+      waitMs: { type: 'number', description: 'Milliseconds to wait for the item selector after each load (default 1500; max 15000; 0 disables waiting).' },
+      delayMs: { type: 'number', description: 'Delay between pages in milliseconds (default 150; max 5000).' },
+      blockResources: { type: 'boolean', description: 'Abort image/font/media requests for faster collection (default true; set false if the page needs them).' },
+      saveTo: { type: 'string', description: 'Optional workspace-relative path for the full result. Format by extension: .csv (default), .json, .jsonl, .md. When set, the tool returns a compact preview plus the saved path.' },
+    },
+    async (args, exec) => {
+      guardEnabled()
+      requireCollect()
+      const sessionId = sessionIdOf(exec)
+      const request = parseCollectArgs(args)
+      const { saveTo, ...collectInput } = request
+      const firstUrl = request.urlTemplate !== undefined
+        ? request.urlTemplate.split('{page}').join(String(request.startPage ?? 1))
+        : request.url
+      await ensureConnected(firstUrl)
+      await ensureSessionTab(sessionId)
+      let effectiveUrl = firstUrl
+      if (effectiveUrl === undefined) {
+        try {
+          const status = await driverOf(options).pageStatus()
+          if (/^https?:\/\//i.test(status.url)) effectiveUrl = status.url
+        } catch {
+          // Fall through to the clear error below.
+        }
+      }
+      if (effectiveUrl === undefined || !/^https?:\/\//i.test(effectiveUrl)) {
+        throw new Error('browser_collect: pass url or navigate the bound tab to an http(s) page first.')
+      }
+      requireWritableTab(sessionId, 'browser_collect')
+      const labelPreview = request.fields.map(field => field.name).join(', ').slice(0, 160)
+      const summary = `Collect up to ${request.maxPages ?? 1} page(s) / ${request.maxItems ?? 200} items from ${effectiveUrl} (fields: ${labelPreview})`
+      await requireMutation(exec, 'browser_collect', summary, effectiveUrl)
+      try {
+        const result = await runBridge(() => {
+          const driver = driverOf(options)
+          if (typeof driver.collect !== 'function') {
+            throw new Error('browser_collect is not available in the current browser driver')
+          }
+          return driver.collect({ ...collectInput, signal: exec.signal })
+        })
+        await rememberTab(sessionId, result.tabId)
+        if (/^https?:\/\//i.test(result.url)) options.sessions.rememberHttpUrl(sessionId, result.url)
+        let saved: { path: string; format: 'csv' | 'json' | 'jsonl' | 'markdown'; bytes: number } | undefined
+        if (saveTo !== undefined) {
+          const format = inferCollectFormat(saveTo)
+          const content = renderCollectOutput(format, result)
+          try {
+            const written = await writeWorkspaceFileNow({
+              ctx,
+              request: { sessionId: sessionId as never, path: saveTo, content },
+              signal: exec.signal,
+            })
+            saved = { path: written.path, format, bytes: written.bytes }
+          } catch (error) {
+            const detail = error instanceof Error ? error.message : String(error)
+            throw new Error(
+              `browser_collect: could not save to ${saveTo}: ${detail}. `
+              + 'Omit saveTo or reduce maxItems / split the range with startPage.',
+            )
+          }
+        }
+        options.sessions.record({
+          sessionId,
+          tool: 'browser_collect',
+          summary: `Collect ${result.rows.length} item(s) from ${result.pages} page(s)`,
+          url: result.url,
+          outcome: 'ok',
+        })
+        options.onMutation?.({ sessionId, tool: 'browser_collect', url: result.url })
+        return formatCollectSummary(result, saved === undefined ? {} : { saved })
+      } catch (error) {
+        options.sessions.record({
+          sessionId,
+          tool: 'browser_collect',
+          summary: `Collect from ${effectiveUrl}`,
+          url: effectiveUrl,
+          outcome: 'error',
+        })
+        throw error
+      }
+    },
+    COLLECT_TOOL_TIMEOUT_MS,
   )))
 
   disposers.push(ctx.tools.register(textTool(

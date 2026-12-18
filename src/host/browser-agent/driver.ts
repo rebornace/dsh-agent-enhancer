@@ -14,6 +14,7 @@ import type {
   StatusBody,
   TabListBody,
 } from './protocol.ts'
+import type { CollectRequest, CollectResult } from './collect.ts'
 
 export interface EmulateResult {
   readonly url: string
@@ -61,6 +62,8 @@ export interface BrowserDriver {
   ): Promise<{ readonly url: string; readonly title: string; readonly tabId?: number }>
   snapshot(): Promise<SnapshotBody>
   extract(input?: { readonly focus?: string; readonly maxChars?: number }): Promise<ExtractBody>
+  /** Structured batch extraction over repeated items with host-side pagination/scroll. */
+  collect?(input: CollectRequest): Promise<CollectResult>
   click(ref: number): Promise<BrowserActResult>
   type(ref: number, text: string): Promise<BrowserActResult>
   /** Choose an option in a <select> by label or value (replaying a recorded change). */

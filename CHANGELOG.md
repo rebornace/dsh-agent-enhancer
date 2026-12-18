@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **浏览器批量采集（`browser_collect`，随浏览器控制开启，默认开启）：** 智能体可按条目 / 字段 CSS 选择器，在一次工具调用里由宿主连续翻页（`nextSelector`）、按 URL 模板（`urlTemplate` + `{page}`）或无限滚动（`scroll`）提取重复条目，跨页去重并可选写入工作区文件（按扩展名输出 CSV / JSON / JSONL / Markdown）。默认只返回紧凑预览与保存路径，不逐页截图；默认屏蔽图片 / 字体 / 媒体请求提速（`blockResources: false` 可关闭）；仍走单次审批、只读标签拒绝、官方权限预设与工作区文件沙箱，不自动登录或绕过验证码。测试：`collect.test.ts`、`tools-collect.test.ts`、`browser-agent-collect-e2e.test.ts`。
+
 ## 0.6.3 - 2026-12-18
 
 ### Changed

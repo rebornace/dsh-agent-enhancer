@@ -160,6 +160,8 @@ export function installBrowserAgent(
     readonly debugTools?: () => boolean
     /** Demonstration recorder switch: gates browser_demonstrate. */
     readonly demonstrate?: () => boolean
+    /** Structured batch collection switch: gates browser_collect. */
+    readonly collect?: () => boolean
     /** Close agent tabs nobody used for a while (never bound / active / last tab). */
     readonly idleClose?: () => BrowserAgentIdleClose
     /** Unattended-run grant budget: bounded minutes and actions per flow run. */
@@ -370,6 +372,7 @@ export function installBrowserAgent(
         tabScope,
         debugTools: () => options.debugTools?.() === true,
         demonstrate: () => options.demonstrate?.() === true,
+        collect: () => options.collect?.() !== false,
         ...(options.unattended === undefined ? {} : { unattended: options.unattended }),
         onDemonstration: steps => { lastDemoSteps = steps },
         permission: permissionMode,

@@ -40,6 +40,7 @@ export interface SettingsFeaturesPanelProps {
   readonly onBrowserAgentBrowser?: (browser: BrowserAgentBrowser) => void
   readonly onBrowserAgentDebugTools?: (enabled: boolean) => void
   readonly onBrowserAgentDemonstrate?: (enabled: boolean) => void
+  readonly onBrowserAgentCollect?: (enabled: boolean) => void
   readonly onBrowserAgentIdleClose?: (value: BrowserAgentIdleClose) => void
   readonly onBrowserAgentUnattendedMinutes?: (value: number) => void
   readonly onBrowserAgentUnattendedActions?: (value: number) => void
@@ -98,6 +99,7 @@ export function SettingsFeaturesPanel(props: SettingsFeaturesPanelProps) {
     onBrowserAgentBrowser,
     onBrowserAgentDebugTools,
     onBrowserAgentDemonstrate,
+    onBrowserAgentCollect,
     onBrowserAgentIdleClose,
     onBrowserAgentUnattendedMinutes,
     onBrowserAgentUnattendedActions,
@@ -202,6 +204,16 @@ export function SettingsFeaturesPanel(props: SettingsFeaturesPanelProps) {
                               />
                             </label>
                             <p className={styles.settingDescription}>{t('browserAgentDemonstrateHint')}</p>
+                            <label className={styles.browserAgentExtraRow}>
+                              <span>{t('browserAgentCollect')}</span>
+                              <Switch
+                                label={t('browserAgentCollect')}
+                                checked={settings.browserAgentCollect}
+                                disabled={busy || onBrowserAgentCollect === undefined}
+                                onChange={checked => { onBrowserAgentCollect?.(checked) }}
+                              />
+                            </label>
+                            <p className={styles.settingDescription}>{t('browserAgentCollectHint')}</p>
                             <label className={styles.browserAgentExtraRow}>
                               <span>{t('browserAgentIdleClose')}</span>
                               <select
