@@ -7,6 +7,7 @@ import type { ChannelStatus, HubStatus } from './channels/status.ts'
 import type { RemoteController } from './controller.ts'
 import { installRemoteHostBridge } from './host-bridge.ts'
 import type { BridgeNotice, HostBridge } from './host-bridge.ts'
+import { formatCollectEvidence, type CollectEvidenceInput } from './evidence.ts'
 import { createHostPorts } from './ports.ts'
 import type { ChannelCapabilities } from './types.ts'
 import { TelegramChannel } from './telegram/channel.ts'
@@ -54,7 +55,7 @@ const TELEGRAM_CAPABILITIES: ChannelCapabilities = {
   buttons: true,
   editMessage: false,
   threads: false,
-  media: 'none',
+  media: 'image',
   markdown: false,
   maxChars: 4_000,
   privateOnly: true,
@@ -64,7 +65,7 @@ const FEISHU_CAPABILITIES: ChannelCapabilities = {
   buttons: true,
   editMessage: false,
   threads: false,
-  media: 'none',
+  media: 'image',
   markdown: false,
   maxChars: 3_000,
   privateOnly: true,
@@ -620,6 +621,78 @@ export class RemoteHub {
           this.options.onError?.(error)
         })
     }
+  }
+
+  /**
+   * Push a collection-failure summary to every paired chat that can answer.
+   * Telegram / Feishu also get the screenshot itself; text-only channels keep
+   * the summary. Returns how many chats the evidence was queued for.
+   */
+  pushCollectEvidence(input: CollectEvidenceInput): number {
+    if (this.bindings === undefined) return 0
+    let queued = 0
+    for (const binding of this.bindings.list()) {
+      const channel = binding.channel === 'weixin'
+        ? this.weixin
+        : binding.channel === 'telegram'
+          ? this.telegram
+          : this.feishu
+      if (channel === undefined || !channel.running) continue
+      const capabilities = binding.channel === 'weixin'
+        ? this.weixinCapabilities
+        : binding.channel === 'telegram'
+          ? this.telegramCapabilities
+          : this.feishuCapabilities
+      const imageSender = channel as unknown as {
+        sendImage?: (
+          chatId: string,
+          image: { readonly mime: string; readonly base64: string },
+        ) => Promise<void>
+      }
+      const supportsImage = input.image !== undefined
+        && capabilities.media === 'image'
+        && typeof imageSender.sendImage === 'function'
+      const text = formatCollectEvidence(
+        input,
+        supportsImage ? 'attached' : input.image === undefined ? 'unavailable' : 'text-only',
+      )
+      queued += 1
+      this.debugNotice({
+        stage: 'evidenceQueued',
+        channel: binding.channel,
+        chatId: binding.chatId,
+        sessionId: input.sessionId,
+      })
+      void (async () => {
+        await channel.send(binding.chatId, text)
+        if (supportsImage && input.image !== undefined && imageSender.sendImage !== undefined) {
+          await imageSender.sendImage.call(channel, binding.chatId, input.image)
+        }
+      })().then(() => {
+        this.debugNotice({
+          stage: 'evidenceSent',
+          channel: binding.channel,
+          chatId: binding.chatId,
+          sessionId: input.sessionId,
+        })
+      }).catch(error => {
+        this.debugNotice({
+          stage: 'evidenceError',
+          channel: binding.channel,
+          chatId: binding.chatId,
+          sessionId: input.sessionId,
+          error: messageOf(error),
+          code: (error as { code?: unknown }).code,
+        })
+        channel.reportSendError(error)
+        if (binding.channel === 'weixin'
+          && (error as { detail?: { providerCode?: unknown } }).detail?.providerCode === '-2') {
+          this.warnWechatStale('expired')
+        }
+        this.options.onError?.(error)
+      })
+    }
+    return queued
   }
 
   private scheduleRetry(): void {

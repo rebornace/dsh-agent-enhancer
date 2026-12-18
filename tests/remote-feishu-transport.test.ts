@@ -124,6 +124,40 @@ describe('FeishuTransport', () => {
     )
   })
 
+  it('uploads an image and sends it as an image message', async () => {
+    const bodies: Record<string, unknown>[] = []
+    let uploadHeaders: Record<string, string> = {}
+    let uploadForm: FormData | undefined
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).endsWith('/auth/v3/tenant_access_token/internal')) {
+        return reply({ code: 0, tenant_access_token: 't-1', expire: 7200 })
+      }
+      if (String(url).endsWith('/open-apis/im/v1/images')) {
+        expect(init?.body).toBeInstanceOf(FormData)
+        uploadForm = init?.body as FormData
+        uploadHeaders = init?.headers as Record<string, string>
+        return reply({ code: 0, data: { image_key: 'img_1' } })
+      }
+      expect(String(url)).toContain('/open-apis/im/v1/messages?receive_id_type=chat_id')
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
+      return reply({ code: 0, data: { message_id: 'om_img' } })
+    }) as unknown as typeof fetch
+
+    const transport = new FeishuTransport({ fetchImpl })
+    const credentials = { appId: 'cli_abc', appSecret: 'secret' }
+    const base64 = Buffer.from('png-bytes').toString('base64')
+    await expect(transport.sendImage(credentials, 'oc_1', { mime: 'image/png', base64 }))
+      .resolves.toBe('om_img')
+    expect(uploadForm?.get('image_type')).toBe('message')
+    const image = uploadForm?.get('image') as File
+    expect(image.name).toBe('evidence.png')
+    expect(image.type).toBe('image/png')
+    expect(await image.text()).toBe('png-bytes')
+    expect(uploadHeaders.authorization).toBe('Bearer t-1')
+    expect(bodies[0]).toMatchObject({ receive_id: 'oc_1', msg_type: 'image' })
+    expect(JSON.parse(String(bodies[0]?.content))).toEqual({ image_key: 'img_1' })
+  })
+
   it('queues a pushed DM once and drains it for the poller', async () => {
     const { sdk, handlers, starts } = fakeSdk()
     const transport = new FeishuTransport({ waitTimeoutMs: 5, loadSdk: async () => sdk })

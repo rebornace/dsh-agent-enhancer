@@ -33,6 +33,7 @@ import { applyRecipeVars, prepareRecipeValues, type DemoRecipeMeta, type DemoRec
 import { browserPermission, registerBrowserTools, type BrowserPermissionMode } from './tools.ts'
 import { DemoRepairTracker, createRepairHooks } from './demo-heal.ts'
 import type { CollectRecipeMeta, CollectRecipeStore } from './collect-recipes.ts'
+import type { CollectEvidenceInput } from './collect.ts'
 
 /** Idle sweep cadence; the tab age comes from browserAgentIdleClose. */
 const IDLE_TICK_MS = 60_000
@@ -178,6 +179,8 @@ export function installBrowserAgent(
     readonly collect?: () => boolean
     /** Saved collection recipes (browser_collect recipe / saveRecipe). */
     readonly collectRecipes?: CollectRecipeStore
+    /** Collection-failure evidence sink (paired remote chats). */
+    readonly onCollectEvidence?: (input: CollectEvidenceInput) => Promise<number | void> | number | void
     /** Launch the dedicated browser without a window (background work). */
     readonly headless?: () => boolean
     /** Close agent tabs nobody used for a while (never bound / active / last tab). */
@@ -397,6 +400,7 @@ export function installBrowserAgent(
         demonstrate: () => options.demonstrate?.() === true,
         collect: () => options.collect?.() !== false,
         ...(options.collectRecipes === undefined ? {} : { collectRecipes: options.collectRecipes }),
+        ...(options.onCollectEvidence === undefined ? {} : { onCollectEvidence: options.onCollectEvidence }),
         ...(options.unattended === undefined ? {} : { unattended: options.unattended }),
         onDemonstration: steps => { lastDemoSteps = steps },
         permission: permissionMode,

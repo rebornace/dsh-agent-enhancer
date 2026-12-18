@@ -140,10 +140,10 @@ export class TelegramTransport {
     this.requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS
   }
 
-  private async call(
+  private async request(
     token: string,
     method: string,
-    body: Record<string, unknown>,
+    init: { readonly headers: Record<string, string>; readonly body: BodyInit },
     timeoutMs: number,
   ): Promise<unknown> {
     if (!tokenIsWellFormed(token)) {
@@ -155,8 +155,8 @@ export class TelegramTransport {
     try {
       response = await this.fetchImpl(`${this.apiBase}/bot${token}/${method}`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
+        headers: init.headers,
+        body: init.body,
         signal: controller.signal,
       })
     } catch (error) {
@@ -192,6 +192,20 @@ export class TelegramTransport {
       })
     }
     throw new TelegramTransportError('rejected', parsed.description ?? 'Telegram 拒绝了请求', { status })
+  }
+
+  private call(
+    token: string,
+    method: string,
+    body: Record<string, unknown>,
+    timeoutMs: number,
+  ): Promise<unknown> {
+    return this.request(
+      token,
+      method,
+      { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
+      timeoutMs,
+    )
   }
 
   /** Confirm the token and learn the bot identity. */
@@ -252,6 +266,30 @@ export class TelegramTransport {
       body.reply_markup = { inline_keyboard: rows }
     }
     const result = await this.call(credentials.token, 'sendMessage', body, this.requestTimeoutMs)
+    const record = result !== null && typeof result === 'object' ? result as Record<string, unknown> : {}
+    return typeof record.message_id === 'number' ? record.message_id : 0
+  }
+
+  /** Send one screenshot as a photo (multipart upload). */
+  async sendPhoto(
+    credentials: TelegramCredentials,
+    chatId: string,
+    image: { readonly mime: string; readonly base64: string },
+    options: { readonly caption?: string } = {},
+  ): Promise<number> {
+    if (chatId === '') throw new TelegramTransportError('invalid-recipient', '缺少接收者')
+    const bytes = Buffer.from(image.base64, 'base64')
+    if (bytes.length === 0) throw new TelegramTransportError('empty-image', '截图内容为空')
+    if (bytes.length > 10 * 1024 * 1024) {
+      throw new TelegramTransportError('too-large', '截图超过 Telegram 10 MB 上限')
+    }
+    const form = new FormData()
+    form.append('chat_id', chatId)
+    const filename = image.mime === 'image/jpeg' ? 'evidence.jpg' : 'evidence.png'
+    form.append('photo', new Blob([new Uint8Array(bytes)], { type: image.mime }), filename)
+    const caption = options.caption?.trim()
+    if (caption !== undefined && caption !== '') form.append('caption', caption)
+    const result = await this.request(credentials.token, 'sendPhoto', { headers: {}, body: form }, this.requestTimeoutMs)
     const record = result !== null && typeof result === 'object' ? result as Record<string, unknown> : {}
     return typeof record.message_id === 'number' ? record.message_id : 0
   }

@@ -306,6 +306,8 @@ export const Config = z.object({
   browserAgentDemonstrate: z.boolean().default(false).volatile(),
   /** Structured batch collection tool (browser_collect); default on with the browser agent. */
   browserAgentCollect: z.boolean().default(true).volatile(),
+  /** Push collection-failure screenshots/summaries to paired remote chats. */
+  browserAgentCollectEvidence: z.boolean().default(true).volatile(),
   /** Run the dedicated browser without a window (background / scheduled work). */
   browserAgentHeadless: z.boolean().default(false).volatile(),
   /** Close idle agent tabs after ~10 min; coerced via resolveBrowserAgentIdleClose. */
@@ -1804,6 +1806,7 @@ function readSettings(config: Config): EnhancerSettings {
     browserAgentDebugTools: config.browserAgentDebugTools.get(),
     browserAgentDemonstrate: config.browserAgentDemonstrate.get(),
     browserAgentCollect: config.browserAgentCollect.get(),
+    browserAgentCollectEvidence: config.browserAgentCollectEvidence.get(),
     browserAgentHeadless: config.browserAgentHeadless.get(),
     browserAgentIdleClose: resolveBrowserAgentIdleClose(config.browserAgentIdleClose.get()),
     browserAgentUnattendedMinutes: config.browserAgentUnattendedMinutes.get(),
@@ -1899,8 +1902,21 @@ export function apply(ctx: Context, config: Config): void {
     browser: settings().browserAgentBrowser,
     demonstrate: settings().browserAgentDemonstrate,
     collect: settings().browserAgentCollect,
+    collectEvidence: settings().browserAgentCollectEvidence,
     headless: settings().browserAgentHeadless,
   }
+  let pushCollectEvidence: ((input: {
+    readonly sessionId: string
+    readonly url: string
+    readonly title: string
+    readonly stopReason: string
+    readonly rows: number
+    readonly pages: number
+    readonly failedPages?: number
+    readonly recipe?: string
+    readonly error?: string
+    readonly image?: { readonly mime: string; readonly base64: string }
+  }) => number) | null = null
   const browserAgent = installBrowserAgent(ctx, {
     enabled: () => browserAgentLive.enabled,
     browserPreference: () => browserAgentLive.browser,
@@ -1908,6 +1924,7 @@ export function apply(ctx: Context, config: Config): void {
     demonstrate: () => settings().browserAgentDemonstrate,
     collect: () => browserAgentLive.collect,
     headless: () => browserAgentLive.headless,
+    onCollectEvidence: input => pushCollectEvidence?.(input) ?? 0,
     idleClose: () => settings().browserAgentIdleClose,
     unattended: () => ({
       minutes: settings().browserAgentUnattendedMinutes,
@@ -1965,6 +1982,10 @@ export function apply(ctx: Context, config: Config): void {
     suppressHostApprovalHold: () => clearApprovalLive.enabled,
   })
   let remoteRunning = false
+  pushCollectEvidence = input => {
+    if (!remoteControlLive.enabled || !browserAgentLive.collectEvidence) return 0
+    return remoteHub.pushCollectEvidence(input)
+  }
   const syncRemoteControl = async (enabled: boolean): Promise<void> => {
     remoteControlLive.enabled = enabled
     if (enabled === remoteRunning) return
@@ -2065,6 +2086,7 @@ export function apply(ctx: Context, config: Config): void {
       browserAgentLive.browser = hostBrowserPreference(cfg.browserAgentBrowser.get())
       browserAgentLive.demonstrate = cfg.browserAgentDemonstrate.get()
       browserAgentLive.collect = cfg.browserAgentCollect.get()
+      browserAgentLive.collectEvidence = cfg.browserAgentCollectEvidence.get()
       browserAgentLive.headless = cfg.browserAgentHeadless.get()
       clearApprovalLive.enabled = cfg.clearApprovalEnabled.get()
       remoteHub.applyChannelSettings(remoteChannelFlags(readSettings(cfg)))

@@ -78,7 +78,7 @@ interface FeishuResponse {
   readonly tenant_access_token?: string
   readonly expire?: number
   readonly bot?: { readonly app_name?: string }
-  readonly data?: { readonly message_id?: string }
+  readonly data?: { readonly message_id?: string; readonly image_key?: string }
 }
 
 function sdkLoader(): Promise<FeishuSdk> {
@@ -205,9 +205,9 @@ export class FeishuTransport {
     return this.socketError
   }
 
-  private async call(
+  private async request(
     path: string,
-    init: { method: 'GET' | 'POST'; token?: string; body?: unknown },
+    init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: BodyInit },
   ): Promise<FeishuResponse> {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), this.requestTimeoutMs)
@@ -215,11 +215,8 @@ export class FeishuTransport {
     try {
       response = await this.fetchImpl(`${this.apiBase}${path}`, {
         method: init.method,
-        headers: {
-          'content-type': 'application/json',
-          ...(init.token === undefined ? {} : { authorization: `Bearer ${init.token}` }),
-        },
-        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+        headers: init.headers,
+        ...(init.body === undefined ? {} : { body: init.body }),
         signal: controller.signal,
       })
     } catch {
@@ -260,6 +257,20 @@ export class FeishuTransport {
       })
     }
     return parsed
+  }
+
+  private call(
+    path: string,
+    init: { method: 'GET' | 'POST'; token?: string; body?: unknown },
+  ): Promise<FeishuResponse> {
+    return this.request(path, {
+      method: init.method,
+      headers: {
+        'content-type': 'application/json',
+        ...(init.token === undefined ? {} : { authorization: `Bearer ${init.token}` }),
+      },
+      ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+    })
   }
 
   private async tenantToken(credentials: FeishuCredentials): Promise<string> {
@@ -427,6 +438,43 @@ export class FeishuTransport {
         method: 'POST',
         token,
         body: { receive_id: chatId, msg_type: msgType, content },
+      },
+    )
+    return response.data?.message_id ?? ''
+  }
+
+  /** Upload an image (multipart) and send it as an image message. */
+  async sendImage(
+    credentials: FeishuCredentials,
+    chatId: string,
+    image: { readonly mime: string; readonly base64: string },
+  ): Promise<string> {
+    if (chatId === '') throw new FeishuTransportError('invalid-recipient', '缺少接收者')
+    const bytes = Buffer.from(image.base64, 'base64')
+    if (bytes.length === 0) throw new FeishuTransportError('empty-image', '截图内容为空')
+    if (bytes.length > 10 * 1024 * 1024) {
+      throw new FeishuTransportError('too-large', '截图超过飞书 10 MB 上限')
+    }
+    const token = await this.tenantToken(credentials)
+    const form = new FormData()
+    form.append('image_type', 'message')
+    const filename = image.mime === 'image/jpeg' ? 'evidence.jpg' : 'evidence.png'
+    form.append('image', new Blob([new Uint8Array(bytes)], { type: image.mime }), filename)
+    const uploaded = await this.request('/open-apis/im/v1/images', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+      body: form,
+    })
+    const imageKey = uploaded.data?.image_key
+    if (typeof imageKey !== 'string' || imageKey === '') {
+      throw new FeishuTransportError('invalid-response', '飞书没有返回图片 image_key')
+    }
+    const response = await this.call(
+      '/open-apis/im/v1/messages?receive_id_type=chat_id',
+      {
+        method: 'POST',
+        token,
+        body: { receive_id: chatId, msg_type: 'image', content: JSON.stringify({ image_key: imageKey }) },
       },
     )
     return response.data?.message_id ?? ''

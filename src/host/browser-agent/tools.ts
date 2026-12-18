@@ -24,6 +24,7 @@ import {
   renderCollectOutput,
   resolveCollectSaveTo,
   type CollectRecipeConfig,
+  type CollectResult,
 } from './collect.ts'
 import { writeWorkspaceFileNow } from '../file-edit/io.ts'
 import type { CollectRecipeStore } from './collect-recipes.ts'
@@ -248,6 +249,19 @@ export interface BrowserToolsOptions {
   readonly collect?: () => boolean
   /** Saved collection recipes (cross-session; browser_collect recipe / saveRecipe). */
   readonly collectRecipes?: CollectRecipeStore
+  /** Failure evidence pushed to paired remote chats (screenshot where supported). */
+  readonly onCollectEvidence?: (input: {
+    readonly sessionId: string
+    readonly url: string
+    readonly title: string
+    readonly stopReason: string
+    readonly rows: number
+    readonly pages: number
+    readonly failedPages?: number
+    readonly recipe?: string
+    readonly error?: string
+    readonly image?: { readonly mime: string; readonly base64: string }
+  }) => Promise<number | void> | number | void
   /**
    * Unattended-run grant budget: how long one saved flow may act on its recorded
    * origin, and for how many actions. Defaults to 20 minutes / 30 actions.
@@ -534,6 +548,58 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
       if (options.human.current()?.sessionId !== input.sessionId) {
         options.sessions.clearNeedsHuman(input.sessionId)
       }
+    }
+  }
+
+  const EVIDENCE_COOLDOWN_MS = 15_000
+  const lastCollectEvidenceAt = new Map<string, number>()
+  const collectResultNeedsEvidence = (result: CollectResult): boolean => (
+    result.stopReason !== 'aborted'
+    && (result.stopReason === 'empty'
+      || result.stopReason === 'page-error'
+      || result.failedPages.length > 0)
+  )
+  const collectErrorNeedsEvidence = (message: string): boolean => !(
+    /aborted|Invalid (?:item|field|next) selector|tab_read_only|not on an http|approval|denied|rejected|cancel|not available|仅可查看/i
+      .test(message)
+  )
+  const pushCollectEvidence = async (
+    sessionId: string,
+    input: {
+      readonly url: string
+      readonly title: string
+      readonly stopReason: string
+      readonly rows: number
+      readonly pages: number
+      readonly failedPages?: number
+      readonly recipe?: string
+      readonly error?: string
+    },
+  ): Promise<string | null> => {
+    if (options.onCollectEvidence === undefined) return null
+    const now = Date.now()
+    if (now - (lastCollectEvidenceAt.get(sessionId) ?? 0) < EVIDENCE_COOLDOWN_MS) return null
+    try {
+      let image: { readonly mime: string; readonly base64: string } | undefined
+      try {
+        const shot = await runBridge(() => driverOf(options).screenshot())
+        image = { mime: shot.mime, base64: shot.base64 }
+      } catch {
+        // Text evidence still helps when the page cannot be captured.
+      }
+      const notified = await options.onCollectEvidence({
+        sessionId,
+        ...input,
+        ...(image === undefined ? {} : { image }),
+      })
+      const count = typeof notified === 'number' ? notified : 0
+      if (count <= 0) return null
+      lastCollectEvidenceAt.set(sessionId, now)
+      return image === undefined
+        ? `evidence: failure summary sent to ${count} paired chat(s)`
+        : `evidence: screenshot sent to ${count} paired chat(s)`
+    } catch {
+      return null
     }
   }
 
@@ -1360,20 +1426,52 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
         throw new Error('browser_collect: pass url or navigate the bound tab to an http(s) page first.')
       }
       requireWritableTab(sessionId, 'browser_collect')
+      const evidenceRecipe = recipeServingName ?? saveRecipeName
       const labelPreview = config.fields.map(field => field.name).join(', ').slice(0, 160)
       const summary = `Collect up to ${config.maxPages ?? 1} page(s) / ${config.maxItems ?? 200} items from ${effectiveUrl} (fields: ${labelPreview})`
       await requireMutation(exec, 'browser_collect', summary, effectiveUrl)
       try {
         const { saveTo: _saveTo, ...driverInput } = config
-        const result = await runBridge(() => {
-          const driver = driverOf(options)
-          if (typeof driver.collect !== 'function') {
-            throw new Error('browser_collect is not available in the current browser driver')
+        let result: CollectResult
+        try {
+          result = await runBridge(() => {
+            const driver = driverOf(options)
+            if (typeof driver.collect !== 'function') {
+              throw new Error('browser_collect is not available in the current browser driver')
+            }
+            return driver.collect({ ...driverInput, signal: exec.signal })
+          })
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          if (collectErrorNeedsEvidence(message)) {
+            await pushCollectEvidence(sessionId, {
+              url: effectiveUrl ?? '',
+              title: '',
+              stopReason: 'error',
+              rows: 0,
+              pages: 0,
+              ...(evidenceRecipe === undefined ? {} : { recipe: evidenceRecipe }),
+              error: message,
+            })
           }
-          return driver.collect({ ...driverInput, signal: exec.signal })
-        })
+          throw error
+        }
         await rememberTab(sessionId, result.tabId)
         if (/^https?:\/\//i.test(result.url)) options.sessions.rememberHttpUrl(sessionId, result.url)
+        let evidenceNote: string | null = null
+        if (collectResultNeedsEvidence(result)) {
+          const firstFailure = result.failedPages[0]
+          evidenceNote = await pushCollectEvidence(sessionId, {
+            url: result.url,
+            title: result.title,
+            stopReason: result.stopReason,
+            rows: result.rows.length,
+            pages: result.pages,
+            failedPages: result.failedPages.length,
+            ...(evidenceRecipe === undefined ? {} : { recipe: evidenceRecipe }),
+            ...(firstFailure === undefined ? {} : { error: `page ${firstFailure.page}: ${firstFailure.error}` }),
+          })
+        }
 
         let saved: { path: string; format: 'csv' | 'json' | 'jsonl' | 'markdown'; bytes: number } | undefined
         if (saveTo !== undefined) {
@@ -1433,7 +1531,8 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
           ...(saved === undefined ? {} : { saved }),
           ...(summaryRecipeName === undefined ? {} : { recipeName: summaryRecipeName }),
         })
-        return notes.length === 0 ? summaryText : `${summaryText}\n${notes.join('\n')}`
+        const tail = evidenceNote === null ? notes : [...notes, evidenceNote]
+        return tail.length === 0 ? summaryText : `${summaryText}\n${tail.join('\n')}`
       } catch (error) {
         options.sessions.record({
           sessionId,

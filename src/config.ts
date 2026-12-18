@@ -172,6 +172,8 @@ export type EnhancerSettings = Readonly<Record<`${ModuleName}Enabled`, boolean>>
   readonly browserAgentDemonstrate: boolean
   /** Structured batch collection tool (browser_collect). Default on with browser agent. */
   readonly browserAgentCollect: boolean
+  /** On collection failure, push a screenshot / summary to paired remote chats. */
+  readonly browserAgentCollectEvidence: boolean
   /** Run the dedicated browser without a window (background/scheduled collection). */
   readonly browserAgentHeadless: boolean
   /** Close agent tabs nobody used for this long; `never` disables the sweep. */
@@ -230,6 +232,7 @@ export const DEFAULT_SETTINGS: EnhancerSettings = {
   browserAgentDebugTools: false,
   browserAgentDemonstrate: false,
   browserAgentCollect: true,
+  browserAgentCollectEvidence: true,
   browserAgentHeadless: false,
   browserAgentIdleClose: '10m',
   browserAgentUnattendedMinutes: BROWSER_AGENT_UNATTENDED.minutes.default,
@@ -290,6 +293,7 @@ export function resolveSettings(value: Partial<EnhancerSettings> | undefined): E
     browserAgentDebugTools: value?.browserAgentDebugTools === true,
     browserAgentDemonstrate: value?.browserAgentDemonstrate === true,
     browserAgentCollect: value?.browserAgentCollect ?? true,
+    browserAgentCollectEvidence: value?.browserAgentCollectEvidence ?? true,
     browserAgentHeadless: value?.browserAgentHeadless === true,
     browserAgentIdleClose: resolveBrowserAgentIdleClose(value?.browserAgentIdleClose),
     browserAgentUnattendedMinutes: resolveBrowserAgentUnattendedMinutes(value?.browserAgentUnattendedMinutes),

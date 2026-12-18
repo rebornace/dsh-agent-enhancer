@@ -165,4 +165,27 @@ describe('TelegramTransport', () => {
     await expect(transport.validate({ token: 'bad/token' })).rejects.toBeInstanceOf(ChannelAuthError)
     expect(calls).toHaveLength(0)
   })
+
+  it('uploads a screenshot to sendPhoto as multipart', async () => {
+    let seenUrl = ''
+    let seenInit: RequestInit | undefined
+    const fetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      seenUrl = String(url)
+      seenInit = init
+      return new Response(JSON.stringify({ ok: true, result: { message_id: 7 } }), { status: 200 })
+    }) as unknown as typeof fetch
+    const transport = new TelegramTransport({ fetchImpl })
+    const base64 = Buffer.from('png-bytes').toString('base64')
+    await expect(transport.sendPhoto(credentials, '555', { mime: 'image/png', base64 })).resolves.toBe(7)
+    expect(seenUrl).toContain('/sendPhoto')
+    expect(seenInit?.body).toBeInstanceOf(FormData)
+    const form = seenInit?.body as FormData
+    expect(form.get('chat_id')).toBe('555')
+    const photo = form.get('photo') as File
+    expect(photo.name).toBe('evidence.png')
+    expect(photo.type).toBe('image/png')
+    expect(await photo.text()).toBe('png-bytes')
+    await expect(transport.sendPhoto(credentials, '555', { mime: 'image/png', base64: '' }))
+      .rejects.toBeInstanceOf(TelegramTransportError)
+  })
 })

@@ -41,6 +41,7 @@ export interface SettingsFeaturesPanelProps {
   readonly onBrowserAgentDebugTools?: (enabled: boolean) => void
   readonly onBrowserAgentDemonstrate?: (enabled: boolean) => void
   readonly onBrowserAgentCollect?: (enabled: boolean) => void
+  readonly onBrowserAgentCollectEvidence?: (enabled: boolean) => void
   readonly onBrowserAgentHeadless?: (enabled: boolean) => void
   readonly onBrowserAgentIdleClose?: (value: BrowserAgentIdleClose) => void
   readonly onBrowserAgentUnattendedMinutes?: (value: number) => void
@@ -101,6 +102,7 @@ export function SettingsFeaturesPanel(props: SettingsFeaturesPanelProps) {
     onBrowserAgentDebugTools,
     onBrowserAgentDemonstrate,
     onBrowserAgentCollect,
+    onBrowserAgentCollectEvidence,
     onBrowserAgentHeadless,
     onBrowserAgentIdleClose,
     onBrowserAgentUnattendedMinutes,
@@ -226,6 +228,16 @@ export function SettingsFeaturesPanel(props: SettingsFeaturesPanelProps) {
                               />
                             </label>
                             <p className={styles.settingDescription}>{t('browserAgentCollectHint')}</p>
+                            <label className={styles.browserAgentExtraRow}>
+                              <span>{t('browserAgentCollectEvidence')}</span>
+                              <Switch
+                                label={t('browserAgentCollectEvidence')}
+                                checked={settings.browserAgentCollectEvidence}
+                                disabled={busy || onBrowserAgentCollectEvidence === undefined}
+                                onChange={checked => { onBrowserAgentCollectEvidence?.(checked) }}
+                              />
+                            </label>
+                            <p className={styles.settingDescription}>{t('browserAgentCollectEvidenceHint')}</p>
                             <label className={styles.browserAgentExtraRow}>
                               <span>{t('browserAgentIdleClose')}</span>
                               <select

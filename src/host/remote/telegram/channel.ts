@@ -158,6 +158,16 @@ export class TelegramChannel {
     }
   }
 
+  /** Screenshot evidence upload; only called when the transport exposes sendPhoto. */
+  async sendImage(
+    chatId: string,
+    image: { readonly mime: string; readonly base64: string },
+  ): Promise<void> {
+    const credentials = this.credentialsValue
+    if (this.phaseValue !== 'running' || credentials === undefined) return
+    await this.transport.sendPhoto(credentials, chatId, image)
+  }
+
   contextFor(_chatId: string): string | undefined {
     return undefined
   }

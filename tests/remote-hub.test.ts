@@ -96,6 +96,8 @@ function harness(options: {
   const weixinPages: UpdatesPage[] = []
   const telegramPages: UpdatesPage[] = []
   const feishuPages: UpdatesPage[] = []
+  const photos: { readonly chatId: string; readonly mime: string; readonly base64: string }[] = []
+  const images: { readonly chatId: string; readonly mime: string; readonly base64: string }[] = []
 
   const weixinTransport = {
     beginLogin: vi.fn(async () => ({ ticket: 't1', qrUrl: 'https://liteapp.weixin.qq.com/q/x?type=3' })),
@@ -128,6 +130,14 @@ function harness(options: {
       sent.push({ channel: 'telegram', chatId, text, ...(options?.buttons === undefined ? {} : { buttons: options.buttons }) })
       return 1
     }),
+    sendPhoto: vi.fn(async (
+      _credentials: unknown,
+      chatId: string,
+      image: { readonly mime: string; readonly base64: string },
+    ) => {
+      photos.push({ chatId, ...image })
+      return 1
+    }),
   } as unknown as TelegramTransport
 
   const feishuTransport = {
@@ -145,6 +155,14 @@ function harness(options: {
     ) => {
       sent.push({ channel: 'feishu', chatId, text, ...(options?.buttons === undefined ? {} : { buttons: options.buttons }) })
       return 'om_1'
+    }),
+    sendImage: vi.fn(async (
+      _credentials: unknown,
+      chatId: string,
+      image: { readonly mime: string; readonly base64: string },
+    ) => {
+      images.push({ chatId, ...image })
+      return 'om_img'
     }),
   } as unknown as FeishuTransport
 
@@ -181,6 +199,8 @@ function harness(options: {
     weixinPages,
     telegramPages,
     feishuPages,
+    photos,
+    images,
     weixinStore,
     telegramStore,
     feishuStore,
@@ -462,6 +482,63 @@ describe('RemoteHub', () => {
       body: expect.stringContaining('给机器人发一条消息'),
       tag: 'remote-wechat-stale',
     })
+    hub.stop()
+  })
+
+  it('pushes collection failure evidence: images where supported, text fallback on WeChat', async () => {
+    const idle = harness({})
+    expect(idle.hub.pushCollectEvidence({
+      sessionId: 's1',
+      url: 'https://example.com/list',
+      title: '产品列表',
+      stopReason: 'empty',
+      rows: 0,
+      pages: 1,
+    })).toBe(0)
+
+    const { hub, sent, photos, images, weixinPages, telegramPages, feishuPages } = harness({
+      weixin: { baseUrl: 'https://ilinkai.weixin.qq.com/', token: 'token' },
+      telegram: { token: '123456:ABC-def_ghi' },
+      feishu: { appId: 'cli_abc', appSecret: 'secret', name: 'DSH 助手' },
+    })
+    await hub.start()
+    for (const [id, chatId] of [['weixin', 'wx-chat'], ['telegram', 'tg-chat'], ['feishu', 'oc-chat']] as const) {
+      const code = hub.issueBindCode(id)
+      const page = id === 'weixin' ? weixinPages : id === 'telegram' ? telegramPages : feishuPages
+      page.push({ cursor: '', messages: [message(chatId, code.code)] })
+      await until(() => hub.devices(id).length === 1)
+    }
+
+    sent.length = 0
+    const image = { mime: 'image/png', base64: 'cG5n' }
+    expect(hub.pushCollectEvidence({
+      sessionId: 's1',
+      url: 'https://example.com/list?page=2',
+      title: '产品列表',
+      stopReason: 'empty',
+      rows: 0,
+      pages: 2,
+      failedPages: 1,
+      recipe: '每日商品',
+      error: 'page 2: timeout',
+      image,
+    })).toBe(3)
+    await until(() => sent.length >= 3 && photos.length === 1 && images.length === 1)
+
+    const weixin = sent.find(entry => entry.channel === 'weixin')
+    expect(weixin?.text).toContain('浏览器采集未完成')
+    expect(weixin?.text).toContain('配方：每日商品')
+    expect(weixin?.text).toContain('失败页 1')
+    expect(weixin?.text).toContain('当前渠道只支持文字，截图请在电脑查看')
+    expect(weixin?.text).toContain('原因：没有匹配到条目')
+
+    const telegram = sent.find(entry => entry.channel === 'telegram')
+    expect(telegram?.text).toContain('截图见下一条')
+    expect(photos[0]).toEqual({ chatId: 'tg-chat', ...image })
+
+    const feishu = sent.find(entry => entry.channel === 'feishu')
+    expect(feishu?.text).toContain('截图见下一条')
+    expect(images[0]).toEqual({ chatId: 'oc-chat', ...image })
     hub.stop()
   })
 

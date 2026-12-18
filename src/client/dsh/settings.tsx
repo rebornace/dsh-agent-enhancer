@@ -274,6 +274,20 @@ function PluginSettingsBody({ form, t, persist, loadCatalog, getRemote }: Plugin
     }
   }
 
+  const onBrowserAgentCollectEvidence = async (enabled: boolean) => {
+    setSaving('browserAgentCollectEvidence')
+    setError(false)
+    setSaveDetail(null)
+    try {
+      await writeOps([{ op: 'set', path: ['browserAgentCollectEvidence'], value: enabled }])
+    } catch (cause) {
+      setError(true)
+      setSaveDetail(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setSaving(null)
+    }
+  }
+
   const onBrowserAgentHeadless = async (enabled: boolean) => {
     setSaving('browserAgentHeadless')
     setError(false)
@@ -441,6 +455,7 @@ function PluginSettingsBody({ form, t, persist, loadCatalog, getRemote }: Plugin
           onBrowserAgentDebugTools={enabled => { void onBrowserAgentDebugTools(enabled) }}
           onBrowserAgentDemonstrate={enabled => { void onBrowserAgentDemonstrate(enabled) }}
           onBrowserAgentCollect={enabled => { void onBrowserAgentCollect(enabled) }}
+          onBrowserAgentCollectEvidence={enabled => { void onBrowserAgentCollectEvidence(enabled) }}
           onBrowserAgentHeadless={enabled => { void onBrowserAgentHeadless(enabled) }}
           onBrowserAgentIdleClose={value => { void onBrowserAgentIdleClose(value) }}
           onBrowserAgentUnattendedMinutes={value => { void onBrowserAgentUnattendedMinutes(value) }}

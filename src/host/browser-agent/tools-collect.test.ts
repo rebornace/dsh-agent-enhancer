@@ -34,6 +34,19 @@ function fixtureResult(overrides: Partial<CollectResult> = {}): CollectResult {
   }
 }
 
+type CollectEvidenceCall = {
+  readonly sessionId: string
+  readonly url: string
+  readonly title: string
+  readonly stopReason: string
+  readonly rows: number
+  readonly pages: number
+  readonly failedPages?: number
+  readonly recipe?: string
+  readonly error?: string
+  readonly image?: { readonly mime: string; readonly base64: string }
+}
+
 function harness(options: {
   readonly collect?: boolean
   readonly enabled?: boolean
@@ -42,6 +55,8 @@ function harness(options: {
   readonly result?: CollectResult
   readonly collectImpl?: (input: CollectRequest) => Promise<CollectResult>
   readonly recipes?: CollectRecipeStore
+  readonly onCollectEvidence?: (input: CollectEvidenceCall) => Promise<number | void> | number | void
+  readonly screenshot?: () => Promise<{ readonly mime: string; readonly base64: string }>
 } = {}) {
   const tools = new Map<string, RegisteredTool>()
   const calls: CollectRequest[] = []
@@ -83,6 +98,9 @@ function harness(options: {
       if (options.collectImpl !== undefined) return options.collectImpl(input)
       return options.result ?? fixtureResult()
     }),
+    screenshot: vi.fn(async () => (options.screenshot === undefined
+      ? { mime: 'image/png', base64: 'cG5n' }
+      : options.screenshot())),
   } as unknown as BrowserDriver
 
   const sessions = new BrowserSessionState()
@@ -108,6 +126,7 @@ function harness(options: {
     enabled: () => options.enabled !== false,
     ...(options.collect === false ? { collect: () => false } : { collect: () => true }),
     collectRecipes,
+    ...(options.onCollectEvidence === undefined ? {} : { onCollectEvidence: options.onCollectEvidence }),
     ...(options.permission === undefined ? {} : { permission: () => options.permission }),
   })
 
@@ -320,5 +339,83 @@ describe('browser_collect tool', () => {
       nextSelector: 'a.next',
       concurrency: 2,
     })).rejects.toThrow(/requires urlTemplate/)
+  })
+
+  it('pushes a screenshot only when collection fails and reports the evidence line', async () => {
+    const onCollectEvidence = vi.fn(async (_input: CollectEvidenceCall) => 2)
+    const empty = harness({
+      result: fixtureResult({ rows: [], pages: 1, stopReason: 'empty' }),
+      onCollectEvidence,
+    })
+    const out = await empty.run({
+      item: baseArgs.item,
+      fields: baseArgs.fields,
+      url: baseArgs.url,
+    }) as string
+    expect(out).toContain('evidence: screenshot sent to 2 paired chat(s)')
+    expect(onCollectEvidence).toHaveBeenCalledTimes(1)
+    expect(onCollectEvidence.mock.calls[0]?.[0]).toMatchObject({
+      sessionId: 's1',
+      url: 'https://example.com/list?page=2',
+      title: '产品列表',
+      stopReason: 'empty',
+      rows: 0,
+      pages: 1,
+      image: { mime: 'image/png', base64: 'cG5n' },
+    })
+
+    const ok = harness({ onCollectEvidence })
+    const successOut = await ok.run(baseArgs) as string
+    expect(successOut).not.toContain('evidence:')
+    expect(onCollectEvidence).toHaveBeenCalledTimes(1)
+  })
+
+  it('pushes partial-failure evidence and falls back to a summary when screenshot fails', async () => {
+    const onCollectEvidence = vi.fn(async (_input: CollectEvidenceCall) => 1)
+    const h = harness({
+      result: fixtureResult({
+        stopReason: 'max-pages',
+        failedPages: [{ page: 2, url: 'https://example.com/list?page=2', error: 'timeout' }],
+      }),
+      onCollectEvidence,
+      screenshot: async () => { throw new Error('page busy') },
+    })
+    const out = await h.run(baseArgs) as string
+    expect(out).toContain('evidence: failure summary sent to 1 paired chat(s)')
+    expect(onCollectEvidence.mock.calls[0]?.[0]).toMatchObject({
+      stopReason: 'max-pages',
+      rows: 2,
+      pages: 2,
+      failedPages: 1,
+      error: 'page 2: timeout',
+    })
+    expect(onCollectEvidence.mock.calls[0]?.[0]?.image).toBeUndefined()
+  })
+
+  it('pushes evidence for a first-page load error and throttles repeats per session', async () => {
+    const onCollectEvidence = vi.fn(async (_input: CollectEvidenceCall) => 1)
+    const h = harness({
+      collectImpl: async () => { throw new Error('HTTP 500 loading https://example.com/list') },
+      onCollectEvidence,
+    })
+    await expect(h.run(baseArgs)).rejects.toThrow(/HTTP 500/)
+    expect(onCollectEvidence).toHaveBeenCalledTimes(1)
+    expect(onCollectEvidence.mock.calls[0]?.[0]).toMatchObject({
+      sessionId: 's1',
+      stopReason: 'error',
+      rows: 0,
+      pages: 0,
+      error: 'HTTP 500 loading https://example.com/list',
+      url: 'https://example.com/list',
+    })
+    await expect(h.run(baseArgs)).rejects.toThrow(/HTTP 500/)
+    expect(onCollectEvidence).toHaveBeenCalledTimes(1)
+
+    const denied = harness({
+      collectImpl: async () => { throw new Error('User denied this browser action.') },
+      onCollectEvidence,
+    })
+    await expect(denied.run(baseArgs)).rejects.toThrow(/denied/)
+    expect(onCollectEvidence).toHaveBeenCalledTimes(1)
   })
 })

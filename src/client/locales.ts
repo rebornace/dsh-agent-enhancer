@@ -79,6 +79,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'browserAgentDebugTools' | 'browserAgentDebugToolsHint' |
       'browserAgentDemonstrate' | 'browserAgentDemonstrateHint' |
       'browserAgentCollect' | 'browserAgentCollectHint' |
+      'browserAgentCollectEvidence' | 'browserAgentCollectEvidenceHint' |
       'browserAgentHeadless' | 'browserAgentHeadlessHint' |
       'browserAgentCollectRecipesTitle' | 'browserAgentCollectRecipesHint' |
       'browserAgentCollectRecipeBoundTab' | 'browserAgentCollectRecipeFields' |
@@ -637,6 +638,8 @@ export const agentLocales = {
     browserAgentDemonstrateHint: '开启后可以在右侧栏浏览器面板点「开始演示」，演示一遍流程后点「结束并查看步骤」；智能体也能在对话里发起演示。密码 / 验证码 / token 类字段只会记录为 ***。',
     browserAgentCollect: '采集模式',
     browserAgentCollectHint: '开启后智能体可用 browser_collect 按列表/字段选择器批量翻页或滚动采集，把结果写入工作区 CSV / JSON / JSONL / Markdown；支持保存为采集配方下次按名称复用，urlTemplate 可并发 1-4 页并自动重试失败页。默认开启，仍需先开启浏览器控制。',
+    browserAgentCollectEvidence: '采集失败截图推送',
+    browserAgentCollectEvidenceHint: '采集模式遇到 0 条结果、页面加载失败或部分页失败时，把当时页面截图推送到已绑定的 Telegram / 飞书聊天（微信仅收文字摘要）；默认开启，需要先开启远程控制并绑定聊天；同一会话 15 秒内只推一次。',
     browserAgentHeadless: '后台静默运行',
     browserAgentHeadlessHint: '开启后专用浏览器不显示窗口，适合定时任务和批量采集；需要扫码、登录或旁观页面时关闭（切换会重启专用浏览器）。',
     browserAgentCollectRecipesTitle: '采集配方',
@@ -1473,6 +1476,8 @@ export const agentLocales = {
     browserAgentDemonstrateHint: 'Once on, press Start recording in the browser pane of the right sidebar, perform the flow, then press Stop and show steps. The agent can also start a demonstration from chat. Password / OTP / token fields are recorded only as ***.',
     browserAgentCollect: 'Collection mode',
     browserAgentCollectHint: 'Once on, the agent can use browser_collect to extract repeated items by selector, paginate or scroll, and save rows to workspace CSV / JSON / JSONL / Markdown for fast scraping. Recipes can be saved and reused by name, urlTemplate pages can run concurrently (1-4) and failed loads retry. On by default and still requires Browser control.',
+    browserAgentCollectEvidence: 'Failure screenshot push',
+    browserAgentCollectEvidenceHint: 'When browser_collect gets zero rows, a page error or failed pages, push the page screenshot to paired Telegram / Feishu chats (WeChat gets the text summary only). On by default; requires Remote control on and a paired chat; at most once per session every 15 seconds.',
     browserAgentHeadless: 'Run in background',
     browserAgentHeadlessHint: 'Launches the dedicated browser with no visible window, suited to scheduled tasks and batch collection. Turn it off when you need to scan a QR code, sign in or watch the page (switching restarts the dedicated browser).',
     browserAgentCollectRecipesTitle: 'Collection recipes',

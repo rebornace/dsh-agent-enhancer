@@ -105,6 +105,20 @@ export interface CollectResult {
   readonly elapsedMs: number
 }
 
+/** Failure evidence handed to paired remote chats (screenshot where supported). */
+export interface CollectEvidenceInput {
+  readonly sessionId: string
+  readonly url: string
+  readonly title: string
+  readonly stopReason: string
+  readonly rows: number
+  readonly pages: number
+  readonly failedPages?: number
+  readonly recipe?: string
+  readonly error?: string
+  readonly image?: { readonly mime: string; readonly base64: string }
+}
+
 export interface CollectPagePayload {
   readonly item: string
   readonly fields: readonly CollectField[]

@@ -23,4 +23,10 @@ describe('browser agent settings (Playwright-only)', () => {
     expect(resolveSettings(undefined).browserAgentHeadless).toBe(false)
     expect(resolveSettings({ browserAgentHeadless: true }).browserAgentHeadless).toBe(true)
   })
+
+  it('keeps collection evidence push on by default and honors opt-out', () => {
+    expect(DEFAULT_SETTINGS.browserAgentCollectEvidence).toBe(true)
+    expect(resolveSettings(undefined).browserAgentCollectEvidence).toBe(true)
+    expect(resolveSettings({ browserAgentCollectEvidence: false }).browserAgentCollectEvidence).toBe(false)
+  })
 })
