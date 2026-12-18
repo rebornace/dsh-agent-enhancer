@@ -3,7 +3,8 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BrowserDriver } from './driver.ts'
-import type { CollectRequest, CollectResult } from './collect.ts'
+import { parseCollectArgs, resolveCollectSaveTo, type CollectRecipeConfig, type CollectRequest, type CollectResult } from './collect.ts'
+import { CollectRecipeStore } from './collect-recipes.ts'
 import { BrowserHumanGate } from './human-gate.ts'
 import { BrowserSessionState } from './session-state.ts'
 import { TabScopeStore } from './tab-scope.ts'
@@ -40,6 +41,7 @@ function harness(options: {
   readonly readOnly?: boolean
   readonly result?: CollectResult
   readonly collectImpl?: (input: CollectRequest) => Promise<CollectResult>
+  readonly recipes?: CollectRecipeStore
 } = {}) {
   const tools = new Map<string, RegisteredTool>()
   const calls: CollectRequest[] = []
@@ -85,6 +87,7 @@ function harness(options: {
 
   const sessions = new BrowserSessionState()
   const tabScope = new TabScopeStore()
+  const collectRecipes = options.recipes ?? new CollectRecipeStore(null)
   if (options.readOnly === true) {
     sessions.bind('s1', 1)
     tabScope.setReadOnly(1, true)
@@ -104,16 +107,18 @@ function harness(options: {
     tabScope,
     enabled: () => options.enabled !== false,
     ...(options.collect === false ? { collect: () => false } : { collect: () => true }),
+    collectRecipes,
     ...(options.permission === undefined ? {} : { permission: () => options.permission }),
   })
 
   const exec = { agent: { session }, signal: new AbortController().signal }
-  const run = (args: Record<string, unknown>) => {
-    const tool = tools.get('browser_collect')
-    if (tool === undefined) throw new Error('browser_collect is not registered')
+  const runTool = (name: string, args: Record<string, unknown>) => {
+    const tool = tools.get(name)
+    if (tool === undefined) throw new Error(`${name} is not registered`)
     return tool.execute(args, exec)
   }
-  return { run, calls, approvals, files, workspace, tools, sessions, tabScope }
+  const run = (args: Record<string, unknown>) => runTool('browser_collect', args)
+  return { run, runTool, calls, approvals, files, workspace, tools, sessions, tabScope, collectRecipes }
 }
 
 const baseArgs = {
@@ -222,5 +227,98 @@ describe('browser_collect tool', () => {
     await expect(h.run({ item: '.card', fields: [] })).rejects.toThrow(/fields is required/)
     expect(h.calls).toHaveLength(0)
     expect(h.approvals).toHaveLength(0)
+  })
+
+  it('saves a recipe, runs it with overrides, and records lastRun', async () => {
+    const store = new CollectRecipeStore(null)
+    const first = harness({ recipes: store })
+    const savedOut = await first.run({
+      ...baseArgs,
+      saveRecipe: '每日商品',
+      saveTo: 'out/{date}.csv',
+    }) as string
+    expect(savedOut).toContain('recipe: 每日商品')
+    expect(savedOut).toContain('recipe_saved: 每日商品 (')
+    expect(savedOut).toContain('saved: out/')
+    expect(store.list()).toHaveLength(1)
+    const saved = store.get('每日商品')
+    expect(saved?.config).toMatchObject({
+      item: '.card',
+      nextSelector: 'a.next',
+      maxPages: 2,
+      saveTo: 'out/{date}.csv',
+    })
+    expect(saved?.lastRun).toMatchObject({ status: 'ok', rows: 2, pages: 2 })
+    const expanded = resolveCollectSaveTo('out/{date}.csv')
+    expect([...first.files.keys()]).toEqual([resolve(first.workspace, expanded)])
+
+    const second = harness({ recipes: store })
+    const out = await second.run({
+      recipe: '每日商品',
+      maxPages: 3,
+      saveTo: 'out/report.json',
+    }) as string
+    expect(second.calls).toHaveLength(1)
+    expect(second.calls[0]).toMatchObject({
+      item: '.card',
+      nextSelector: 'a.next',
+      maxPages: 3,
+    })
+    expect(out).toContain('recipe: 每日商品')
+    expect(out).toContain('saved: out/report.json (json, 2 rows, ')
+    expect(store.get('每日商品')?.lastRun?.savedPath).toBe('out/report.json')
+
+    await expect(second.run({ recipe: '不存在' }))
+      .rejects.toThrow(/Saved recipes: 每日商品/)
+  })
+
+  it('lists, renames and deletes recipes through browser_collect_recipes', async () => {
+    const store = new CollectRecipeStore(null)
+    const parsed = parseCollectArgs(baseArgs)
+    const { saveRecipe: _saveRecipe, recipe: _recipe, ...config } = parsed
+    store.save({ name: '商品列表', config: config as CollectRecipeConfig })
+    const h = harness({ recipes: store })
+    const list = await h.runTool('browser_collect_recipes', {}) as string
+    expect(list).toContain('saved collect recipes: 1')
+    expect(list).toContain('- 商品列表 [id c-')
+    expect(list).toContain('fields: title, price')
+    expect(list).toContain('pagination: nextSelector a.next')
+    expect(list).toContain('limits: pages=2 items=10')
+
+    const renamed = await h.runTool('browser_collect_recipes', {
+      action: 'rename',
+      id: '商品列表',
+      name: '每日商品',
+    }) as string
+    expect(renamed).toContain('每日商品')
+    expect(store.get('每日商品')).toBeDefined()
+
+    const deleted = await h.runTool('browser_collect_recipes', {
+      action: 'delete',
+      id: '每日商品',
+    }) as string
+    expect(deleted).toContain('deleted collect recipe')
+    expect(store.list()).toHaveLength(0)
+    await expect(h.runTool('browser_collect_recipes', { action: 'delete', id: '每日商品' }))
+      .rejects.toThrow(/was not found/)
+  })
+
+  it('passes concurrency and retries through to the driver', async () => {
+    const h = harness()
+    await h.run({
+      item: '.card',
+      fields: [{ name: 'title', selector: 'h2' }],
+      urlTemplate: 'https://example.com/list?page={page}',
+      maxPages: 3,
+      concurrency: 3,
+      retries: 2,
+    })
+    expect(h.calls[0]).toMatchObject({ concurrency: 3, retries: 2 })
+    await expect(h.run({
+      item: '.card',
+      fields: [{ name: 'title' }],
+      nextSelector: 'a.next',
+      concurrency: 2,
+    })).rejects.toThrow(/requires urlTemplate/)
   })
 })

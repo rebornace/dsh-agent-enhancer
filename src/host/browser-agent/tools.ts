@@ -16,12 +16,17 @@ import { normalizeControlName, replayDemoSteps } from './demo-replay.ts'
 import type { BrowserRepairHooks, DemoObservedAction } from './demo-heal.ts'
 import {
   COLLECT_TOOL_TIMEOUT_MS,
+  applyCollectRecipeOverrides,
   formatCollectSummary,
   inferCollectFormat,
   parseCollectArgs,
+  parseCollectRecipeArgs,
   renderCollectOutput,
+  resolveCollectSaveTo,
+  type CollectRecipeConfig,
 } from './collect.ts'
 import { writeWorkspaceFileNow } from '../file-edit/io.ts'
+import type { CollectRecipeStore } from './collect-recipes.ts'
 
 type ToolExec = {
   readonly signal: AbortSignal
@@ -241,6 +246,8 @@ export interface BrowserToolsOptions {
   readonly demonstrate?: () => boolean
   /** Structured batch collection switch (browser_collect). */
   readonly collect?: () => boolean
+  /** Saved collection recipes (cross-session; browser_collect recipe / saveRecipe). */
+  readonly collectRecipes?: CollectRecipeStore
   /**
    * Unattended-run grant budget: how long one saved flow may act on its recorded
    * origin, and for how many actions. Defaults to 20 minutes / 30 actions.
@@ -1265,17 +1272,15 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
 
   disposers.push(ctx.tools.register(textTool(
     'browser_collect',
-    'Batch-extract structured rows from repeated items on the dedicated browser in one call. Use for lists, search results, tables, paginated pages or infinite scroll instead of snapshot/click per item. Provide item (CSS selector for each row) and fields (selector/attr/all/absoluteUrl). Host-side pagination: nextSelector (next link/button), urlTemplate with {page}, or scroll=true. Optional saveTo writes full rows to a workspace CSV/JSON/JSONL/Markdown file by extension; otherwise returns a compact preview. Requires approval once (or full access); read-only tabs are refused. Images/fonts/media are blocked by default for speed. Selector-based, not visual; login-gated pages return 0 rows (use browser_ask_user).',
+    'Batch-extract structured rows from repeated items on the dedicated browser in one call. Use for lists, search results, tables, paginated pages or infinite scroll instead of snapshot/click per item. Give full config (item CSS selector for each row + fields) OR recipe:"<name>" to run a saved collection recipe with optional overrides (url/startPage/maxPages/maxItems/waitMs/delayMs/blockResources/concurrency/retries/saveTo). Pagination: nextSelector, urlTemplate with {page}, or scroll=true; concurrency (1-4) works with urlTemplate only. Optional saveTo writes full rows to workspace CSV/JSON/JSONL/Markdown by extension and supports {date}/{time} placeholders; otherwise returns a compact preview. Add saveRecipe:"<name>" with a full config to save/update a reusable recipe. Requires approval once (or full access); read-only tabs refused; images/fonts/media blocked by default for speed. Selector-based, not visual; login-gated pages return 0 rows (use browser_ask_user).',
     {
       item: {
         type: 'string',
-        required: true,
-        description: 'CSS selector matching each repeated item/row (e.g. "article.result", "table tbody tr").',
+        description: 'CSS selector matching each repeated item/row (e.g. "article.result", "table tbody tr"). Required unless recipe is given.',
       },
       fields: {
         type: 'array',
-        required: true,
-        description: 'Fields to read from each item (1-40). Each field has name plus optional selector (CSS within each item; omit to read the item itself), attr (read an attribute like href/src/data-id instead of text), all (true collects every match as an array), absoluteUrl (resolve relative URLs).',
+        description: 'Fields to read from each item (1-40). Required unless recipe is given. Each field has name plus optional selector (CSS within each item; omit to read the item itself), attr (read an attribute like href/src/data-id instead of text), all (true collects every match as an array), absoluteUrl (resolve relative URLs).',
         items: {
           type: 'object',
           additionalProperties: false,
@@ -1288,6 +1293,8 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
           },
         },
       },
+      recipe: { type: 'string', description: 'Run a saved collection recipe by name or id. Omit item/fields and pass only runtime overrides (url, startPage, maxPages, maxItems, waitMs, delayMs, blockResources, concurrency, retries, saveTo) if needed.' },
+      saveRecipe: { type: 'string', description: 'With full item/fields config, save or update this collection recipe under this name after a successful collection.' },
       url: { type: 'string', description: 'Optional absolute http(s) URL to start from. Omit to collect the bound tab.' },
       nextSelector: { type: 'string', description: 'CSS selector for the next-page link/button. Use only one pagination mode.' },
       urlTemplate: { type: 'string', description: 'Page URL template containing "{page}" (e.g. "https://site/list?page={page}"). Use only one pagination mode.' },
@@ -1298,17 +1305,46 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
       waitMs: { type: 'number', description: 'Milliseconds to wait for the item selector after each load (default 1500; max 15000; 0 disables waiting).' },
       delayMs: { type: 'number', description: 'Delay between pages in milliseconds (default 150; max 5000).' },
       blockResources: { type: 'boolean', description: 'Abort image/font/media requests for faster collection (default true; set false if the page needs them).' },
-      saveTo: { type: 'string', description: 'Optional workspace-relative path for the full result. Format by extension: .csv (default), .json, .jsonl, .md. When set, the tool returns a compact preview plus the saved path.' },
+      concurrency: { type: 'number', description: 'Number of urlTemplate pages fetched concurrently (1-4, default 1; urlTemplate only). Results still merge in page order.' },
+      retries: { type: 'number', description: 'Retries per page load after a failure (0-3, default 1).' },
+      saveTo: { type: 'string', description: 'Optional workspace-relative path for the full result. Format by extension: .csv (default), .json, .jsonl, .md. Supports {date} and {time} placeholders. When set, the tool returns a compact preview plus the saved path.' },
     },
     async (args, exec) => {
       guardEnabled()
       requireCollect()
       const sessionId = sessionIdOf(exec)
-      const request = parseCollectArgs(args)
-      const { saveTo, ...collectInput } = request
-      const firstUrl = request.urlTemplate !== undefined
-        ? request.urlTemplate.split('{page}').join(String(request.startPage ?? 1))
-        : request.url
+      const store = options.collectRecipes
+      let config: CollectRecipeConfig
+      let recipeServingName: string | undefined
+      let saveRecipeName: string | undefined
+      const recipeRef = typeof args.recipe === 'string' ? args.recipe.trim() : ''
+      if (recipeRef !== '') {
+        if (store === undefined) throw new Error('browser_collect: collection recipe storage is unavailable')
+        const parsedRef = parseCollectRecipeArgs(args)
+        const stored = store.get(parsedRef.recipe)
+        if (stored === undefined) {
+          const names = store.list().map(entry => entry.name)
+          throw new Error(
+            `browser_collect: recipe ${JSON.stringify(parsedRef.recipe)} was not found.`
+            + (names.length === 0 ? ' No collection recipes are saved yet.' : ` Saved recipes: ${names.join(', ')}`),
+          )
+        }
+        config = applyCollectRecipeOverrides(stored.config, parsedRef.overrides)
+        recipeServingName = stored.name
+      } else {
+        const parsed = parseCollectArgs(args)
+        const { saveRecipe, recipe: _recipe, ...rest } = parsed
+        config = rest
+        if (saveRecipe !== undefined && saveRecipe !== '') saveRecipeName = saveRecipe
+      }
+      if (saveRecipeName !== undefined && store === undefined) {
+        throw new Error('browser_collect: collection recipe storage is unavailable')
+      }
+
+      const saveTo = config.saveTo === undefined ? undefined : resolveCollectSaveTo(config.saveTo)
+      const firstUrl = config.urlTemplate !== undefined
+        ? config.urlTemplate.split('{page}').join(String(config.startPage ?? 1))
+        : config.url
       await ensureConnected(firstUrl)
       await ensureSessionTab(sessionId)
       let effectiveUrl = firstUrl
@@ -1324,19 +1360,21 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
         throw new Error('browser_collect: pass url or navigate the bound tab to an http(s) page first.')
       }
       requireWritableTab(sessionId, 'browser_collect')
-      const labelPreview = request.fields.map(field => field.name).join(', ').slice(0, 160)
-      const summary = `Collect up to ${request.maxPages ?? 1} page(s) / ${request.maxItems ?? 200} items from ${effectiveUrl} (fields: ${labelPreview})`
+      const labelPreview = config.fields.map(field => field.name).join(', ').slice(0, 160)
+      const summary = `Collect up to ${config.maxPages ?? 1} page(s) / ${config.maxItems ?? 200} items from ${effectiveUrl} (fields: ${labelPreview})`
       await requireMutation(exec, 'browser_collect', summary, effectiveUrl)
       try {
+        const { saveTo: _saveTo, ...driverInput } = config
         const result = await runBridge(() => {
           const driver = driverOf(options)
           if (typeof driver.collect !== 'function') {
             throw new Error('browser_collect is not available in the current browser driver')
           }
-          return driver.collect({ ...collectInput, signal: exec.signal })
+          return driver.collect({ ...driverInput, signal: exec.signal })
         })
         await rememberTab(sessionId, result.tabId)
         if (/^https?:\/\//i.test(result.url)) options.sessions.rememberHttpUrl(sessionId, result.url)
+
         let saved: { path: string; format: 'csv' | 'json' | 'jsonl' | 'markdown'; bytes: number } | undefined
         if (saveTo !== undefined) {
           const format = inferCollectFormat(saveTo)
@@ -1356,6 +1394,33 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
             )
           }
         }
+
+        const notes: string[] = []
+        const recordOutcome = (recipeName: string): void => {
+          if (store === undefined) return
+          const failed = result.stopReason === 'aborted' || result.stopReason === 'page-error'
+          const status = failed ? 'failed' : result.rows.length > 0 ? 'ok' : 'stopped'
+          store.recordRun(recipeName, {
+            status,
+            rows: result.rows.length,
+            pages: result.pages,
+            ...(saved === undefined ? {} : { savedPath: saved.path }),
+            reason: result.stopReason,
+          })
+        }
+        let summaryRecipeName = recipeServingName
+        if (saveRecipeName !== undefined && saveRecipeName !== '' && store !== undefined) {
+          const savedRecipe = store.save({ name: saveRecipeName, config })
+          if (savedRecipe.ok) {
+            summaryRecipeName = savedRecipe.recipe.name
+            recordOutcome(savedRecipe.recipe.id)
+            notes.push(`recipe_saved: ${savedRecipe.recipe.name} (${savedRecipe.recipe.id})`)
+          } else {
+            notes.push(`recipe_save_failed: ${savedRecipe.error}`)
+          }
+        } else if (recipeServingName !== undefined && store !== undefined) {
+          recordOutcome(recipeServingName)
+        }
         options.sessions.record({
           sessionId,
           tool: 'browser_collect',
@@ -1364,7 +1429,11 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
           outcome: 'ok',
         })
         options.onMutation?.({ sessionId, tool: 'browser_collect', url: result.url })
-        return formatCollectSummary(result, saved === undefined ? {} : { saved })
+        const summaryText = formatCollectSummary(result, {
+          ...(saved === undefined ? {} : { saved }),
+          ...(summaryRecipeName === undefined ? {} : { recipeName: summaryRecipeName }),
+        })
+        return notes.length === 0 ? summaryText : `${summaryText}\n${notes.join('\n')}`
       } catch (error) {
         options.sessions.record({
           sessionId,
@@ -1377,6 +1446,68 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
       }
     },
     COLLECT_TOOL_TIMEOUT_MS,
+  )))
+
+  disposers.push(ctx.tools.register(textTool(
+    'browser_collect_recipes',
+    'List, delete or rename saved collection recipes. Saving is done by browser_collect { ...full item/fields config, saveRecipe:"<name>" }; running is browser_collect { recipe:"<name>", optional overrides }. Actions: list (default), delete (id or name), rename (id or name + new name).',
+    {
+      action: { type: 'string', description: 'list (default), delete, or rename.' },
+      id: { type: 'string', description: 'Recipe id or current name (required for delete/rename).' },
+      name: { type: 'string', description: 'New recipe name (required for rename).' },
+    },
+    async (args) => {
+      guardEnabled()
+      requireCollect()
+      const store = options.collectRecipes
+      if (store === undefined) throw new Error('browser_collect_recipes: collection recipe storage is unavailable')
+      const actionRaw = typeof args.action === 'string' ? args.action.trim().toLowerCase() : ''
+      const action = actionRaw === '' ? 'list' : actionRaw
+      if (action === 'list') {
+        const entries = store.list()
+        if (entries.length === 0) {
+          return 'saved collect recipes: 0\nNo collection recipes saved yet. Run browser_collect with item/fields and saveRecipe:"<name>" to keep one.'
+        }
+        const lines = [`saved collect recipes: ${entries.length}`]
+        for (const entry of entries) {
+          const cfg = entry.config
+          lines.push(`- ${entry.name} [id ${entry.id}]`)
+          lines.push(`  source: ${cfg.urlTemplate ?? cfg.url ?? '(bound tab)'} · item: ${cfg.item} · fields: ${cfg.fields.map(field => field.name).join(', ')}`)
+          const pagination = cfg.urlTemplate !== undefined
+            ? `urlTemplate ${cfg.urlTemplate} from page ${cfg.startPage ?? 1}`
+            : cfg.nextSelector !== undefined
+              ? `nextSelector ${cfg.nextSelector}`
+              : cfg.scroll === true
+                ? 'scroll'
+                : 'single page'
+          lines.push(`  pagination: ${pagination}`)
+          lines.push(`  limits: pages=${cfg.maxPages ?? 1} items=${cfg.maxItems ?? 200} waitMs=${cfg.waitMs ?? 1500} delayMs=${cfg.delayMs ?? 150} concurrency=${cfg.concurrency ?? 1} retries=${cfg.retries ?? 1} blockResources=${cfg.blockResources === false ? 'false' : 'true'}`)
+          lines.push(`  saveTo: ${cfg.saveTo ?? '(preview only)'}`)
+          if (entry.lastRun !== undefined) {
+            const run = entry.lastRun
+            lines.push(`  last_run: ${run.status} at ${new Date(run.at).toISOString()} rows=${run.rows} pages=${run.pages}${run.savedPath ? ` saved=${run.savedPath}` : ''}${run.reason ? ` reason=${run.reason}` : ''}`)
+          }
+        }
+        return lines.join('\n')
+      }
+      const ref = typeof args.id === 'string' ? args.id.trim() : ''
+      if (ref === '') throw new Error(`${action} requires id (recipe name or id)`)
+      const found = store.get(ref)
+      if (found === undefined) throw new Error(`collect recipe ${JSON.stringify(ref)} was not found`)
+      if (action === 'delete') {
+        return store.remove(found.id)
+          ? `deleted collect recipe "${found.name}"`
+          : `collect recipe "${found.name}" was not deleted`
+      }
+      if (action === 'rename') {
+        const newName = typeof args.name === 'string' ? args.name.trim() : ''
+        if (newName === '') throw new Error('rename requires name')
+        const renamed = store.rename({ id: found.id, name: newName })
+        if (!renamed.ok) throw new Error(renamed.error)
+        return `renamed collect recipe "${found.name}" → "${renamed.recipe.name}"`
+      }
+      throw new Error(`unknown action ${JSON.stringify(action)}; use list, delete, or rename`)
+    },
   )))
 
   disposers.push(ctx.tools.register(textTool(

@@ -25,6 +25,7 @@ function hostBrowserPreference(value: string | undefined): BrowserAgentBrowser {
 }
 import { installBrowserAgent } from './browser-agent/install.ts'
 import { DemoRecipeStore } from './browser-agent/demo-recipes.ts'
+import { CollectRecipeStore } from './browser-agent/collect-recipes.ts'
 import { isDateVariable } from './browser-agent/demo-values.ts'
 import type { DemoRecipeMeta } from './browser-agent/demo-recipes.ts'
 import type { BrowserAgentRuntime } from './browser-agent/install.ts'
@@ -1835,6 +1836,7 @@ export function apply(ctx: Context, config: Config): void {
       actions: settings().browserAgentUnattendedActions,
     }),
     recipes: new DemoRecipeStore(join(pluginDataPackageRoot, 'demo-recipes.json')),
+    collectRecipes: new CollectRecipeStore(join(pluginDataPackageRoot, 'collect-recipes.json')),
     profileRoot: pluginDataPackageRoot,
     softPause: softPauseGate,
     softPauseEnabled: () => settings().softPauseEnabled,

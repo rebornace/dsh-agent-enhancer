@@ -39,6 +39,12 @@ function listPage(page: number): string {
     </main></body></html>`
 }
 
+function simplePage(title: string, first: string, last: string): string {
+  const items = [first, last].map(text => `
+    <article class="card"><h2>${text}</h2></article>`).join('')
+  return `<!doctype html><html><head><title>${title}</title></head><body><main>${items}</main></body></html>`
+}
+
 const SCROLL_PAGE = `<!doctype html><html><head><title>Scroll</title></head><body>
   <main>
     <div id="items">
@@ -66,8 +72,15 @@ const SCROLL_PAGE = `<!doctype html><html><head><title>Scroll</title></head><bod
   </script>
 </body></html>`
 
-async function startServer(): Promise<{ server: Server; base: string; counts: { pixel: number } }> {
-  const counts = { pixel: 0 }
+interface Counts {
+  pixel: number
+  slowActive: number
+  slowMaxActive: number
+  flakyPage2: number
+}
+
+async function startServer(): Promise<{ server: Server; base: string; counts: Counts }> {
+  const counts: Counts = { pixel: 0, slowActive: 0, slowMaxActive: 0, flakyPage2: 0 }
   const server = createServer((req, res) => {
     const url = new URL(req.url || '/', 'http://127.0.0.1')
     if (url.pathname === '/pixel.png') {
@@ -85,6 +98,31 @@ async function startServer(): Promise<{ server: Server; base: string; counts: { 
       const page = Number(url.searchParams.get('page') ?? '1')
       res.setHeader('content-type', 'text/html; charset=utf-8')
       res.end(listPage(Number.isFinite(page) ? page : 1))
+      return
+    }
+    if (url.pathname === '/slow') {
+      const page = Number(url.searchParams.get('page') ?? '1')
+      counts.slowActive += 1
+      counts.slowMaxActive = Math.max(counts.slowMaxActive, counts.slowActive)
+      setTimeout(() => {
+        counts.slowActive -= 1
+        res.setHeader('content-type', 'text/html; charset=utf-8')
+        res.end(simplePage(`Slow ${page}`, `P${page}-A`, `P${page}-B`))
+      }, 250)
+      return
+    }
+    if (url.pathname === '/flaky') {
+      const page = Number(url.searchParams.get('page') ?? '1')
+      if (page === 2) {
+        counts.flakyPage2 += 1
+        if (counts.flakyPage2 === 1) {
+          res.statusCode = 500
+          res.end('temporary failure')
+          return
+        }
+      }
+      res.setHeader('content-type', 'text/html; charset=utf-8')
+      res.end(simplePage(`Flaky ${page}`, `F${page}-A`, `F${page}-B`))
       return
     }
     res.statusCode = 404
@@ -182,6 +220,66 @@ describe('PlaywrightDriver collect', () => {
       expect(result.pages).toBe(2)
       expect(result.rows.map(row => row.title)).toEqual(['Alpha', 'Beta', 'Gamma'])
       expect(result.url).toBe(`${base}/list?page=2`)
+    } finally {
+      await driver.dispose()
+    }
+  }, 120_000)
+
+  it.skipIf(!hasSystemChromium)('fetches urlTemplate pages concurrently and merges in order', async () => {
+    const { server, base, counts } = await startServer()
+    servers.push(server)
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-pw-collect-concurrent-'))
+    dirs.push(dir)
+    const driver = new PlaywrightDriver({ profileDir: dir, headless: true })
+    try {
+      await driver.ensureReady()
+      const result = await driver.collect({
+        item: '.card',
+        fields: [{ name: 'title', selector: 'h2' }],
+        urlTemplate: `${base}/slow?page={page}`,
+        startPage: 1,
+        maxPages: 3,
+        concurrency: 3,
+        retries: 0,
+        waitMs: 1000,
+        delayMs: 0,
+        blockResources: false,
+      })
+      expect(result.stopReason).toBe('template-done')
+      expect(result.pages).toBe(3)
+      expect(result.rows.map(row => row.title)).toEqual(['P1-A', 'P1-B', 'P2-A', 'P2-B', 'P3-A', 'P3-B'])
+      expect(counts.slowMaxActive).toBeGreaterThanOrEqual(2)
+      expect(result.failedPages).toEqual([])
+    } finally {
+      await driver.dispose()
+    }
+  }, 120_000)
+
+  it.skipIf(!hasSystemChromium)('retries a failed page load once when retries is set', async () => {
+    const { server, base, counts } = await startServer()
+    servers.push(server)
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-pw-collect-retry-'))
+    dirs.push(dir)
+    const driver = new PlaywrightDriver({ profileDir: dir, headless: true })
+    try {
+      await driver.ensureReady()
+      const result = await driver.collect({
+        item: '.card',
+        fields: [{ name: 'title', selector: 'h2' }],
+        urlTemplate: `${base}/flaky?page={page}`,
+        startPage: 1,
+        maxPages: 2,
+        concurrency: 1,
+        retries: 1,
+        waitMs: 1000,
+        delayMs: 0,
+        blockResources: false,
+      })
+      expect(result.stopReason).toBe('template-done')
+      expect(result.pages).toBe(2)
+      expect(result.rows.map(row => row.title)).toEqual(['F1-A', 'F1-B', 'F2-A', 'F2-B'])
+      expect(result.failedPages).toEqual([])
+      expect(counts.flakyPage2).toBe(2)
     } finally {
       await driver.dispose()
     }

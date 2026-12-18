@@ -4,7 +4,8 @@
 
 ### Added
 
-- **浏览器批量采集（`browser_collect`，随浏览器控制开启，默认开启）：** 智能体可按条目 / 字段 CSS 选择器，在一次工具调用里由宿主连续翻页（`nextSelector`）、按 URL 模板（`urlTemplate` + `{page}`）或无限滚动（`scroll`）提取重复条目，跨页去重并可选写入工作区文件（按扩展名输出 CSV / JSON / JSONL / Markdown）。默认只返回紧凑预览与保存路径，不逐页截图；默认屏蔽图片 / 字体 / 媒体请求提速（`blockResources: false` 可关闭）；仍走单次审批、只读标签拒绝、官方权限预设与工作区文件沙箱，不自动登录或绕过验证码。测试：`collect.test.ts`、`tools-collect.test.ts`、`browser-agent-collect-e2e.test.ts`。
+- **浏览器批量采集（`browser_collect`，随浏览器控制开启，默认开启）：** 智能体可按条目 / 字段 CSS 选择器，在一次工具调用里由宿主连续翻页（`nextSelector`）、按 URL 模板（`urlTemplate` + `{page}`）或无限滚动（`scroll`）提取重复条目，跨页去重并可选写入工作区文件（按扩展名输出 CSV / JSON / JSONL / Markdown；`saveTo` 支持 `{date}` / `{time}` 占位符）。默认只返回紧凑预览与保存路径，不逐页截图；默认屏蔽图片 / 字体 / 媒体请求提速（`blockResources: false` 可关闭）；仍走单次审批、只读标签拒绝、官方权限预设与工作区文件沙箱，不自动登录或绕过验证码。`urlTemplate` 可开 `concurrency` 1–4 并发抓页（仍按页序合并去重），所有加载可按 `retries` 0–3 重试超时/5xx/408/429。
+- **采集配方可复用（`saveRecipe` / `recipe` / `browser_collect_recipes`）：** 用完整配置跑一次并加 `saveRecipe: "名称"` 即可保存（同名更新）；下次 `browser_collect { recipe: "名称", maxPages?, maxItems?, saveTo?, startPage? }` 直接复用，不再让模型重新给选择器。配方存 `plugin-data/<包>/collect-recipes.json`（最多 50 个，不含页面内容/截图，记录最近一次运行结果），支持 `browser_collect_recipes` 的 list / delete / rename。测试：`collect.test.ts`、`collect-recipes.test.ts`、`tools-collect.test.ts`、`browser-agent-collect-e2e.test.ts`。
 
 ## 0.6.3 - 2026-12-18
 

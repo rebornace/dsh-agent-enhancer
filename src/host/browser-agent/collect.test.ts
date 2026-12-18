@@ -1,13 +1,17 @@
 import { JSDOM } from 'jsdom'
 import { describe, expect, it } from 'vitest'
 import {
+  applyCollectRecipeOverrides,
+  COLLECT_MAX_CONCURRENCY,
   COLLECT_MAX_ITEMS,
   COLLECT_MAX_PAGES,
   collectPageExpression,
   formatCollectSummary,
   inferCollectFormat,
   parseCollectArgs,
+  parseCollectRecipeArgs,
   renderCollectOutput,
+  resolveCollectSaveTo,
   type CollectPagePayload,
   type CollectResult,
 } from './collect.ts'
@@ -40,7 +44,80 @@ describe('parseCollectArgs', () => {
       maxItems: 200,
       waitMs: 1500,
       delayMs: 150,
+      concurrency: 1,
+      retries: 1,
     })
+  })
+
+  it('validates concurrency and retries', () => {
+    const template = {
+      item: 'li',
+      fields: [{ name: 'name' }],
+      urlTemplate: 'https://example.com/list?page={page}',
+    }
+    expect(parseCollectArgs({ ...template, concurrency: 4, retries: 3 })).toMatchObject({
+      concurrency: 4,
+      retries: 3,
+    })
+    expect(() => parseCollectArgs({
+      item: 'li',
+      fields: [{ name: 'name' }],
+      nextSelector: 'a.next',
+      concurrency: 2,
+    })).toThrow(/requires urlTemplate/)
+    expect(parseCollectArgs({
+      ...template,
+      concurrency: 99,
+      retries: 99,
+    })).toMatchObject({
+      concurrency: COLLECT_MAX_CONCURRENCY,
+      retries: 3,
+    })
+  })
+
+  it('parses recipe runs, merges overrides and expands saveTo placeholders', () => {
+    expect(parseCollectRecipeArgs({
+      recipe: '商品列表',
+      maxPages: 3,
+      saveTo: 'exports/{date}-items.csv',
+      blockResources: true,
+    })).toEqual({
+      recipe: '商品列表',
+      overrides: {
+        maxPages: 3,
+        blockResources: true,
+        saveTo: 'exports/{date}-items.csv',
+      },
+    })
+    expect(() => parseCollectRecipeArgs({ recipe: '' })).toThrow(/recipe is required/)
+    expect(() => parseCollectRecipeArgs({ recipe: 'a', saveRecipe: 'b' })).toThrow(/not both/)
+
+    const base = parseCollectArgs({
+      item: '.card',
+      fields: [{ name: 'title', selector: 'h2' }],
+      url: 'https://example.com/list',
+      nextSelector: 'a.next',
+    })
+    const { saveRecipe: _saveRecipe, ...config } = base
+    expect(applyCollectRecipeOverrides(config, { maxPages: 2, saveTo: 'out/a.json' }))
+      .toMatchObject({ maxPages: 2, saveTo: 'out/a.json', item: '.card' })
+    expect(() => applyCollectRecipeOverrides(config, { startPage: 2 })).toThrow(/startPage override requires/)
+    expect(() => applyCollectRecipeOverrides(config, { concurrency: 2 })).toThrow(/requires a urlTemplate recipe/)
+
+    const template = parseCollectArgs({
+      item: '.card',
+      fields: [{ name: 'title' }],
+      urlTemplate: 'https://example.com/list?page={page}',
+      concurrency: 2,
+    })
+    const { saveRecipe: _templateSave, ...templateConfig } = template
+    expect(() => applyCollectRecipeOverrides(templateConfig, { url: 'https://other.example/' }))
+      .toThrow(/uses urlTemplate/)
+    expect(applyCollectRecipeOverrides(templateConfig, { startPage: 4, concurrency: 3 }))
+      .toMatchObject({ startPage: 4, concurrency: 3 })
+
+    expect(resolveCollectSaveTo('out/{date}-{time}.csv', new Date(2026, 11, 18, 9, 5, 7)))
+      .toBe('out/2026-12-18-090507.csv')
   })
 
   it('defaults pagination modes to 10 pages and clamps hard limits', () => {

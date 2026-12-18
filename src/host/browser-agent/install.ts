@@ -32,6 +32,7 @@ import { replayDemoSteps } from './demo-replay.ts'
 import { applyRecipeVars, prepareRecipeValues, type DemoRecipeMeta, type DemoRecipeStore } from './demo-recipes.ts'
 import { browserPermission, registerBrowserTools, type BrowserPermissionMode } from './tools.ts'
 import { DemoRepairTracker, createRepairHooks } from './demo-heal.ts'
+import type { CollectRecipeStore } from './collect-recipes.ts'
 
 /** Idle sweep cadence; the tab age comes from browserAgentIdleClose. */
 const IDLE_TICK_MS = 60_000
@@ -162,6 +163,8 @@ export function installBrowserAgent(
     readonly demonstrate?: () => boolean
     /** Structured batch collection switch: gates browser_collect. */
     readonly collect?: () => boolean
+    /** Saved collection recipes (browser_collect recipe / saveRecipe). */
+    readonly collectRecipes?: CollectRecipeStore
     /** Close agent tabs nobody used for a while (never bound / active / last tab). */
     readonly idleClose?: () => BrowserAgentIdleClose
     /** Unattended-run grant budget: bounded minutes and actions per flow run. */
@@ -373,6 +376,7 @@ export function installBrowserAgent(
         debugTools: () => options.debugTools?.() === true,
         demonstrate: () => options.demonstrate?.() === true,
         collect: () => options.collect?.() !== false,
+        ...(options.collectRecipes === undefined ? {} : { collectRecipes: options.collectRecipes }),
         ...(options.unattended === undefined ? {} : { unattended: options.unattended }),
         onDemonstration: steps => { lastDemoSteps = steps },
         permission: permissionMode,

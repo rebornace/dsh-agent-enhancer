@@ -18,6 +18,10 @@ export const COLLECT_MAX_FIELDS = 40
 export const COLLECT_TOOL_TIMEOUT_MS = 180_000
 export const COLLECT_PREVIEW_ROWS = 20
 export const COLLECT_SAVE_PREVIEW_ROWS = 3
+export const COLLECT_MAX_CONCURRENCY = 4
+export const COLLECT_DEFAULT_RETRIES = 1
+export const COLLECT_MAX_RETRIES = 3
+export const COLLECT_MAX_RECIPE_NAME = 60
 
 export interface CollectField {
   readonly name: string
@@ -42,10 +46,31 @@ export interface CollectRequest {
   readonly waitMs?: number
   readonly delayMs?: number
   readonly blockResources?: boolean
+  readonly concurrency?: number
+  readonly retries?: number
   readonly signal?: AbortSignal
 }
 
-export interface CollectArgs extends CollectRequest {
+export interface CollectArgs extends Omit<CollectRequest, 'signal'> {
+  readonly saveTo?: string
+  readonly recipe?: string
+  readonly saveRecipe?: string
+}
+
+export interface CollectRecipeConfig extends Omit<CollectRequest, 'signal'> {
+  readonly saveTo?: string
+}
+
+export interface CollectRecipeOverrides {
+  readonly url?: string
+  readonly startPage?: number
+  readonly maxPages?: number
+  readonly maxItems?: number
+  readonly waitMs?: number
+  readonly delayMs?: number
+  readonly blockResources?: boolean
+  readonly concurrency?: number
+  readonly retries?: number
   readonly saveTo?: string
 }
 
@@ -312,9 +337,18 @@ export function parseCollectArgs(args: Record<string, unknown>): CollectArgs {
   const maxItems = intArg(args.maxItems, 'maxItems', COLLECT_DEFAULT_MAX_ITEMS, 1, COLLECT_MAX_ITEMS)
   const waitMs = intArg(args.waitMs, 'waitMs', COLLECT_DEFAULT_WAIT_MS, 0, COLLECT_MAX_WAIT_MS)
   const delayMs = intArg(args.delayMs, 'delayMs', COLLECT_DEFAULT_DELAY_MS, 0, COLLECT_MAX_DELAY_MS)
+  const concurrency = intArg(args.concurrency, 'concurrency', 1, 1, COLLECT_MAX_CONCURRENCY)
+  if (concurrency > 1 && urlTemplate === '') {
+    throw new Error('concurrency > 1 requires urlTemplate (nextSelector/scroll stay sequential)')
+  }
+  const retries = intArg(args.retries, 'retries', COLLECT_DEFAULT_RETRIES, 0, COLLECT_MAX_RETRIES)
   const saveTo = textArg(args.saveTo, 'saveTo')
   if (saveTo !== '' && (saveTo.includes('\0') || saveTo.length > 400)) {
     throw new Error('saveTo must be a workspace path without NUL characters')
+  }
+  const saveRecipe = textArg(args.saveRecipe, 'saveRecipe')
+  if (saveRecipe.length > COLLECT_MAX_RECIPE_NAME) {
+    throw new Error(`saveRecipe must be at most ${COLLECT_MAX_RECIPE_NAME} characters`)
   }
 
   return {
@@ -329,9 +363,106 @@ export function parseCollectArgs(args: Record<string, unknown>): CollectArgs {
     maxItems,
     waitMs,
     delayMs,
+    concurrency,
+    retries,
     ...(args.blockResources === false ? { blockResources: false } : {}),
     ...(saveTo === '' ? {} : { saveTo }),
+    ...(saveRecipe === '' ? {} : { saveRecipe }),
   }
+}
+
+/**
+ * Parse a saved-recipe run. Item/fields come from the store; only runtime
+ * overrides are accepted here.
+ */
+export function parseCollectRecipeArgs(args: Record<string, unknown>): {
+  readonly recipe: string
+  readonly overrides: CollectRecipeOverrides
+} {
+  const recipe = textArg(args.recipe, 'recipe')
+  if (recipe === '') throw new Error('recipe is required')
+  if (recipe.length > COLLECT_MAX_RECIPE_NAME * 2) throw new Error('recipe name is too long')
+  const saveRecipe = textArg(args.saveRecipe, 'saveRecipe')
+  if (saveRecipe !== '') {
+    throw new Error('use recipe to run a saved recipe or saveRecipe with a full config, not both')
+  }
+  const url = textArg(args.url, 'url')
+  if (url !== '') assertHttpUrl(url, 'url')
+  const saveTo = textArg(args.saveTo, 'saveTo')
+  if (saveTo !== '' && (saveTo.includes('\0') || saveTo.length > 400)) {
+    throw new Error('saveTo must be a workspace path without NUL characters')
+  }
+  const overrides: CollectRecipeOverrides = {
+    ...(url === '' ? {} : { url }),
+    ...(args.startPage === undefined || args.startPage === null || args.startPage === ''
+      ? {}
+      : { startPage: intArg(args.startPage, 'startPage', 1, 1, 1_000_000) }),
+    ...(args.maxPages === undefined || args.maxPages === null || args.maxPages === ''
+      ? {}
+      : { maxPages: intArg(args.maxPages, 'maxPages', COLLECT_DEFAULT_MAX_PAGES, 1, COLLECT_MAX_PAGES) }),
+    ...(args.maxItems === undefined || args.maxItems === null || args.maxItems === ''
+      ? {}
+      : { maxItems: intArg(args.maxItems, 'maxItems', COLLECT_DEFAULT_MAX_ITEMS, 1, COLLECT_MAX_ITEMS) }),
+    ...(args.waitMs === undefined || args.waitMs === null || args.waitMs === ''
+      ? {}
+      : { waitMs: intArg(args.waitMs, 'waitMs', COLLECT_DEFAULT_WAIT_MS, 0, COLLECT_MAX_WAIT_MS) }),
+    ...(args.delayMs === undefined || args.delayMs === null || args.delayMs === ''
+      ? {}
+      : { delayMs: intArg(args.delayMs, 'delayMs', COLLECT_DEFAULT_DELAY_MS, 0, COLLECT_MAX_DELAY_MS) }),
+    ...(args.blockResources === false ? { blockResources: false } : {}),
+    ...(args.blockResources === true ? { blockResources: true } : {}),
+    ...(args.concurrency === undefined || args.concurrency === null || args.concurrency === ''
+      ? {}
+      : { concurrency: intArg(args.concurrency, 'concurrency', 1, 1, COLLECT_MAX_CONCURRENCY) }),
+    ...(args.retries === undefined || args.retries === null || args.retries === ''
+      ? {}
+      : { retries: intArg(args.retries, 'retries', COLLECT_DEFAULT_RETRIES, 0, COLLECT_MAX_RETRIES) }),
+    ...(saveTo === '' ? {} : { saveTo }),
+  }
+  return { recipe, overrides }
+}
+
+/** Merge runtime overrides onto a stored collection recipe and re-validate. */
+export function applyCollectRecipeOverrides(
+  config: CollectRecipeConfig,
+  overrides: CollectRecipeOverrides,
+): CollectRecipeConfig {
+  if (overrides.url !== undefined && config.urlTemplate !== undefined) {
+    throw new Error('this recipe uses urlTemplate; override startPage (not url) when running it')
+  }
+  const merged: CollectRecipeConfig = {
+    ...config,
+    ...overrides,
+    ...(overrides.blockResources === true ? { blockResources: true } : {}),
+  }
+  const concurrency = merged.concurrency ?? 1
+  if (concurrency > 1 && config.urlTemplate === undefined) {
+    throw new Error('concurrency > 1 requires a urlTemplate recipe')
+  }
+  if (overrides.startPage !== undefined && config.urlTemplate === undefined) {
+    throw new Error('startPage override requires a urlTemplate recipe')
+  }
+  return merged
+}
+
+/** Normalize a raw stored/passed collection config; undefined when invalid. */
+export function sanitizeCollectRecipeConfig(raw: unknown): CollectRecipeConfig | undefined {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  try {
+    const parsed = parseCollectArgs(raw as Record<string, unknown>)
+    const { saveRecipe: _saveRecipe, recipe: _recipe, ...config } = parsed
+    return config
+  } catch {
+    return undefined
+  }
+}
+
+/** Expand `{date}` and `{time}` placeholders in saveTo paths. */
+export function resolveCollectSaveTo(path: string, now: Date = new Date()): string {
+  const pad = (value: number): string => String(value).padStart(2, '0')
+  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  const time = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+  return path.split('{date}').join(date).split('{time}').join(time)
 }
 
 export function inferCollectFormat(path: string): CollectFormat {
@@ -416,6 +547,7 @@ export function formatCollectSummary(
   options: {
     readonly saved?: CollectSavedInfo
     readonly previewRows?: number
+    readonly recipeName?: string
   } = {},
 ): string {
   const lines = [
@@ -432,6 +564,9 @@ export function formatCollectSummary(
       .map(entry => `page ${entry.page}: ${entry.error.slice(0, 120)}`)
       .join('; ')
     lines.push(`failed_pages: ${result.failedPages.length} (${details})`)
+  }
+  if (options.recipeName !== undefined && options.recipeName !== '') {
+    lines.push(`recipe: ${options.recipeName}`)
   }
   if (options.saved !== undefined) {
     lines.push(`saved: ${options.saved.path} (${options.saved.format}, ${result.rows.length} rows, ${formatBytes(options.saved.bytes)})`)

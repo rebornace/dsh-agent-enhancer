@@ -49,10 +49,13 @@ import {
   COLLECT_DEFAULT_DELAY_MS,
   COLLECT_DEFAULT_MAX_ITEMS,
   COLLECT_DEFAULT_MAX_PAGES,
+  COLLECT_DEFAULT_RETRIES,
   COLLECT_DEFAULT_WAIT_MS,
+  COLLECT_MAX_CONCURRENCY,
   COLLECT_MAX_DELAY_MS,
   COLLECT_MAX_ITEMS,
   COLLECT_MAX_PAGES,
+  COLLECT_MAX_RETRIES,
   COLLECT_MAX_WAIT_MS,
   collectPageExpression,
   type CollectFailedPage,
@@ -493,6 +496,7 @@ export class PlaywrightDriver implements BrowserDriver {
     await this.ensureReady()
     const page = await this.requirePage()
     const tabId = this.tabIdFor(page)
+    const context = page.context()
     const startedAt = Date.now()
     const columns = input.fields.map(field => field.name)
     const rows: Array<Record<string, CollectValue>> = []
@@ -507,6 +511,8 @@ export class PlaywrightDriver implements BrowserDriver {
     const maxItems = Math.min(Math.max(Math.trunc(input.maxItems ?? COLLECT_DEFAULT_MAX_ITEMS), 1), COLLECT_MAX_ITEMS)
     const waitMs = Math.min(Math.max(Math.trunc(input.waitMs ?? COLLECT_DEFAULT_WAIT_MS), 0), COLLECT_MAX_WAIT_MS)
     const delayMs = Math.min(Math.max(Math.trunc(input.delayMs ?? COLLECT_DEFAULT_DELAY_MS), 0), COLLECT_MAX_DELAY_MS)
+    const concurrency = Math.min(Math.max(Math.trunc(input.concurrency ?? 1), 1), COLLECT_MAX_CONCURRENCY)
+    const retries = Math.min(Math.max(Math.trunc(input.retries ?? COLLECT_DEFAULT_RETRIES), 0), COLLECT_MAX_RETRIES)
     const nextSelector = input.nextSelector?.trim()
     const next = nextSelector === undefined || nextSelector === '' ? undefined : nextSelector
     const template = input.urlTemplate?.trim()
@@ -529,42 +535,67 @@ export class PlaywrightDriver implements BrowserDriver {
     let latestTitle = ''
     let pages = 0
     let stopReason: CollectStopReason = 'single-page'
+    const routed = new WeakSet<Page>()
 
-    let routed = false
-    if (input.blockResources !== false) {
+    const installRoute = async (target: Page): Promise<void> => {
+      if (input.blockResources === false) return
       try {
-        await page.route('**/*', route => {
+        await target.route('**/*', route => {
           const type = route.request().resourceType()
           if (type === 'image' || type === 'font' || type === 'media') return route.abort()
           return route.continue()
         })
-        routed = true
+        routed.add(target)
       } catch {
         // Request interception is a speed optimization; collection still works without it.
       }
     }
 
-    const waitItems = async (): Promise<void> => {
+    const waitItemsOn = async (target: Page): Promise<void> => {
       if (waitMs <= 0) return
-      await page.waitForSelector(input.item, { state: 'attached', timeout: waitMs }).catch(() => undefined)
+      await target.waitForSelector(input.item, { state: 'attached', timeout: waitMs }).catch(() => undefined)
     }
-    const readPage = async (): Promise<CollectPageSnapshot> => {
+    const readPageFrom = async (target: Page): Promise<CollectPageSnapshot> => {
       const payload: CollectPagePayload = {
         item: input.item,
         fields: input.fields,
         maxItems,
         ...(next === undefined ? {} : { nextSelector: next }),
       }
-      const snapshot = await page.evaluate(collectPageExpression(payload)) as CollectPageSnapshot
+      const snapshot = await target.evaluate(collectPageExpression(payload)) as CollectPageSnapshot
       if (snapshot === null || typeof snapshot !== 'object') {
         throw new Error('browser_collect: page extraction returned no data')
       }
-      const snapshotUrl = typeof snapshot.url === 'string' && /^https?:\/\//i.test(snapshot.url)
-        ? snapshot.url
-        : page.url()
-      latestUrl = snapshotUrl
+      return {
+        ...snapshot,
+        url: typeof snapshot.url === 'string' && /^https?:\/\//i.test(snapshot.url) ? snapshot.url : target.url(),
+        title: typeof snapshot.title === 'string' ? snapshot.title : '',
+      }
+    }
+    const notePage = (snapshot: CollectPageSnapshot, fallbackUrl: string): void => {
+      latestUrl = typeof snapshot.url === 'string' && /^https?:\/\//i.test(snapshot.url) ? snapshot.url : fallbackUrl
       latestTitle = typeof snapshot.title === 'string' ? snapshot.title : ''
-      return snapshot
+    }
+    const loadUrlOn = async (target: Page, url: string): Promise<void> => {
+      let lastError: unknown
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        checkAbort()
+        try {
+          const response = await target.goto(url, { waitUntil: 'domcontentloaded', timeout: 20_000 })
+          const status = response?.status()
+          if (status !== undefined && (status >= 500 || status === 408 || status === 429)) {
+            throw new Error(`HTTP ${status} loading ${url}`)
+          }
+          await waitItemsOn(target)
+          await sleep(50)
+          return
+        } catch (error) {
+          lastError = error
+          if (signal?.aborted === true) throw error
+          if (attempt < retries) await sleepUnlessAborted(250 * (attempt + 1))
+        }
+      }
+      throw lastError
     }
     const merge = (snapshot: CollectPageSnapshot): number => {
       let added = 0
@@ -579,52 +610,116 @@ export class PlaywrightDriver implements BrowserDriver {
       if (rows.length >= maxItems) stopReason = 'max-items'
       return added
     }
-    const loadUrl = async (url: string): Promise<void> => {
-      checkAbort()
-      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20_000 })
-      await waitItems()
-      await sleep(50)
-    }
 
+    await installRoute(page)
     try {
       if (template !== undefined && template !== '') {
-        for (let index = 0; index < maxPages; index++) {
-          checkAbort()
-          const pageNumber = startPage + index
-          const target = template.split('{page}').join(String(pageNumber))
-          try {
-            await loadUrl(target)
-          } catch (error) {
-            if (index === 0) throw error
-            failedPages.push({ page: pageNumber, url: target, error: messageOf(error) })
-            stopReason = 'page-error'
-            break
+        if (concurrency > 1) {
+          // Concurrent template pages run in helper tabs in the same context and
+          // are closed after each batch; rows still merge in page order.
+          for (let offset = 0; offset < maxPages; offset += concurrency) {
+            checkAbort()
+            const requests = Array.from(
+              { length: Math.min(concurrency, maxPages - offset) },
+              (_, position) => {
+                const index = offset + position
+                const pageNumber = startPage + index
+                const target = template.split('{page}').join(String(pageNumber))
+                return { index, pageNumber, target }
+              },
+            )
+            const results = await Promise.all(requests.map(async request => {
+              const helper = await context.newPage()
+              try {
+                await installRoute(helper)
+                await loadUrlOn(helper, request.target)
+                const snapshot = await readPageFrom(helper)
+                return { ...request, snapshot }
+              } catch (error) {
+                return { ...request, error: messageOf(error) }
+              } finally {
+                await helper.close().catch(() => undefined)
+              }
+            }))
+            checkAbort()
+            let stop = false
+            let batchFailed = false
+            for (const entry of results) {
+              if ('error' in entry) {
+                if (entry.index === 0) throw new Error(entry.error)
+                failedPages.push({ page: entry.pageNumber, url: entry.target, error: entry.error })
+                batchFailed = true
+                continue
+              }
+              const snapshot = entry.snapshot
+              pages += 1
+              notePage(snapshot, entry.target)
+              const added = merge(snapshot)
+              if (snapshot.itemCount === 0 && added === 0) {
+                stopReason = 'empty'
+                stop = true
+                break
+              }
+              if (rows.length >= maxItems) {
+                stopReason = 'max-items'
+                stop = true
+                break
+              }
+              if (entry.index === maxPages - 1) {
+                stopReason = 'template-done'
+                stop = true
+                break
+              }
+            }
+            if (stop) break
+            if (batchFailed) {
+              stopReason = 'page-error'
+              break
+            }
+            if (delayMs > 0 && offset + requests.length < maxPages) await sleepUnlessAborted(delayMs)
           }
-          pages += 1
-          const snapshot = await readPage()
-          const added = merge(snapshot)
-          if (snapshot.itemCount === 0 && added === 0) {
-            stopReason = 'empty'
-            break
+          if (stopReason === 'single-page') stopReason = 'template-done'
+        } else {
+          for (let index = 0; index < maxPages; index++) {
+            checkAbort()
+            const pageNumber = startPage + index
+            const target = template.split('{page}').join(String(pageNumber))
+            try {
+              await loadUrlOn(page, target)
+            } catch (error) {
+              if (index === 0) throw error
+              failedPages.push({ page: pageNumber, url: target, error: messageOf(error) })
+              stopReason = 'page-error'
+              break
+            }
+            pages += 1
+            const snapshot = await readPageFrom(page)
+            notePage(snapshot, page.url())
+            const added = merge(snapshot)
+            if (snapshot.itemCount === 0 && added === 0) {
+              stopReason = 'empty'
+              break
+            }
+            if (rows.length >= maxItems) {
+              stopReason = 'max-items'
+              break
+            }
+            if (index === maxPages - 1) {
+              stopReason = 'template-done'
+              break
+            }
+            if (delayMs > 0) await sleepUnlessAborted(delayMs)
           }
-          if (rows.length >= maxItems) {
-            stopReason = 'max-items'
-            break
-          }
-          if (index === maxPages - 1) {
-            stopReason = 'template-done'
-            break
-          }
-          if (delayMs > 0) await sleepUnlessAborted(delayMs)
+          if (stopReason === 'single-page') stopReason = 'template-done'
         }
-        if (stopReason === 'single-page') stopReason = 'template-done'
       } else {
         if (input.url !== undefined && input.url !== '') {
-          await loadUrl(input.url)
+          await loadUrlOn(page, input.url)
         } else if (!/^https?:\/\//i.test(page.url())) {
           throw new Error('browser_collect: the bound tab is not on an http(s) page. Pass url or navigate the tab first.')
         }
-        const first = await readPage()
+        const first = await readPageFrom(page)
+        notePage(first, page.url())
         pages = 1
         merge(first)
         if (first.itemCount === 0 && rows.length === 0) {
@@ -649,7 +744,8 @@ export class PlaywrightDriver implements BrowserDriver {
             await sleepUnlessAborted(Math.max(waitMs, 300))
             pages += 1
             try {
-              const snapshot = await readPage()
+              const snapshot = await readPageFrom(page)
+              notePage(snapshot, page.url())
               const added = merge(snapshot)
               if (rows.length >= maxItems) {
                 stopReason = 'max-items'
@@ -683,7 +779,7 @@ export class PlaywrightDriver implements BrowserDriver {
             }
             if (previous.nextHref !== null && previous.nextHref !== page.url()) {
               try {
-                await loadUrl(previous.nextHref)
+                await loadUrlOn(page, previous.nextHref)
               } catch (error) {
                 failedPages.push({ page: pages + 1, url: previous.nextHref, error: messageOf(error) })
                 stopReason = 'page-error'
@@ -704,12 +800,13 @@ export class PlaywrightDriver implements BrowserDriver {
                 break
               }
               await page.waitForLoadState('domcontentloaded', { timeout: 8_000 }).catch(() => undefined)
-              await waitItems()
+              await waitItemsOn(page)
               await sleep(120)
             }
             pages += 1
             try {
-              const snapshot = await readPage()
+              const snapshot = await readPageFrom(page)
+              notePage(snapshot, page.url())
               if (snapshot.url === previous.url && snapshot.signature === previous.signature) {
                 stopReason = 'next-unchanged'
                 break
@@ -738,7 +835,7 @@ export class PlaywrightDriver implements BrowserDriver {
         }
       }
     } finally {
-      if (routed) await page.unroute('**/*').catch(() => undefined)
+      if (routed.has(page)) await page.unroute('**/*').catch(() => undefined)
       this.touch(page)
       this.clearRefs(page)
     }
