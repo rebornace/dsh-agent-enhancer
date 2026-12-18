@@ -5746,61 +5746,39 @@
   }
 }
 
-/* Background-Session approval: same card, floating when its composer is not visible. */
-.clearApprovalFloating {
-  position: fixed;
-  right: 16px;
-  bottom: 88px;
-  z-index: 42;
-  width: min(440px, calc(100vw - 32px));
-  max-width: calc(100vw - 32px);
-  font-family: var(--dsw-font-family);
+.clearApprovalStripLabel {
+  flex: none;
 }
 
-.clearApprovalFloating .clearApprovalCard {
-  width: 100%;
-  max-width: none;
-  background: var(--dsw-alias-bg-module-platform);
-  box-shadow: var(--dsw-shadow-lv3);
-}
-
-.clearApprovalFloatingTitle {
+/* Background-Session approval shown in the current composer: source label. */
+.clearApprovalSource {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--dsw-alias-label-secondary);
 }
 
-.clearApprovalFloatingOpen {
+.clearApprovalOpenSession {
   flex: none;
   border: 0;
   padding: 0;
   background: transparent;
-  color: var(--dsw-alias-label-secondary);
+  color: inherit;
   font: inherit;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.clearApprovalFloatingOpen:hover {
+.clearApprovalOpenSession:hover {
   color: var(--dsw-alias-label-primary);
 }
 
-.clearApprovalFloatingOpen:focus-visible {
+.clearApprovalOpenSession:focus-visible {
   outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color);
   outline-offset: 2px;
-}
-
-@media (max-width: 560px) {
-  .clearApprovalFloating {
-    right: 8px;
-    left: 8px;
-    bottom: 72px;
-    width: auto;
-    max-width: none;
-  }
 }
 
 /* Tool keepalive — above composer (conversation.input.dock), like official notice. */

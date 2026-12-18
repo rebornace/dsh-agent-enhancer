@@ -15,6 +15,8 @@ export interface ClearApprovalComposerProps {
   readonly t: TranslateNS<'agent-enhancer'>
   readonly getRemote: () => unknown
   readonly matched: ClearApprovalPending
+  /** Jump to the Session that owns a background approval shown here. */
+  readonly onOpenSession?: (sessionId: string) => void
 }
 
 /**
@@ -65,7 +67,26 @@ export function ClearApprovalComposer(props: ClearApprovalComposerProps) {
       <div className={styles.clearApprovalCard}>
         <div className={styles.clearApprovalStrip}>
           <StateDot state={busy ? 'ongoing' : 'warning'} />
-          {props.t('clearApprovalWaiting')}
+          <span className={styles.clearApprovalStripLabel}>{props.t('clearApprovalWaiting')}</span>
+          {pending.sourceSessionId === undefined ? null : (
+            <>
+              <span className={styles.clearApprovalSource}>
+                {props.t('clearApprovalFromSession').replace(
+                  '{name}',
+                  pending.sourceSessionTitle ?? pending.sourceSessionId,
+                )}
+              </span>
+              {props.onOpenSession === undefined ? null : (
+                <button
+                  type="button"
+                  className={styles.clearApprovalOpenSession}
+                  onClick={() => { props.onOpenSession?.(pending.sourceSessionId!) }}
+                >
+                  {props.t('clearApprovalOpenSession')}
+                </button>
+              )}
+            </>
+          )}
         </div>
         <div
           className={styles.clearApprovalBody}

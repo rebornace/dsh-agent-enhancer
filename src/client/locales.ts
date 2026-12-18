@@ -137,7 +137,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'clearApprovalWaiting' | 'clearApprovalDetailAria' | 'clearApprovalEscalation' |
       'clearApprovalAllowOnce' | 'clearApprovalAllowSession' | 'clearApprovalDeny' |
       'clearApprovalShowRaw' | 'clearApprovalHideRaw' |
-      'clearApprovalOpenSession' |
+      'clearApprovalOpenSession' | 'clearApprovalFromSession' |
       'remoteDisabledHint' | 'remoteOpenFeatures' |
       'remotePillOff' | 'remotePillOn' | 'remotePillNoChannel' | 'remotePillBusy' | 'remotePillConnecting' |
       'remotePillTooltipOn' | 'remotePillTooltipOff' |
@@ -547,6 +547,7 @@ export const agentLocales = {
     clearApprovalShowRaw: '查看原始参数',
     clearApprovalHideRaw: '收起原始参数',
     clearApprovalOpenSession: '打开会话',
+    clearApprovalFromSession: '来自会话：{name}',
     remoteManage: '管理远程连接',
     remoteDisabledHint: '远程控制当前未开启。先到「功能」页打开开关，再回来连接渠道。',
     remoteOpenFeatures: '去功能页开启',
@@ -1394,6 +1395,7 @@ export const agentLocales = {
     clearApprovalShowRaw: 'Show raw arguments',
     clearApprovalHideRaw: 'Hide raw arguments',
     clearApprovalOpenSession: 'Open session',
+    clearApprovalFromSession: 'From session: {name}',
     remoteManage: 'Manage remote connections',
     remoteDisabledHint: 'Remote control is off. Turn it on in Features, then come back to connect a channel.',
     remoteOpenFeatures: 'Open Features',

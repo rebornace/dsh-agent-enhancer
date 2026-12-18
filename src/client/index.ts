@@ -65,7 +65,6 @@ import {
   ClearApprovalComposer,
   selectClearApproval,
 } from './clear-approval/overlay.tsx'
-import { ClearApprovalFloating } from './clear-approval/floating.tsx'
 import { pendingFromSnapshot } from './clear-approval/pending.ts'
 import type { ClearApprovalPending } from './clear-approval/pending.ts'
 import { ToolAliveInputDock } from './tool-alive/dock.tsx'
@@ -411,11 +410,65 @@ export function apply(ctx: Context): void {
   })
 
   // Clear approval: same composer-seat takeover as official ApprovalPanel
-  // (conversation.composer chain), not a floating shell.overlay card.
+  // (conversation.composer chain). A background Session's ask is presented in
+  // the currently viewed Session's composer with the same card.
   ctx.effect(() => {
     const disposers: Array<() => void> = []
     const clear = () => {
       while (disposers.length > 0) disposers.pop()?.()
+    }
+    const sessionRows = (): Record<string, {
+      readonly id?: string
+      readonly displayTitle?: string
+      readonly title?: string
+      readonly retainedBy?: { readonly mainView?: number }
+    }> => {
+      try {
+        const sessions = (ctx as unknown as { get?: (key: string) => unknown }).get?.('sessions') as {
+          list?: { getSnapshot?: () => unknown }
+        } | undefined
+        const snap = sessions?.list?.getSnapshot?.() as {
+          readonly byId?: Record<string, {
+            readonly id?: string
+            readonly displayTitle?: string
+            readonly title?: string
+            readonly retainedBy?: { readonly mainView?: number }
+          }>
+        } | undefined
+        if (snap?.byId !== undefined && snap.byId !== null) return snap.byId
+      } catch {
+        // No Session list available.
+      }
+      return {}
+    }
+    const activeSessionInfo = (): { readonly id?: string } => {
+      for (const [key, row] of Object.entries(sessionRows())) {
+        if ((row?.retainedBy?.mainView ?? 0) > 0) {
+          return { id: typeof row.id === 'string' && row.id !== '' ? row.id : key }
+        }
+      }
+      return {}
+    }
+    const titleOfSession = (sessionId: string): string | undefined => {
+      const row = sessionRows()[sessionId]
+      if (row === undefined) return undefined
+      const title = row.displayTitle ?? row.title ?? sessionId
+      return title.trim() === '' ? undefined : title
+    }
+    const openSession = (sessionId: string) => {
+      try {
+        const workspace = (ctx as unknown as { get?: (key: string) => unknown }).get?.('uiWorkspace') as {
+          openSession?: (sessionId: string) => void
+        } | undefined
+        workspace?.openSession?.(sessionId)
+      } catch {
+        // ignore navigation failure; the approval still resolves.
+      }
+      try {
+        window.focus()
+      } catch {
+        // ignore
+      }
     }
     const synchronize = () => {
       clear()
@@ -427,6 +480,9 @@ export function apply(ctx: Context): void {
           interaction: T,
           delegate: () => Promise<void>,
         ) => () => void
+        pendingInteractions?: {
+          getSnapshot: () => ReadonlyMap<string, unknown>
+        }
       }
       let uiSession: UiSession | undefined
       try {
@@ -438,27 +494,64 @@ export function apply(ctx: Context): void {
       const publish = uiSession.registerPendingInteraction<ClearApprovalPending>(() => 10)
       let removePublished: (() => void) | undefined
       let publishedId: string | null = null
+      let publishedTarget: string | null = null
+      let publishedSourceTitle: string | undefined
       let published: ClearApprovalPending | null = null
 
       const dropPublished = () => {
         removePublished?.()
         removePublished = undefined
         publishedId = null
+        publishedTarget = null
+        publishedSourceTitle = undefined
         published = null
       }
 
       const syncPending = async () => {
         try {
           const snap = await agentEnhancerClearApprovalSnapshot.invoke(agentEnhancerRemote)
-          const next = pendingFromSnapshot(snap)
+          if (!snap.enabled || snap.pending === null) {
+            dropPublished()
+            return
+          }
+          const active = activeSessionInfo()
+          let hasActiveSessionOtherPending = false
+          if (active.id !== undefined && active.id !== snap.pending.sessionId) {
+            try {
+              const side = uiSession?.pendingInteractions?.getSnapshot?.().get(active.id) as
+                | { readonly kind?: unknown; readonly id?: unknown }
+                | null
+                | undefined
+              if (side !== undefined && side !== null) {
+                hasActiveSessionOtherPending = !(
+                  side.kind === 'clear-approval' && side.id === snap.pending.id
+                )
+              }
+            } catch {
+              // Registry unavailable: keep the card in its owning Session.
+            }
+          }
+          const sourceSessionTitle = titleOfSession(snap.pending.sessionId)
+          const next = pendingFromSnapshot(snap, {
+            ...(active.id === undefined ? {} : { activeSessionId: active.id as never }),
+            ...(sourceSessionTitle === undefined ? {} : { sourceSessionTitle }),
+            hasActiveSessionOtherPending,
+          })
           if (next === null) {
             dropPublished()
             return
           }
-          if (publishedId === next.id && published !== null) return
+          if (
+            publishedId === next.id
+            && publishedTarget === next.sessionId
+            && publishedSourceTitle === next.sourceSessionTitle
+            && published !== null
+          ) return
           dropPublished()
           published = next
           publishedId = next.id
+          publishedTarget = next.sessionId
+          publishedSourceTitle = next.sourceSessionTitle
           removePublished = publish(next, async () => {
             next.settle()
           })
@@ -477,18 +570,7 @@ export function apply(ctx: Context): void {
         t,
         matched: props.matched,
         getRemote: () => agentEnhancerRemote,
-      }))))
-
-      // A pending approval in a background Session still gets the custom
-      // card (as a floating surface) instead of only a Windows notification.
-      disposers.push(ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-        name: 'shell.overlay',
-        id: 'agent-enhancer-clear-approval-floating',
-        order: 164,
-      }, () => createElement(ClearApprovalFloating, {
-        t,
-        getRemote: () => agentEnhancerRemote,
-        ctx,
+        onOpenSession: openSession,
       }))))
 
       void syncPending()

@@ -17,6 +17,9 @@ export interface ClearApprovalPendingFields {
   readonly headline: string
   readonly command: string
   readonly raw: string
+  /** Set when a background Session's approval is shown in the currently viewed Session. */
+  readonly sourceSessionId?: string
+  readonly sourceSessionTitle?: string
 }
 
 /** One answerable clear-approval presentation for a Session. */
@@ -28,6 +31,8 @@ export class ClearApprovalPending implements SessionPendingInteractionBase, Clea
   readonly headline: string
   readonly command: string
   readonly raw: string
+  readonly sourceSessionId?: string
+  readonly sourceSessionTitle?: string
   #settled = false
 
   constructor(
@@ -40,6 +45,8 @@ export class ClearApprovalPending implements SessionPendingInteractionBase, Clea
     this.headline = fields.headline
     this.command = fields.command
     this.raw = fields.raw
+    if (fields.sourceSessionId !== undefined) this.sourceSessionId = fields.sourceSessionId
+    if (fields.sourceSessionTitle !== undefined) this.sourceSessionTitle = fields.sourceSessionTitle
   }
 
   get answerable(): boolean {
@@ -58,16 +65,44 @@ export function isClearApprovalPending(
   return value instanceof ClearApprovalPending || value?.kind === 'clear-approval'
 }
 
+export interface ClearApprovalPresentationOptions {
+  /** Session currently shown in the main conversation view. */
+  readonly activeSessionId?: SessionId
+  /** Human-facing title of the Session that owns the pending approval. */
+  readonly sourceSessionTitle?: string
+  /** True when the active Session already has its own other pending interaction. */
+  readonly hasActiveSessionOtherPending?: boolean
+}
+
+/**
+ * Snapshot → card model. A background Session's pending approval is presented
+ * in the currently viewed Session's composer using the same custom approval
+ * card; the owning Session still gets it when it becomes the main view.
+ */
 export function pendingFromSnapshot(
   snapshot: ClearApprovalSnapshot,
+  options: ClearApprovalPresentationOptions = {},
 ): ClearApprovalPending | null {
   const pending = snapshot.pending
   if (!snapshot.enabled || pending === null) return null
-  return new ClearApprovalPending(pending.sessionId as SessionId, {
+  const owning = pending.sessionId as SessionId
+  const active = options.activeSessionId
+  const shift = active !== undefined
+    && active !== ''
+    && active !== owning
+    && options.hasActiveSessionOtherPending !== true
+  const title = options.sourceSessionTitle?.trim()
+  return new ClearApprovalPending(shift ? active : owning, {
     id: pending.id,
     toolName: pending.toolName,
     headline: pending.headline,
     command: pending.command,
     raw: pending.raw,
+    ...(shift
+      ? {
+        sourceSessionId: owning,
+        ...(title === undefined || title === '' ? {} : { sourceSessionTitle: title }),
+      }
+      : {}),
   })
 }
