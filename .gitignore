@@ -16,7 +16,8 @@ docs/plans
 docs/roadmap.md
 docs/host-diff
 .cursor/
-.tmp-*/
+.tmp-*
+out/
 THIRD-PARTY-NOTICES.md
 scripts/skills-ui-prototype.html
 extensions/

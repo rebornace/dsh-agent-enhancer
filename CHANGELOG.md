@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.4 - 2026-12-18
 
 ### Added
 
@@ -9,6 +9,7 @@
 - **后台静默运行（`browserAgentHeadless`，默认关）：** 浏览器控制独立页签 → 「浏览器与运行方式」新增开关，开启后专用 Playwright 浏览器以无窗口模式运行，适合定时任务与批量采集；仍使用同一专用 profile、上下文与审批/沙箱规则；运行时切换开关会重启并对齐专用浏览器。`browser_screenshot` 仍可用。测试：`browser-agent-preference-remount.test.ts`、`browser-agent-driver-setting.test.ts`。
 - **浏览器控制独立设置页签：** 原来折叠在「功能」页浏览器控制行下的全部高级设置移到独立 **浏览器控制** 页签，分「浏览器与运行方式 / 工具与采集 / 无人值守授权」三组；「功能」页保留总开关，并新增「浏览器设置」按钮/页签一键跳转。总开关未开时页签提示并可直接跳回功能页。既有 `browser_collect`、调试、演示录制、采集失败推送、闲置关闭与无人值守额度配置全部迁入，无新增开关。
 - **演示流程转快速采集配方：** 右侧栏已保存的演示流程菜单新增「转为快速采集」。只包含打开页面 + 翻页点击（下一页 / 加载更多）或滚动（PageDown / End）的流程会由宿主直接探测当前页面重复条目与字段（`title` / `url` / `price` / `score` / `image` / `text` 等），先试采集一页确认有结果，再保存为同名 `browser_collect` 采集配方（同一 `collect-recipes.json`，之后 `browser_collect { recipe }` 运行，不再消耗模型）；含表单、筛选或其他点击的流程会指出具体第几步无法转换并建议保留演示流程。测试：`tests/demo-to-collect.test.ts`。
+
 ### Fixed
 
 - **同主域名不同二级域名仍重复弹审批：** 「允许本站本次会话」和无人值守授权之前按精确 origin（scheme + host + port）记录，`hotel.qunar.com` 允许后切到 `www.qunar.com` / `qunar.com` 又会弹卡。现在统一按 `siteKeyOfUrl` 的站点键（scheme + 可注册主域名）授权，同主域名的二级域名在本次会话内共享；`com.cn` 等多段公共后缀仍按各自主域名区分，localhost 与 IP 保留端口。测试：`tests/browser-agent-approval.test.ts`、`approval-grant.test.ts`。
@@ -16,11 +17,14 @@
 - **浏览器审批卡 60 秒就随工具超时消失：** 多数带审批的浏览器工具沿用了默认 60 秒工具预算，用户暂时离开时审批卡会被工具超时直接取消且只报通用超时。现在 `BrowserApprovalGate` 有自己的 **15 分钟**审批等待（与 `browser_ask_user` / 登录等待一致）；超时返回明确的「等待批准超时（15 分钟），本次浏览器操作未执行」，审计记为 error，不再伪装成用户拒绝；带审批的工具预算拆为等待 + 操作余量（普通变更 15+1 分钟，`browser_collect` 15+3 分钟，`browser_demo_recipes` 15+15 分钟）；`browser_extract` 的登录人工暂停也补到 15 分钟，与 `browser_snapshot` 对齐。测试：`tests/browser-agent-approval.test.ts`。
 - **后台会话审批只弹 Windows 通知、看不到自定义审批卡：** 审批属于非当前打开的会话时，官方 composer 审批卡位于那个会话里；现在直接复用同一张清晰审批卡接管当前会话的输入区（与普通审批完全同一界面），标题栏注明「来自会话：…」并带「打开会话」，支持允许一次 / 此次对话都允许 / 拒绝 / 查看原始参数；打开来源会话后卡片迁移过去由那边 composer 接管，不会重复；当前会话已有自己的提问/审批时不会覆盖；远程与桌面仍共用同一次决定。测试：`tests/clear-approval-background-card.test.tsx`。
 - **不提「浏览器 / 打开」等字眼的请求不触发浏览器控制：** 系统提示词明确：只要给出网站名或链接并要查询、对比、统计、采集或保存实时页面数据（例如「查一下携程厦门集美区有哪些五星级酒店，统计并保存 CSV」），就直接用 `browser_navigate` → `browser_collect` / 快照，不要求出现「浏览器」字样，也不要改用 CUA 或 PowerShell 抓页面。已用自然提示词实测触发 `browser_navigate`。测试：`tests/browser-agent-prompt-natural.test.ts`。
-
 - **切换浏览器控制等开关需要重启才生效：** Cordis 对仅含 `.volatile()` 字段的配置更新只原地更新引用并派发 `loader/volatile-update`，不会走 `internal/update`。之前运行时只监听 `internal/update`，导致在设置里打开/关闭「浏览器控制」或切换专用浏览器 / 后台静默后，工具与提示直到重启 Desktop 才变化。现在同时监听 `loader/volatile-update` 并同步运行时，开关与高级选项立即生效。
 - **浏览器采集首屏也屏蔽媒体：** `browser_collect` 在启动/对齐驱动时不再先以未拦截资源的页面预加载一次起始 URL；改为空白启动后先装资源拦截路由再导航，图片 / 字体 / 媒体从第一页就被阻断，也避免首屏重复加载。同步修正了首屏预加载触发的批准摘要与等待时间。
 - **采集统计更省心：** `browser_collect` 保存文件时，≤25 行的小结果会在工具返回里直接列出全部行（之前固定只给 3 行，模型统计时还得另读文件）；更大的结果仍只给 3 行预览 + 文件路径。浏览器提示词也明确：已打开/已知 URL 的网页直接用 `browser_*`/`browser_collect`，不要让模型改走 PowerShell 抓 HTML 或自写 Playwright 脚本；统计大文件前先读保存的文件。
 - **采集失败截图推送（`browserAgentCollectEvidence`，默认开）：** 设置 → 浏览器控制 → 工具与采集新增开关；在 `browser_collect` 遇到 0 条结果、页面加载失败、部分页失败或首页加载异常时，通过远程控制给已绑定聊天推送一段文字摘要，并在 Telegram（`sendPhoto` 上传）与飞书（`im/v1/images` 上传 + 图片消息）附上当时页面截图（微信仅文字摘要，不落盘、不写调试日志）；同一会话 15 秒内最多推送一次，审批被拒 / 取消 / 选择器错误不推送，证据推送失败不影响采集本身。测试：`tools-collect.test.ts`、`telegram-transport.test.ts`、`remote-feishu-transport.test.ts`、`remote-hub.test.ts`。
+
+### Docs
+
+- README / README.en CLI 安装示例改为 `@0.6.4`。
 
 ## 0.6.3 - 2026-12-18
 
