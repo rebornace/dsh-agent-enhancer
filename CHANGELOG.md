@@ -7,7 +7,11 @@
 - **浏览器批量采集（`browser_collect`，随浏览器控制开启，默认开启）：** 智能体可按条目 / 字段 CSS 选择器，在一次工具调用里由宿主连续翻页（`nextSelector`）、按 URL 模板（`urlTemplate` + `{page}`）或无限滚动（`scroll`）提取重复条目，跨页去重并可选写入工作区文件（按扩展名输出 CSV / JSON / JSONL / Markdown；`saveTo` 支持 `{date}` / `{time}` 占位符）。默认只返回紧凑预览与保存路径，不逐页截图；默认屏蔽图片 / 字体 / 媒体请求提速（`blockResources: false` 可关闭）；仍走单次审批、只读标签拒绝、官方权限预设与工作区文件沙箱，不自动登录或绕过验证码。`urlTemplate` 可开 `concurrency` 1–4 并发抓页（仍按页序合并去重），所有加载可按 `retries` 0–3 重试超时/5xx/408/429。
 - **采集配方可复用（`saveRecipe` / `recipe` / `browser_collect_recipes`）：** 用完整配置跑一次并加 `saveRecipe: "名称"` 即可保存（同名更新）；下次 `browser_collect { recipe: "名称", maxPages?, maxItems?, saveTo?, startPage? }` 直接复用，不再让模型重新给选择器。配方存 `plugin-data/<包>/collect-recipes.json`（最多 50 个，不含页面内容/截图，记录最近一次运行结果），支持 `browser_collect_recipes` 的 list / delete / rename。**侧栏「采集模式」列表**可在右侧栏浏览器面板查看已保存配方（来源、字段、限额、保存路径、上次结果），并支持重命名、删除或一键「发给智能体」把运行请求填入输入框（实际采集仍由工具调用与审批控制，面板不直接运行）。测试：`collect.test.ts`、`collect-recipes.test.ts`、`tools-collect.test.ts`、`browser-agent-collect-recipes-runtime.test.ts`、`browser-agent-collect-e2e.test.ts`。
 - **后台静默运行（`browserAgentHeadless`，默认关）：** 设置 → 浏览器控制 → 高级设置新增开关，开启后专用 Playwright 浏览器以无窗口模式运行，适合定时任务与批量采集；仍使用同一专用 profile、上下文与审批/沙箱规则；运行时切换开关会重启并对齐专用浏览器。`browser_screenshot` 仍可用。测试：`browser-agent-preference-remount.test.ts`、`browser-agent-driver-setting.test.ts`。
+### Fixed
+
+- **切换浏览器控制等开关需要重启才生效：** Cordis 对仅含 `.volatile()` 字段的配置更新只原地更新引用并派发 `loader/volatile-update`，不会走 `internal/update`。之前运行时只监听 `internal/update`，导致在设置里打开/关闭「浏览器控制」或切换专用浏览器 / 后台静默后，工具与提示直到重启 Desktop 才变化。现在同时监听 `loader/volatile-update` 并同步运行时，开关与高级选项立即生效。
 - **浏览器采集首屏也屏蔽媒体：** `browser_collect` 在启动/对齐驱动时不再先以未拦截资源的页面预加载一次起始 URL；改为空白启动后先装资源拦截路由再导航，图片 / 字体 / 媒体从第一页就被阻断，也避免首屏重复加载。同步修正了首屏预加载触发的批准摘要与等待时间。
+- **采集统计更省心：** `browser_collect` 保存文件时，≤25 行的小结果会在工具返回里直接列出全部行（之前固定只给 3 行，模型统计时还得另读文件）；更大的结果仍只给 3 行预览 + 文件路径。浏览器提示词也明确：已打开/已知 URL 的网页直接用 `browser_*`/`browser_collect`，不要让模型改走 PowerShell 抓 HTML 或自写 Playwright 脚本；统计大文件前先读保存的文件。
 - **采集失败截图推送（`browserAgentCollectEvidence`，默认开）：** 设置 → 浏览器控制 → 高级设置新增开关；在 `browser_collect` 遇到 0 条结果、页面加载失败、部分页失败或首页加载异常时，通过远程控制给已绑定聊天推送一段文字摘要，并在 Telegram（`sendPhoto` 上传）与飞书（`im/v1/images` 上传 + 图片消息）附上当时页面截图（微信仅文字摘要，不落盘、不写调试日志）；同一会话 15 秒内最多推送一次，审批被拒 / 取消 / 选择器错误不推送，证据推送失败不影响采集本身。测试：`tools-collect.test.ts`、`telegram-transport.test.ts`、`remote-feishu-transport.test.ts`、`remote-hub.test.ts`。
 
 ## 0.6.3 - 2026-12-18

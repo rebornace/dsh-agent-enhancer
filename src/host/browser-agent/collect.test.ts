@@ -368,6 +368,29 @@ describe('collect output', () => {
     expect(unsaved).toContain('5 more rows; pass saveTo')
     expect(unsaved.split('\n').filter(line => line.startsWith('{"title"')).length).toBe(20)
 
+    const fifteen: CollectResult = {
+      ...result,
+      rows: Array.from({ length: 15 }, (_, index) => ({ title: `hotel ${index}`, tags: [], note: null })),
+      failedPages: [],
+    }
+    const savedSmall = formatCollectSummary(fifteen, {
+      saved: { path: 'out/hotels.csv', format: 'csv', bytes: 512 },
+    })
+    expect(savedSmall).toContain('sample (first 15 of 15 rows):')
+    expect(savedSmall).toContain('hotel 14')
+    expect(savedSmall).not.toContain('more rows')
+
+    const thirty: CollectResult = {
+      ...result,
+      rows: Array.from({ length: 30 }, (_, index) => ({ title: `row ${index}`, tags: [], note: null })),
+      failedPages: [],
+    }
+    const savedLarge = formatCollectSummary(thirty, {
+      saved: { path: 'out/hotels.csv', format: 'csv', bytes: 1024 },
+    })
+    expect(savedLarge).toContain('sample (first 3 of 30 rows):')
+    expect(savedLarge).toContain('27 more rows in out/hotels.csv')
+
     const empty = formatCollectSummary({ ...result, rows: [], failedPages: [] })
     expect(empty).toContain('items: 0')
     expect(empty).toContain('no items matched')

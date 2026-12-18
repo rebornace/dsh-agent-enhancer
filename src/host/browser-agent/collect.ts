@@ -18,6 +18,7 @@ export const COLLECT_MAX_FIELDS = 40
 export const COLLECT_TOOL_TIMEOUT_MS = 180_000
 export const COLLECT_PREVIEW_ROWS = 20
 export const COLLECT_SAVE_PREVIEW_ROWS = 3
+export const COLLECT_SAVE_FULL_LIMIT = 25
 export const COLLECT_MAX_CONCURRENCY = 4
 export const COLLECT_DEFAULT_RETRIES = 1
 export const COLLECT_MAX_RETRIES = 3
@@ -591,7 +592,9 @@ export function formatCollectSummary(
   }
   const limit = options.saved === undefined
     ? Math.max(1, options.previewRows ?? COLLECT_PREVIEW_ROWS)
-    : COLLECT_SAVE_PREVIEW_ROWS
+    : result.rows.length <= COLLECT_SAVE_FULL_LIMIT
+      ? result.rows.length
+      : COLLECT_SAVE_PREVIEW_ROWS
   const sample = result.rows.slice(0, limit)
   lines.push(`sample (first ${sample.length} of ${result.rows.length} rows):`)
   for (const row of sample) {

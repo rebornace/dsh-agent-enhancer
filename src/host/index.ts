@@ -2078,8 +2078,7 @@ export function apply(ctx: Context, config: Config): void {
     () => toolAliveInstall.tracker,
   )
   ctx.effect(() => {
-    const unsubscribe = ctx.on('internal/update', (resolvedConfig, next) => {
-      const cfg = resolvedConfig as Config
+    const syncLive = (cfg: Config): void => {
       const prevBrowser = browserAgentLive.browser
       const prevHeadless = browserAgentLive.headless
       browserAgentLive.enabled = cfg.browserAgentEnabled.get()
@@ -2105,9 +2104,21 @@ export function apply(ctx: Context, config: Config): void {
           ctx.logger.warn(`agent-enhancer: browser preference align after settings failed: ${detail}`)
         })
       }
+    }
+    const unsubscribe = ctx.on('internal/update', (resolvedConfig, next) => {
+      syncLive(resolvedConfig as Config)
       return next()
     })
+    // Schema `.volatile()` fields update their refs in place and emit only
+    // `loader/volatile-update` (not `internal/update`) on the owning fiber.
+    // Settings toggles like browserAgentEnabled must remount tools live.
+    const unsubscribeVolatile = (ctx as unknown as {
+      on(name: string, listener: (paths: readonly (readonly string[])[]) => void): () => void
+    }).on('loader/volatile-update', () => {
+      syncLive(config)
+    })
     return async () => {
+      unsubscribeVolatile()
       unsubscribe()
       clearApprovalBridge?.dispose()
       clearApprovalBridge = null
