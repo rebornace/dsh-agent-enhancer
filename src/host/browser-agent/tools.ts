@@ -2,7 +2,11 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { ParameterSchemaSpec } from '@deepseek-ai/dsh-tools'
 import type { Context } from '@deepseek-ai/cordis'
 import { BROWSER_AGENT_UNATTENDED } from '../../config.ts'
-import type { BrowserApprovalGate } from './approval.ts'
+import {
+  BrowserApprovalTimeoutError,
+  BROWSER_APPROVAL_WAIT_MS,
+  type BrowserApprovalGate,
+} from './approval.ts'
 import type { BrowserDriver } from './driver.ts'
 import type { BrowserHumanGate } from './human-gate.ts'
 import { pickAutoNavigateHref, pathsDiffer } from './auto-nav.ts'
@@ -35,6 +39,11 @@ type ToolExec = {
 }
 
 const HUMAN_WAIT_TIMEOUT_MS = 15 * 60_000
+/** Operation allowance added after a 15-minute approval wait. */
+const BROWSER_MUTATION_OP_MARGIN_MS = 60_000
+const BROWSER_MUTATION_TOOL_TIMEOUT_MS = BROWSER_APPROVAL_WAIT_MS + BROWSER_MUTATION_OP_MARGIN_MS
+const BROWSER_COLLECT_TOOL_TIMEOUT_MS = BROWSER_APPROVAL_WAIT_MS + COLLECT_TOOL_TIMEOUT_MS
+const BROWSER_DEMO_REPLAY_TOOL_TIMEOUT_MS = BROWSER_APPROVAL_WAIT_MS + HUMAN_WAIT_TIMEOUT_MS
 
 function textTool(name: string, description: string, parameters: ParameterSchemaSpec, execute: (
   args: Record<string, unknown>,
@@ -477,14 +486,33 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
     const thumbnail = targetRef === undefined || typeof thumbDriver.thumbnail !== 'function'
       ? null
       : await thumbDriver.thumbnail(targetRef).catch(() => null)
-    const decision = await options.approval.requestApproval({
-      sessionId,
-      tool,
-      summary,
-      url: effectiveUrl,
-      signal: exec.signal,
-      ...(thumbnail === null ? {} : { thumbnail }),
-    })
+    let decision: 'allow' | 'deny'
+    try {
+      decision = await options.approval.requestApproval({
+        sessionId,
+        tool,
+        summary,
+        url: effectiveUrl,
+        signal: exec.signal,
+        ...(thumbnail === null ? {} : { thumbnail }),
+      })
+    } catch (error) {
+      if (error instanceof BrowserApprovalTimeoutError) {
+        const recordedUrl = effectiveUrl ?? url
+        options.sessions.record({
+          sessionId,
+          tool,
+          summary,
+          ...(recordedUrl === undefined ? {} : { url: recordedUrl }),
+          outcome: 'error',
+        })
+        throw new Error(
+          `等待批准超时（${Math.max(1, Math.round(error.timeoutMs / 60_000))} 分钟），本次浏览器操作未执行。`
+          + '请回到桌面审批卡点「允许一次」，或在演示流程上开启「允许无人值守」后重试。',
+        )
+      }
+      throw error
+    }
     if (decision === 'deny') {
       options.sessions.record({
         sessionId,
@@ -945,6 +973,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
         throw error
       }
     },
+    BROWSER_MUTATION_TOOL_TIMEOUT_MS,
   )))
 
   disposers.push(ctx.tools.register(textTool(
@@ -1105,6 +1134,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
         throw error
       }
     },
+    BROWSER_MUTATION_TOOL_TIMEOUT_MS,
   )))
 
   disposers.push(ctx.tools.register(textTool(
@@ -1180,6 +1210,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
         throw error
       }
     },
+    BROWSER_MUTATION_TOOL_TIMEOUT_MS,
   )))
 
   disposers.push(ctx.tools.register(textTool(
@@ -1230,6 +1261,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
         throw error
       }
     },
+    BROWSER_MUTATION_TOOL_TIMEOUT_MS,
   )))
 
   disposers.push(ctx.tools.register(textTool(
@@ -1334,6 +1366,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
         throw error
       }
     },
+    HUMAN_WAIT_TIMEOUT_MS,
   )))
 
   disposers.push(ctx.tools.register(textTool(
@@ -1547,7 +1580,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
         throw error
       }
     },
-    COLLECT_TOOL_TIMEOUT_MS,
+    BROWSER_COLLECT_TOOL_TIMEOUT_MS,
   )))
 
   disposers.push(ctx.tools.register(textTool(
@@ -2205,6 +2238,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
         'Action: the replay stopped; the page is whatever the last ok step left behind. Continue with browser_snapshot + click/type, or browser_ask_user for a secret. Do not claim the flow finished. If a control had moved and you worked around it, finish the job and then call browser_demo_recipes { action: "heal" } so the user can keep that fix.',
       ].join('\n')
     },
+    BROWSER_DEMO_REPLAY_TOOL_TIMEOUT_MS,
   )))
 
   disposers.push(ctx.tools.register(textTool(
@@ -2276,6 +2310,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
       options.onMutation?.({ sessionId, tool: 'browser_follow_tab', url: result.url })
       return `following tab ${result.tabId}\nurl: ${result.url}\ntitle: ${result.title}`
     },
+    BROWSER_MUTATION_TOOL_TIMEOUT_MS,
   )))
 
   return () => {

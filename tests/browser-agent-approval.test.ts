@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { BrowserApprovalGate } from '../src/host/browser-agent/approval.ts'
+import {
+  BROWSER_APPROVAL_WAIT_MS,
+  BrowserApprovalGate,
+  BrowserApprovalTimeoutError,
+  type BrowserApprovalRequest,
+} from '../src/host/browser-agent/approval.ts'
 
 describe('BrowserApprovalGate', () => {
   it('keeps the target preview only while the request is pending', async () => {
@@ -133,5 +138,41 @@ describe('BrowserApprovalGate', () => {
     })
     gate.clearSession('s1')
     await expect(cancelled).rejects.toThrow(/session cleared/)
+  })
+
+  it('times out an unanswered card with a distinct error instead of a denial', async () => {
+    expect(BROWSER_APPROVAL_WAIT_MS).toBe(15 * 60_000)
+    const gate = new BrowserApprovalGate({ timeoutMs: 25 })
+    const seen: Array<BrowserApprovalRequest | null> = []
+    gate.setListener(request => { seen.push(request) })
+    const pending = gate.requestApproval({
+      sessionId: 's1',
+      tool: 'browser_click',
+      summary: 'Click ref 1',
+      url: 'https://example.com',
+      signal: new AbortController().signal,
+    })
+    const error = await pending.catch((cause: unknown) => cause)
+    expect(error).toBeInstanceOf(BrowserApprovalTimeoutError)
+    expect((error as Error).message).toContain('未执行')
+    expect((error as Error).message).not.toContain('denied')
+    expect(gate.current()).toBeNull()
+    expect(seen[0]?.tool).toBe('browser_click')
+    expect(seen[seen.length - 1]).toBeNull()
+  })
+
+  it('clears the approval timer when the user answers first', async () => {
+    const gate = new BrowserApprovalGate({ timeoutMs: 30 })
+    const pending = gate.requestApproval({
+      sessionId: 's1',
+      tool: 'browser_scroll',
+      summary: 'Scroll',
+      url: 'https://example.com',
+      signal: new AbortController().signal,
+    })
+    expect(gate.resolve(gate.current()!.id, 'allow-once')).toBe(true)
+    await expect(pending).resolves.toBe('allow')
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(gate.current()).toBeNull()
   })
 })

@@ -11,6 +11,7 @@
 - **演示流程转快速采集配方：** 右侧栏已保存的演示流程菜单新增「转为快速采集」。只包含打开页面 + 翻页点击（下一页 / 加载更多）或滚动（PageDown / End）的流程会由宿主直接探测当前页面重复条目与字段（`title` / `url` / `price` / `score` / `image` / `text` 等），先试采集一页确认有结果，再保存为同名 `browser_collect` 采集配方（同一 `collect-recipes.json`，之后 `browser_collect { recipe }` 运行，不再消耗模型）；含表单、筛选或其他点击的流程会指出具体第几步无法转换并建议保留演示流程。测试：`tests/demo-to-collect.test.ts`。
 ### Fixed
 
+- **浏览器审批卡 60 秒就随工具超时消失：** 多数带审批的浏览器工具沿用了默认 60 秒工具预算，用户暂时离开时审批卡会被工具超时直接取消且只报通用超时。现在 `BrowserApprovalGate` 有自己的 **15 分钟**审批等待（与 `browser_ask_user` / 登录等待一致）；超时返回明确的「等待批准超时（15 分钟），本次浏览器操作未执行」，审计记为 error，不再伪装成用户拒绝；带审批的工具预算拆为等待 + 操作余量（普通变更 15+1 分钟，`browser_collect` 15+3 分钟，`browser_demo_recipes` 15+15 分钟）；`browser_extract` 的登录人工暂停也补到 15 分钟，与 `browser_snapshot` 对齐。测试：`tests/browser-agent-approval.test.ts`。
 - **后台会话审批只弹 Windows 通知、看不到自定义审批卡：** 审批属于非当前打开的会话时，官方 composer 审批卡位于那个会话里；现在直接复用同一张清晰审批卡接管当前会话的输入区（与普通审批完全同一界面），标题栏注明「来自会话：…」并带「打开会话」，支持允许一次 / 此次对话都允许 / 拒绝 / 查看原始参数；打开来源会话后卡片迁移过去由那边 composer 接管，不会重复；当前会话已有自己的提问/审批时不会覆盖；远程与桌面仍共用同一次决定。测试：`tests/clear-approval-background-card.test.tsx`。
 - **不提「浏览器 / 打开」等字眼的请求不触发浏览器控制：** 系统提示词明确：只要给出网站名或链接并要查询、对比、统计、采集或保存实时页面数据（例如「查一下携程厦门集美区有哪些五星级酒店，统计并保存 CSV」），就直接用 `browser_navigate` → `browser_collect` / 快照，不要求出现「浏览器」字样，也不要改用 CUA 或 PowerShell 抓页面。已用自然提示词实测触发 `browser_navigate`。测试：`tests/browser-agent-prompt-natural.test.ts`。
 

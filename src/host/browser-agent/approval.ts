@@ -2,6 +2,26 @@ import { originOfUrl } from './protocol.ts'
 
 export type BrowserApprovalDecision = 'allow-once' | 'allow-origin' | 'deny'
 
+/**
+ * How long one approval card waits for a person before timing out. Kept in
+ * step with the browser human-wait budget (15 minutes) and separated from the
+ * tool operation budget so the card never disappears on a 60s default tool
+ * timeout while the user is away.
+ */
+export const BROWSER_APPROVAL_WAIT_MS = 15 * 60_000
+
+/** Thrown when nobody answered an approval card before BROWSER_APPROVAL_WAIT_MS. */
+export class BrowserApprovalTimeoutError extends Error {
+  override readonly name = 'BrowserApprovalTimeoutError'
+  readonly timeoutMs: number
+
+  constructor(timeoutMs: number = BROWSER_APPROVAL_WAIT_MS) {
+    const minutes = Math.max(1, Math.round(timeoutMs / 60_000))
+    super(`等待批准超过 ${minutes} 分钟，本次浏览器操作未执行。`)
+    this.timeoutMs = timeoutMs
+  }
+}
+
 export interface BrowserApprovalRequest {
   readonly id: string
   readonly sessionId: string
@@ -26,7 +46,12 @@ type Pending = {
   readonly request: BrowserApprovalRequest
   readonly resolve: (decision: BrowserApprovalDecision) => void
   readonly reject: (error: Error) => void
-  readonly detachAbort: () => void
+  readonly cleanup: () => void
+}
+
+export interface BrowserApprovalGateOptions {
+  /** Approval wait budget in ms; defaults to BROWSER_APPROVAL_WAIT_MS. */
+  readonly timeoutMs?: number
 }
 
 /** In-memory approval gate for mutating browser tools (dialog-driven only). */
@@ -34,8 +59,14 @@ export class BrowserApprovalGate {
   private readonly pending = new Map<string, Pending>()
   private readonly allowedOrigins = new Map<string, Set<string>>()
   private readonly grants = new Map<string, BrowserOriginGrant>()
+  private readonly waitTimeoutMs: number
   private seq = 0
   private listener: ((request: BrowserApprovalRequest | null) => void) | undefined
+
+  constructor(options: BrowserApprovalGateOptions = {}) {
+    const configured = options.timeoutMs ?? BROWSER_APPROVAL_WAIT_MS
+    this.waitTimeoutMs = Number.isFinite(configured) && configured > 0 ? configured : 0
+  }
 
   setListener(listener: ((request: BrowserApprovalRequest | null) => void) | undefined): void {
     this.listener = listener
@@ -95,7 +126,7 @@ export class BrowserApprovalGate {
     for (const [id, entry] of [...this.pending]) {
       if (entry.request.sessionId !== sessionId) continue
       this.pending.delete(id)
-      entry.detachAbort()
+      entry.cleanup()
       entry.reject(new Error('browser approval cancelled: session cleared'))
     }
     this.emitTop()
@@ -104,7 +135,7 @@ export class BrowserApprovalGate {
   clearAll(): void {
     this.allowedOrigins.clear()
     for (const [, entry] of this.pending) {
-      entry.detachAbort()
+      entry.cleanup()
       entry.reject(new Error('browser approval cancelled'))
     }
     this.pending.clear()
@@ -180,23 +211,40 @@ export class BrowserApprovalGate {
     }
 
     const decision = await new Promise<BrowserApprovalDecision>((resolve, reject) => {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const cleanup = () => {
+        input.signal.removeEventListener('abort', onAbort)
+        if (timer !== undefined) {
+          clearTimeout(timer)
+          timer = undefined
+        }
+      }
       const onAbort = () => {
         const entry = this.pending.get(id)
         if (entry === undefined) return
         this.pending.delete(id)
-        entry.detachAbort()
+        cleanup()
         reject(new Error('browser approval aborted'))
         this.emitTop()
       }
-      const detachAbort = () => {
-        input.signal.removeEventListener('abort', onAbort)
+      const onTimeout = () => {
+        const entry = this.pending.get(id)
+        if (entry === undefined) return
+        this.pending.delete(id)
+        cleanup()
+        reject(new BrowserApprovalTimeoutError(this.waitTimeoutMs))
+        this.emitTop()
       }
       this.pending.set(id, {
         request,
         resolve,
         reject,
-        detachAbort,
+        cleanup,
       })
+      if (this.waitTimeoutMs > 0) {
+        timer = setTimeout(onTimeout, this.waitTimeoutMs)
+        ;(timer as { unref?: () => void }).unref?.()
+      }
       input.signal.addEventListener('abort', onAbort, { once: true })
       this.emitTop()
     })
@@ -217,7 +265,7 @@ export class BrowserApprovalGate {
     const entry = this.pending.get(id)
     if (entry === undefined) return false
     this.pending.delete(id)
-    entry.detachAbort()
+    entry.cleanup()
     entry.resolve(decision)
     this.emitTop()
     return true
