@@ -44,6 +44,7 @@ import type { ContextInspectCategory } from '../host/context-inspect.ts'
 import { agentLocales } from './locales.ts'
 import {
   agentEnhancerCall,
+  agentEnhancerBrowserAgentSnapshot,
   agentEnhancerClearApprovalSnapshot,
   agentEnhancerUsageSummary,
   agentEnhancerProviderBalances,
@@ -60,6 +61,9 @@ import {
   BROWSER_AGENT_TAB_KIND,
 } from './browser-agent/kind.ts'
 import { BrowserAgentOverlay } from './browser-agent/overlay.tsx'
+import { BrowserApprovalComposer } from './browser-agent/approval-composer.tsx'
+import { browserPendingFromSnapshot, isBrowserApprovalPending } from './browser-agent/pending.ts'
+import type { BrowserApprovalPending } from './browser-agent/pending.ts'
 import { BrowserAgentTab, BrowserAgentTabTitle } from './browser-agent/tab.tsx'
 import {
   ClearApprovalComposer,
@@ -140,6 +144,60 @@ export const inject = [
   // Clear-approval composer seat uses official pending-interaction publish.
   'uiSession',
 ]
+
+interface ApprovalSessionRow {
+  readonly id?: string
+  readonly displayTitle?: string
+  readonly title?: string
+  readonly retainedBy?: { readonly mainView?: number }
+}
+
+function approvalSessionRows(ctx: unknown): Record<string, ApprovalSessionRow> {
+  try {
+    const sessions = (ctx as { get?: (key: string) => unknown }).get?.('sessions') as {
+      list?: { getSnapshot?: () => unknown }
+    } | undefined
+    const snap = sessions?.list?.getSnapshot?.() as {
+      readonly byId?: Record<string, ApprovalSessionRow>
+    } | undefined
+    if (snap?.byId !== undefined && snap.byId !== null) return snap.byId
+  } catch {
+    // No Session list available.
+  }
+  return {}
+}
+
+function approvalActiveSessionId(ctx: unknown): string | undefined {
+  for (const [key, row] of Object.entries(approvalSessionRows(ctx))) {
+    if ((row?.retainedBy?.mainView ?? 0) > 0) {
+      return typeof row.id === 'string' && row.id !== '' ? row.id : key
+    }
+  }
+  return undefined
+}
+
+function approvalSessionTitle(ctx: unknown, sessionId: string): string | undefined {
+  const row = approvalSessionRows(ctx)[sessionId]
+  if (row === undefined) return undefined
+  const title = row.displayTitle ?? row.title ?? sessionId
+  return title.trim() === '' ? undefined : title
+}
+
+function openApprovalSession(ctx: unknown, sessionId: string): void {
+  try {
+    const workspace = (ctx as { get?: (key: string) => unknown }).get?.('uiWorkspace') as {
+      openSession?: (sessionId: string) => void
+    } | undefined
+    workspace?.openSession?.(sessionId)
+  } catch {
+    // ignore navigation failure; the approval still resolves.
+  }
+  try {
+    window.focus()
+  } catch {
+    // ignore
+  }
+}
 
 export function apply(ctx: Context): void {
   ctx.effect(installCss)
@@ -417,59 +475,6 @@ export function apply(ctx: Context): void {
     const clear = () => {
       while (disposers.length > 0) disposers.pop()?.()
     }
-    const sessionRows = (): Record<string, {
-      readonly id?: string
-      readonly displayTitle?: string
-      readonly title?: string
-      readonly retainedBy?: { readonly mainView?: number }
-    }> => {
-      try {
-        const sessions = (ctx as unknown as { get?: (key: string) => unknown }).get?.('sessions') as {
-          list?: { getSnapshot?: () => unknown }
-        } | undefined
-        const snap = sessions?.list?.getSnapshot?.() as {
-          readonly byId?: Record<string, {
-            readonly id?: string
-            readonly displayTitle?: string
-            readonly title?: string
-            readonly retainedBy?: { readonly mainView?: number }
-          }>
-        } | undefined
-        if (snap?.byId !== undefined && snap.byId !== null) return snap.byId
-      } catch {
-        // No Session list available.
-      }
-      return {}
-    }
-    const activeSessionInfo = (): { readonly id?: string } => {
-      for (const [key, row] of Object.entries(sessionRows())) {
-        if ((row?.retainedBy?.mainView ?? 0) > 0) {
-          return { id: typeof row.id === 'string' && row.id !== '' ? row.id : key }
-        }
-      }
-      return {}
-    }
-    const titleOfSession = (sessionId: string): string | undefined => {
-      const row = sessionRows()[sessionId]
-      if (row === undefined) return undefined
-      const title = row.displayTitle ?? row.title ?? sessionId
-      return title.trim() === '' ? undefined : title
-    }
-    const openSession = (sessionId: string) => {
-      try {
-        const workspace = (ctx as unknown as { get?: (key: string) => unknown }).get?.('uiWorkspace') as {
-          openSession?: (sessionId: string) => void
-        } | undefined
-        workspace?.openSession?.(sessionId)
-      } catch {
-        // ignore navigation failure; the approval still resolves.
-      }
-      try {
-        window.focus()
-      } catch {
-        // ignore
-      }
-    }
     const synchronize = () => {
       clear()
       if (!resolveSettings(form.getSnapshot().value).clearApprovalEnabled) return
@@ -514,11 +519,11 @@ export function apply(ctx: Context): void {
             dropPublished()
             return
           }
-          const active = activeSessionInfo()
+          const activeId = approvalActiveSessionId(ctx)
           let hasActiveSessionOtherPending = false
-          if (active.id !== undefined && active.id !== snap.pending.sessionId) {
+          if (activeId !== undefined && activeId !== snap.pending.sessionId) {
             try {
-              const side = uiSession?.pendingInteractions?.getSnapshot?.().get(active.id) as
+              const side = uiSession?.pendingInteractions?.getSnapshot?.().get(activeId) as
                 | { readonly kind?: unknown; readonly id?: unknown }
                 | null
                 | undefined
@@ -531,9 +536,9 @@ export function apply(ctx: Context): void {
               // Registry unavailable: keep the card in its owning Session.
             }
           }
-          const sourceSessionTitle = titleOfSession(snap.pending.sessionId)
+          const sourceSessionTitle = approvalSessionTitle(ctx, snap.pending.sessionId)
           const next = pendingFromSnapshot(snap, {
-            ...(active.id === undefined ? {} : { activeSessionId: active.id as never }),
+            ...(activeId === undefined ? {} : { activeSessionId: activeId as never }),
             ...(sourceSessionTitle === undefined ? {} : { sourceSessionTitle }),
             hasActiveSessionOtherPending,
           })
@@ -570,7 +575,136 @@ export function apply(ctx: Context): void {
         t,
         matched: props.matched,
         getRemote: () => agentEnhancerRemote,
-        onOpenSession: openSession,
+        onOpenSession: sessionId => { openApprovalSession(ctx, sessionId) },
+      }))))
+
+      void syncPending()
+      const timer = setInterval(() => { void syncPending() }, 400)
+      disposers.push(() => {
+        clearInterval(timer)
+        dropPublished()
+      })
+    }
+    const unsubscribe = form.subscribe(synchronize)
+    synchronize()
+    return () => {
+      unsubscribe()
+      clear()
+    }
+  })
+
+  // Browser mutation approval: same composer-seat takeover card as clear
+  // approval, with the target thumbnail and allow-origin action. A background
+  // Session's approval is presented in the currently viewed Session.
+  ctx.effect(() => {
+    const disposers: Array<() => void> = []
+    const clear = () => {
+      while (disposers.length > 0) disposers.pop()?.()
+    }
+    const synchronize = () => {
+      clear()
+      if (!resolveSettings(form.getSnapshot().value).browserAgentEnabled) return
+      type UiSession = {
+        registerPendingInteraction: <T extends BrowserApprovalPending>(
+          precedence: (interaction: T) => number,
+        ) => (
+          interaction: T,
+          delegate: () => Promise<void>,
+        ) => () => void
+        pendingInteractions?: {
+          getSnapshot: () => ReadonlyMap<string, unknown>
+        }
+      }
+      let uiSession: UiSession | undefined
+      try {
+        uiSession = (ctx as { uiSession?: UiSession }).uiSession
+      } catch {
+        return
+      }
+      if (uiSession === undefined || typeof uiSession.registerPendingInteraction !== 'function') return
+      const publish = uiSession.registerPendingInteraction<BrowserApprovalPending>(() => 9)
+      let removePublished: (() => void) | undefined
+      let publishedId: string | null = null
+      let publishedTarget: string | null = null
+      let publishedSourceTitle: string | undefined
+      let published: BrowserApprovalPending | null = null
+
+      const dropPublished = () => {
+        removePublished?.()
+        removePublished = undefined
+        publishedId = null
+        publishedTarget = null
+        publishedSourceTitle = undefined
+        published = null
+      }
+
+      const syncPending = async () => {
+        try {
+          const snap = await agentEnhancerBrowserAgentSnapshot.invoke(agentEnhancerRemote)
+          if (!snap.enabled || snap.pending === null) {
+            dropPublished()
+            return
+          }
+          const activeId = approvalActiveSessionId(ctx)
+          let hasActiveSessionOtherPending = false
+          if (activeId !== undefined && activeId !== snap.pending.sessionId) {
+            try {
+              const side = uiSession?.pendingInteractions?.getSnapshot?.().get(activeId) as
+                | { readonly kind?: unknown; readonly id?: unknown }
+                | null
+                | undefined
+              if (side !== undefined && side !== null) {
+                hasActiveSessionOtherPending = !(
+                  side.kind === 'browser-approval' && side.id === snap.pending.id
+                )
+              }
+            } catch {
+              // Registry unavailable: keep the card in its owning Session.
+            }
+          }
+          const sourceSessionTitle = approvalSessionTitle(ctx, snap.pending.sessionId)
+          const next = browserPendingFromSnapshot(snap, {
+            ...(activeId === undefined ? {} : { activeSessionId: activeId as never }),
+            ...(sourceSessionTitle === undefined ? {} : { sourceSessionTitle }),
+            hasActiveSessionOtherPending,
+          })
+          if (next === null) {
+            dropPublished()
+            return
+          }
+          if (
+            publishedId === next.id
+            && publishedTarget === next.sessionId
+            && publishedSourceTitle === next.sourceSessionTitle
+            && published !== null
+          ) return
+          dropPublished()
+          published = next
+          publishedId = next.id
+          publishedTarget = next.sessionId
+          publishedSourceTitle = next.sourceSessionTitle
+          removePublished = publish(next, async () => {
+            next.settle()
+          })
+        } catch {
+          // Host unreachable — leave any published card until the next tick.
+        }
+      }
+
+      disposers.push(ctx.slots.inject('conversation.composer', () => ctx.slots.register({
+        name: 'conversation.composer',
+        priority: 0,
+        select: (props: ComposerChainProps): BrowserApprovalPending | null => {
+          const pending = props.pendingInteraction
+          if (pending === undefined || pending === null) return null
+          return isBrowserApprovalPending(pending) ? pending : null
+        },
+        locale: 'agent-enhancer',
+      }, (props: { matched: BrowserApprovalPending }) => createElement(BrowserApprovalComposer, {
+        t,
+        matched: props.matched,
+        getRemote: () => agentEnhancerRemote,
+        onOpenSession: sessionId => { openApprovalSession(ctx, sessionId) },
       }))))
 
       void syncPending()
