@@ -172,6 +172,8 @@ export type EnhancerSettings = Readonly<Record<`${ModuleName}Enabled`, boolean>>
   readonly browserAgentDemonstrate: boolean
   /** Structured batch collection tool (browser_collect). Default on with browser agent. */
   readonly browserAgentCollect: boolean
+  /** Run the dedicated browser without a window (background/scheduled collection). */
+  readonly browserAgentHeadless: boolean
   /** Close agent tabs nobody used for this long; `never` disables the sweep. */
   readonly browserAgentIdleClose: BrowserAgentIdleClose
   /** Unattended-run grant length in minutes (bounded, see BROWSER_AGENT_UNATTENDED). */
@@ -228,6 +230,7 @@ export const DEFAULT_SETTINGS: EnhancerSettings = {
   browserAgentDebugTools: false,
   browserAgentDemonstrate: false,
   browserAgentCollect: true,
+  browserAgentHeadless: false,
   browserAgentIdleClose: '10m',
   browserAgentUnattendedMinutes: BROWSER_AGENT_UNATTENDED.minutes.default,
   browserAgentUnattendedActions: BROWSER_AGENT_UNATTENDED.actions.default,
@@ -287,6 +290,7 @@ export function resolveSettings(value: Partial<EnhancerSettings> | undefined): E
     browserAgentDebugTools: value?.browserAgentDebugTools === true,
     browserAgentDemonstrate: value?.browserAgentDemonstrate === true,
     browserAgentCollect: value?.browserAgentCollect ?? true,
+    browserAgentHeadless: value?.browserAgentHeadless === true,
     browserAgentIdleClose: resolveBrowserAgentIdleClose(value?.browserAgentIdleClose),
     browserAgentUnattendedMinutes: resolveBrowserAgentUnattendedMinutes(value?.browserAgentUnattendedMinutes),
     browserAgentUnattendedActions: resolveBrowserAgentUnattendedActions(value?.browserAgentUnattendedActions),

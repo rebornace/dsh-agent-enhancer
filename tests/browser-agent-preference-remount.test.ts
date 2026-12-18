@@ -4,7 +4,7 @@ import type { SoftPauseGate } from '../src/host/soft-pause/gate.ts'
 
 const ensureReady = vi.fn(async () => undefined)
 const dispose = vi.fn(async () => undefined)
-const constructed: Array<{ preference: string }> = []
+const constructed: Array<{ preference: string; headless: boolean }> = []
 
 vi.mock('../src/host/browser-agent/playwright-driver.ts', () => {
   class MockPlaywrightDriver {
@@ -14,11 +14,12 @@ vi.mock('../src/host/browser-agent/playwright-driver.ts', () => {
       readonly preference?: string | (() => string)
       readonly profileDir: string | (() => string)
       readonly profileRoot?: string
+      readonly headless?: boolean
     }) {
       this.preference = typeof options.preference === 'function'
         ? options.preference()
         : (options.preference ?? 'auto')
-      constructed.push({ preference: this.preference })
+      constructed.push({ preference: this.preference, headless: options.headless === true })
     }
     status() {
       return {
@@ -89,6 +90,37 @@ describe('browser launch preference', () => {
     expect(constructed.map(entry => entry.preference)).toEqual(['chrome', 'edge', 'chrome'])
     expect(ensureReady).toHaveBeenCalledTimes(2)
 
+    await runtime.dispose()
+  })
+
+  it('remounts when the headless mode changes before aligning', async () => {
+    constructed.length = 0
+    ensureReady.mockClear()
+    dispose.mockClear()
+
+    let headless = false
+    const softPause = { release: vi.fn() } as unknown as SoftPauseGate
+    const runtime = installBrowserAgent(mockCtx(), {
+      enabled: () => true,
+      browserPreference: () => 'chrome',
+      headless: () => headless,
+      profileRoot: 'C:\\plugin-data',
+      softPause,
+      softPauseEnabled: () => false,
+    })
+    expect(constructed).toEqual([{ preference: 'chrome', headless: false }])
+
+    await runtime.alignToPreference()
+    expect(constructed).toHaveLength(1)
+
+    headless = true
+    await runtime.alignToPreference()
+    expect(dispose).toHaveBeenCalled()
+    expect(constructed.map(entry => entry.headless)).toEqual([false, true])
+
+    headless = false
+    await runtime.launchDedicated()
+    expect(constructed.map(entry => entry.headless)).toEqual([false, true, false])
     await runtime.dispose()
   })
 })

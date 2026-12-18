@@ -79,6 +79,13 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'browserAgentDebugTools' | 'browserAgentDebugToolsHint' |
       'browserAgentDemonstrate' | 'browserAgentDemonstrateHint' |
       'browserAgentCollect' | 'browserAgentCollectHint' |
+      'browserAgentHeadless' | 'browserAgentHeadlessHint' |
+      'browserAgentCollectRecipesTitle' | 'browserAgentCollectRecipesHint' |
+      'browserAgentCollectRecipeBoundTab' | 'browserAgentCollectRecipeFields' |
+      'browserAgentCollectRecipeLimits' | 'browserAgentCollectRecipeSaveTo' |
+      'browserAgentCollectRecipeLastRunOk' | 'browserAgentCollectRecipeLastRunIssue' |
+      'browserAgentCollectRecipeSend' | 'browserAgentCollectRecipeSendLead' |
+      'browserAgentCollectRecipeRename' | 'browserAgentCollectRecipeRenamed' |
       'browserAgentIdleClose' | 'browserAgentIdleCloseHint' |
       'browserAgentIdleClose_10m' | 'browserAgentIdleClose_30m' |
       'browserAgentIdleClose_60m' | 'browserAgentIdleClose_never' |
@@ -630,6 +637,20 @@ export const agentLocales = {
     browserAgentDemonstrateHint: '开启后可以在右侧栏浏览器面板点「开始演示」，演示一遍流程后点「结束并查看步骤」；智能体也能在对话里发起演示。密码 / 验证码 / token 类字段只会记录为 ***。',
     browserAgentCollect: '采集模式',
     browserAgentCollectHint: '开启后智能体可用 browser_collect 按列表/字段选择器批量翻页或滚动采集，把结果写入工作区 CSV / JSON / JSONL / Markdown；支持保存为采集配方下次按名称复用，urlTemplate 可并发 1-4 页并自动重试失败页。默认开启，仍需先开启浏览器控制。',
+    browserAgentHeadless: '后台静默运行',
+    browserAgentHeadlessHint: '开启后专用浏览器不显示窗口，适合定时任务和批量采集；需要扫码、登录或旁观页面时关闭（切换会重启专用浏览器）。',
+    browserAgentCollectRecipesTitle: '采集配方',
+    browserAgentCollectRecipesHint: '智能体用 browser_collect saveRecipe 保存的配置；只存选择器和限额，不含页面数据。点「发给智能体」可让它在对话里复用。',
+    browserAgentCollectRecipeBoundTab: '当前标签',
+    browserAgentCollectRecipeFields: '字段：{fields}',
+    browserAgentCollectRecipeLimits: '最多 {pages} 页 · {items} 条 · 并发 {concurrency} · 重试 {retries}',
+    browserAgentCollectRecipeSaveTo: '保存到：{path}',
+    browserAgentCollectRecipeLastRunOk: '上次 {at} · 成功 · {rows} 条 / {pages} 页',
+    browserAgentCollectRecipeLastRunIssue: '上次 {at} · 未完成（{reason}）· {rows} 条 / {pages} 页',
+    browserAgentCollectRecipeSend: '发给智能体',
+    browserAgentCollectRecipeSendLead: '用 browser_collect 运行已保存的采集配方「{name}」，沿用配方参数；需要保存时再指定 saveTo。',
+    browserAgentCollectRecipeRename: '重命名采集配方',
+    browserAgentCollectRecipeRenamed: '已重命名为「{name}」',
     browserAgentIdleClose: '自动关闭闲置标签',
     browserAgentIdleCloseHint: '超过所选时长没人用的标签自动关闭，避免专用浏览器越开越多。当前绑定标签、正在看的标签和最后一个标签不会被关。',
     browserAgentIdleClose_10m: '10 分钟',
@@ -1452,6 +1473,20 @@ export const agentLocales = {
     browserAgentDemonstrateHint: 'Once on, press Start recording in the browser pane of the right sidebar, perform the flow, then press Stop and show steps. The agent can also start a demonstration from chat. Password / OTP / token fields are recorded only as ***.',
     browserAgentCollect: 'Collection mode',
     browserAgentCollectHint: 'Once on, the agent can use browser_collect to extract repeated items by selector, paginate or scroll, and save rows to workspace CSV / JSON / JSONL / Markdown for fast scraping. Recipes can be saved and reused by name, urlTemplate pages can run concurrently (1-4) and failed loads retry. On by default and still requires Browser control.',
+    browserAgentHeadless: 'Run in background',
+    browserAgentHeadlessHint: 'Launches the dedicated browser with no visible window, suited to scheduled tasks and batch collection. Turn it off when you need to scan a QR code, sign in or watch the page (switching restarts the dedicated browser).',
+    browserAgentCollectRecipesTitle: 'Collection recipes',
+    browserAgentCollectRecipesHint: 'Saved through browser_collect saveRecipe; only selectors and limits are stored, no page data. Press Send to agent to reuse one in chat.',
+    browserAgentCollectRecipeBoundTab: 'bound tab',
+    browserAgentCollectRecipeFields: 'Fields: {fields}',
+    browserAgentCollectRecipeLimits: 'Up to {pages} page(s) · {items} item(s) · concurrency {concurrency} · retries {retries}',
+    browserAgentCollectRecipeSaveTo: 'Save to: {path}',
+    browserAgentCollectRecipeLastRunOk: 'Last run {at} · ok · {rows} row(s) / {pages} page(s)',
+    browserAgentCollectRecipeLastRunIssue: 'Last run {at} · incomplete ({reason}) · {rows} row(s) / {pages} page(s)',
+    browserAgentCollectRecipeSend: 'Send to agent',
+    browserAgentCollectRecipeSendLead: 'Run the saved collection recipe "{name}" with browser_collect using its saved settings; add saveTo if a file is needed.',
+    browserAgentCollectRecipeRename: 'Rename collection recipe',
+    browserAgentCollectRecipeRenamed: 'Renamed to "{name}"',
     browserAgentIdleClose: 'Close idle tabs',
     browserAgentIdleCloseHint: 'Closes tabs nobody used for longer than the selected time, so the dedicated browser does not pile them up. The bound tab, the tab you are looking at, and the last tab are never closed.',
     browserAgentIdleClose_10m: '10 minutes',

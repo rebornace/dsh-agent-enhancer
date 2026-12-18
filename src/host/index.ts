@@ -25,7 +25,7 @@ function hostBrowserPreference(value: string | undefined): BrowserAgentBrowser {
 }
 import { installBrowserAgent } from './browser-agent/install.ts'
 import { DemoRecipeStore } from './browser-agent/demo-recipes.ts'
-import { CollectRecipeStore } from './browser-agent/collect-recipes.ts'
+import { CollectRecipeStore, type CollectRecipeMeta } from './browser-agent/collect-recipes.ts'
 import { isDateVariable } from './browser-agent/demo-values.ts'
 import type { DemoRecipeMeta } from './browser-agent/demo-recipes.ts'
 import type { BrowserAgentRuntime } from './browser-agent/install.ts'
@@ -231,6 +231,9 @@ import type {
   BrowserAgentThumbnailResult,
   BrowserAgentDemoRecipesRequest,
   BrowserAgentDemoRecipesResult,
+  BrowserAgentCollectRecipesRequest,
+  BrowserAgentCollectRecipesResult,
+  CollectRecipeMetaWire,
   BrowserAgentLaunchBrowserResult,
   SoftPauseSetRequest,
   SoftPauseSnapshotRequest,
@@ -303,6 +306,8 @@ export const Config = z.object({
   browserAgentDemonstrate: z.boolean().default(false).volatile(),
   /** Structured batch collection tool (browser_collect); default on with the browser agent. */
   browserAgentCollect: z.boolean().default(true).volatile(),
+  /** Run the dedicated browser without a window (background / scheduled work). */
+  browserAgentHeadless: z.boolean().default(false).volatile(),
   /** Close idle agent tabs after ~10 min; coerced via resolveBrowserAgentIdleClose. */
   browserAgentIdleClose: z.union([z.boolean(), z.string()]).default('10m').volatile(),
   /** Unattended-run grant: bounded minutes (default 20). */
@@ -389,10 +394,12 @@ export class AgentEnhancerService extends TypertRemoteService {
       readonly enabled: boolean
       readonly browser: 'auto' | 'chrome' | 'edge' | 'safari'
       readonly demonstrate: boolean
+      readonly collect: boolean
     } = () => ({
       enabled: false,
       browser: 'auto',
       demonstrate: false,
+      collect: true,
     }),
     /** Apply an explicit launch preference (client form) before ensureReady. */
     private readonly setBrowserAgentBrowser: (browser: 'auto' | 'chrome' | 'edge' | 'safari') => void = () => undefined,
@@ -475,6 +482,10 @@ export class AgentEnhancerService extends TypertRemoteService {
         recording: this.browserAgent?.demoActive() === true,
         lastSteps: this.browserAgent?.lastDemonstrationSteps() ?? 0,
         recipesVersion: this.browserAgent?.recipesRevision() ?? 0,
+      },
+      collect: {
+        enabled: settings.collect,
+        recipesVersion: this.browserAgent?.collectRecipesRevision() ?? 0,
       },
       diagnosis: diag ?? {
         code: settings.enabled ? 'idle' : 'disabled',
@@ -1490,6 +1501,69 @@ export class AgentEnhancerService extends TypertRemoteService {
     return { ok: true, mime: thumb.mime, base64: thumb.base64 }
   }
 
+  async browserAgentCollectRecipes(
+    request: BrowserAgentCollectRecipesRequest,
+  ): Promise<BrowserAgentCollectRecipesResult> {
+    this.assertOwner()
+    const runtime = this.browserAgent
+    if (runtime === null) return { ok: false, error: 'runtime unavailable' }
+    const result = await runtime.collectRecipes({
+      action: request.action,
+      ...('id' in request ? { id: request.id } : {}),
+      ...('name' in request ? { name: request.name } : {}),
+    })
+    const wire = (recipe: CollectRecipeMeta): CollectRecipeMetaWire => {
+      const cfg = recipe.config
+      return {
+        id: recipe.id,
+        name: recipe.name,
+        createdAt: recipe.createdAt,
+        updatedAt: recipe.updatedAt,
+        config: {
+          item: cfg.item,
+          fields: cfg.fields.map(field => ({
+            name: field.name,
+            ...(field.selector === undefined ? {} : { selector: field.selector }),
+            ...(field.attr === undefined ? {} : { attr: field.attr }),
+            ...(field.all === true ? { all: true } : {}),
+            ...(field.absoluteUrl === true ? { absoluteUrl: true } : {}),
+          })),
+          ...(cfg.url === undefined ? {} : { url: cfg.url }),
+          ...(cfg.urlTemplate === undefined ? {} : { urlTemplate: cfg.urlTemplate }),
+          ...(cfg.startPage === undefined ? {} : { startPage: cfg.startPage }),
+          ...(cfg.nextSelector === undefined ? {} : { nextSelector: cfg.nextSelector }),
+          ...(cfg.scroll === true ? { scroll: true } : {}),
+          ...(cfg.maxPages === undefined ? {} : { maxPages: cfg.maxPages }),
+          ...(cfg.maxItems === undefined ? {} : { maxItems: cfg.maxItems }),
+          ...(cfg.waitMs === undefined ? {} : { waitMs: cfg.waitMs }),
+          ...(cfg.delayMs === undefined ? {} : { delayMs: cfg.delayMs }),
+          ...(cfg.blockResources === undefined ? {} : { blockResources: cfg.blockResources }),
+          ...(cfg.concurrency === undefined ? {} : { concurrency: cfg.concurrency }),
+          ...(cfg.retries === undefined ? {} : { retries: cfg.retries }),
+          ...(cfg.saveTo === undefined ? {} : { saveTo: cfg.saveTo }),
+        },
+        ...(recipe.lastRun === undefined
+          ? {}
+          : {
+            lastRun: {
+              at: recipe.lastRun.at,
+              status: recipe.lastRun.status,
+              rows: recipe.lastRun.rows,
+              pages: recipe.lastRun.pages,
+              ...(recipe.lastRun.savedPath === undefined ? {} : { savedPath: recipe.lastRun.savedPath }),
+              ...(recipe.lastRun.reason === undefined ? {} : { reason: recipe.lastRun.reason }),
+            },
+          }),
+      }
+    }
+    return {
+      ok: result.ok,
+      ...(result.error === undefined ? {} : { error: result.error }),
+      ...(result.recipe === undefined ? {} : { recipe: wire(result.recipe) }),
+      ...(result.recipes === undefined ? {} : { recipes: result.recipes.map(wire) }),
+    }
+  }
+
   async browserAgentDemoRecipes(
     request: BrowserAgentDemoRecipesRequest,
   ): Promise<BrowserAgentDemoRecipesResult> {
@@ -1730,6 +1804,7 @@ function readSettings(config: Config): EnhancerSettings {
     browserAgentDebugTools: config.browserAgentDebugTools.get(),
     browserAgentDemonstrate: config.browserAgentDemonstrate.get(),
     browserAgentCollect: config.browserAgentCollect.get(),
+    browserAgentHeadless: config.browserAgentHeadless.get(),
     browserAgentIdleClose: resolveBrowserAgentIdleClose(config.browserAgentIdleClose.get()),
     browserAgentUnattendedMinutes: config.browserAgentUnattendedMinutes.get(),
     browserAgentUnattendedActions: config.browserAgentUnattendedActions.get(),
@@ -1823,13 +1898,16 @@ export function apply(ctx: Context, config: Config): void {
     enabled: settings().browserAgentEnabled,
     browser: settings().browserAgentBrowser,
     demonstrate: settings().browserAgentDemonstrate,
+    collect: settings().browserAgentCollect,
+    headless: settings().browserAgentHeadless,
   }
   const browserAgent = installBrowserAgent(ctx, {
     enabled: () => browserAgentLive.enabled,
     browserPreference: () => browserAgentLive.browser,
     debugTools: () => settings().browserAgentDebugTools,
     demonstrate: () => settings().browserAgentDemonstrate,
-    collect: () => settings().browserAgentCollect,
+    collect: () => browserAgentLive.collect,
+    headless: () => browserAgentLive.headless,
     idleClose: () => settings().browserAgentIdleClose,
     unattended: () => ({
       minutes: settings().browserAgentUnattendedMinutes,
@@ -1964,6 +2042,7 @@ export function apply(ctx: Context, config: Config): void {
       enabled: browserAgentLive.enabled,
       browser: browserAgentLive.browser,
       demonstrate: browserAgentLive.demonstrate,
+      collect: browserAgentLive.collect,
     }),
     browser => {
       // Preference only — do not refresh/remount here. launchDedicated hard-resets.
@@ -1981,9 +2060,12 @@ export function apply(ctx: Context, config: Config): void {
     const unsubscribe = ctx.on('internal/update', (resolvedConfig, next) => {
       const cfg = resolvedConfig as Config
       const prevBrowser = browserAgentLive.browser
+      const prevHeadless = browserAgentLive.headless
       browserAgentLive.enabled = cfg.browserAgentEnabled.get()
       browserAgentLive.browser = hostBrowserPreference(cfg.browserAgentBrowser.get())
       browserAgentLive.demonstrate = cfg.browserAgentDemonstrate.get()
+      browserAgentLive.collect = cfg.browserAgentCollect.get()
+      browserAgentLive.headless = cfg.browserAgentHeadless.get()
       clearApprovalLive.enabled = cfg.clearApprovalEnabled.get()
       remoteHub.applyChannelSettings(remoteChannelFlags(readSettings(cfg)))
       void syncRemoteControl(cfg.remoteControlEnabled.get())
@@ -1992,10 +2074,10 @@ export function apply(ctx: Context, config: Config): void {
       browserAgent.refresh()
       if (
         browserAgentLive.enabled
-        && prevBrowser !== browserAgentLive.browser
+        && (prevBrowser !== browserAgentLive.browser || prevHeadless !== browserAgentLive.headless)
         && browserAgent.driverStatus()?.ready === true
       ) {
-        // Cordis Settings browser switch while headed: hard-align without requiring Launch.
+        // Cordis Settings browser / headless switch while running: hard-align without Launch.
         void browserAgent.alignToPreference().catch(error => {
           const detail = error instanceof Error ? error.message : String(error)
           ctx.logger.warn(`agent-enhancer: browser preference align after settings failed: ${detail}`)

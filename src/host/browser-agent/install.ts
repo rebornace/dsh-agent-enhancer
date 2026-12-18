@@ -32,7 +32,7 @@ import { replayDemoSteps } from './demo-replay.ts'
 import { applyRecipeVars, prepareRecipeValues, type DemoRecipeMeta, type DemoRecipeStore } from './demo-recipes.ts'
 import { browserPermission, registerBrowserTools, type BrowserPermissionMode } from './tools.ts'
 import { DemoRepairTracker, createRepairHooks } from './demo-heal.ts'
-import type { CollectRecipeStore } from './collect-recipes.ts'
+import type { CollectRecipeMeta, CollectRecipeStore } from './collect-recipes.ts'
 
 /** Idle sweep cadence; the tab age comes from browserAgentIdleClose. */
 const IDLE_TICK_MS = 60_000
@@ -114,6 +114,19 @@ export interface BrowserAgentRuntime {
   }>
   /** Bumped when a saved flow changes; the sidebar re-reads the list on change. */
   recipesRevision(): number
+  /** Structured collection recipe management used by the sidebar. */
+  collectRecipes(input: {
+    readonly action: 'list' | 'delete' | 'rename'
+    readonly id?: string
+    readonly name?: string
+  }): Promise<{
+    readonly ok: boolean
+    readonly recipes?: readonly CollectRecipeMeta[]
+    readonly recipe?: CollectRecipeMeta
+    readonly error?: string
+  }>
+  /** Bumped when a saved collection recipe changes; the sidebar re-reads on change. */
+  collectRecipesRevision(): number
   /**
    * Focus a tab for Agent ops; optionally bind it to a chat session.
    * Used by the right-sidebar multi-tab picker.
@@ -165,6 +178,8 @@ export function installBrowserAgent(
     readonly collect?: () => boolean
     /** Saved collection recipes (browser_collect recipe / saveRecipe). */
     readonly collectRecipes?: CollectRecipeStore
+    /** Launch the dedicated browser without a window (background work). */
+    readonly headless?: () => boolean
     /** Close agent tabs nobody used for a while (never bound / active / last tab). */
     readonly idleClose?: () => BrowserAgentIdleClose
     /** Unattended-run grant budget: bounded minutes and actions per flow run. */
@@ -259,6 +274,8 @@ export function installBrowserAgent(
   let unregisterPrompt: (() => void) | null = null
   let active = false
   let mountedPreference: BrowserAgentBrowser | null = null
+  /** Launch mode the mounted driver was constructed for (drives remount on toggle). */
+  let mountedHeadless = false
   let activeDriver: BrowserDriver | null = null
   let playwrightDriver: PlaywrightDriver | null = null
   /** Serializes preference remounts so Chrome dispose finishes before Edge launch. */
@@ -270,6 +287,7 @@ export function installBrowserAgent(
     options.profileRoot,
     options.browserPreference(),
   )
+  const wantsHeadless = () => options.headless?.() === true
 
   const stopAllProfileSlots = () => {
     for (const slot of BROWSER_AGENT_PROFILE_SLOTS) {
@@ -332,6 +350,7 @@ export function installBrowserAgent(
 
   const preferenceMatchesRunning = (preference: BrowserAgentBrowser): boolean => {
     if (activeDriver === null || mountedPreference !== preference) return false
+    if (mountedHeadless !== wantsHeadless()) return false
     const status = activeDriver.status()
     // Cold driver for this preference — ensureReady can launch in place.
     if (!status.ready) return true
@@ -347,11 +366,12 @@ export function installBrowserAgent(
     // Always live getters: Agent tools and Settings changes must not freeze the
     // first Launch preference into a static string (that made dialog opens sticky).
     mountedPreference = options.browserPreference()
+    mountedHeadless = wantsHeadless()
     playwrightDriver = new PlaywrightDriver({
       profileDir: () => browserAgentProfileDirFor(options.profileRoot, options.browserPreference()),
       preference: () => options.browserPreference(),
       profileRoot: options.profileRoot,
-      headless: false,
+      headless: mountedHeadless,
     })
     activeDriver = playwrightDriver
   }
@@ -418,11 +438,12 @@ export function installBrowserAgent(
       // Freeze mountedPreference to the explicit target for this align turn
       // even if Cordis live mirror lags one tick behind the Launch override.
       mountedPreference = preference
+      mountedHeadless = wantsHeadless()
       playwrightDriver = new PlaywrightDriver({
         profileDir: browserAgentProfileDirFor(options.profileRoot, preference),
         preference,
         profileRoot: options.profileRoot,
-        headless: false,
+        headless: mountedHeadless,
       })
       activeDriver = playwrightDriver
       ensureToolsRegistered()
@@ -486,7 +507,7 @@ export function installBrowserAgent(
       return
     }
 
-    // Enabled: always heal tool registration. Preference / headed browser
+    // Enabled: always heal tool registration. Preference / headless browser
     // changes stay on Launch + alignToPreference — not here.
     // Do not early-return on switchPending alone (that left Agent with zero
     // browser_* tools after live pack reload / disable→enable races).
@@ -640,6 +661,46 @@ export function installBrowserAgent(
     },
     recipesRevision() {
       return recipes?.revision() ?? 0
+    },
+    collectRecipesRevision() {
+      return options.collectRecipes?.revision() ?? 0
+    },
+    async collectRecipes(input) {
+      if (!options.enabled()) return { ok: false, error: 'Browser agent disabled' }
+      if (options.collect?.() === false) {
+        return { ok: false, error: 'Collection mode is off: 设置 → 功能 → 浏览器控制 → 高级设置' }
+      }
+      const store = options.collectRecipes
+      if (store === undefined) return { ok: false, error: 'collection recipe store unavailable' }
+      if (input.action === 'list') {
+        return { ok: true, recipes: store.list() }
+      }
+      const id = input.id ?? ''
+      const found = store.get(id)
+      if (found === undefined) {
+        return { ok: false, error: 'Collection recipe not found', recipes: store.list() }
+      }
+      if (input.action === 'delete') {
+        const removed = store.remove(found.id)
+        sessions.record({
+          sessionId: 'sidebar',
+          tool: 'browser_collect_recipe',
+          summary: removed ? `Deleted collection recipe "${found.name}"` : `Collection recipe "${found.name}" not deleted`,
+          outcome: removed ? 'ok' : 'error',
+        })
+        return removed
+          ? { ok: true, recipes: store.list() }
+          : { ok: false, error: 'Collection recipe not found', recipes: store.list() }
+      }
+      const renamed = store.rename({ id: found.id, name: input.name ?? '' })
+      if (!renamed.ok) return { ok: false, error: renamed.error, recipes: store.list() }
+      sessions.record({
+        sessionId: 'sidebar',
+        tool: 'browser_collect_recipe',
+        summary: `Renamed collection recipe to "${renamed.recipe.name}"`,
+        outcome: 'ok',
+      })
+      return { ok: true, recipe: renamed.recipe, recipes: store.list() }
     },
     async demoRecipes(input) {
       if (!options.enabled()) return { ok: false, error: 'Browser agent disabled' }

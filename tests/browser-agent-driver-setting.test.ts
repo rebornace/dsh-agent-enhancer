@@ -17,4 +17,10 @@ describe('browser agent settings (Playwright-only)', () => {
     expect('browserAgentApproval' in settings).toBe(false)
     expect('browserAgentTrustedOrigins' in settings).toBe(false)
   })
+
+  it('keeps headless off by default and accepts an explicit opt-in', () => {
+    expect(DEFAULT_SETTINGS.browserAgentHeadless).toBe(false)
+    expect(resolveSettings(undefined).browserAgentHeadless).toBe(false)
+    expect(resolveSettings({ browserAgentHeadless: true }).browserAgentHeadless).toBe(true)
+  })
 })

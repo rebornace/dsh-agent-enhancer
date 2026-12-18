@@ -8,13 +8,14 @@ import {
   resolveBrowserAgentBrowser,
 } from '../../config.ts'
 import type { BrowserAgentBrowser } from '../../config.ts'
-import type { BrowserAgentSnapshot, DemoRecipeMetaWire } from '../../host/rpc.ts'
+import type { BrowserAgentSnapshot, CollectRecipeMetaWire, DemoRecipeMetaWire } from '../../host/rpc.ts'
 import { quoteSelectedText } from '../quote/insert.ts'
 import { lastQuoteSessionId } from '../quote/session.ts'
 import styles from '../styles.module.css'
 import {
   agentEnhancerBrowserAgentLaunchBrowser,
   agentEnhancerBrowserAgentDemo,
+  agentEnhancerBrowserAgentCollectRecipes,
   agentEnhancerBrowserAgentDemoRecipes,
   agentEnhancerBrowserAgentQuotePage,
   agentEnhancerBrowserAgentSelectTab,
@@ -211,6 +212,12 @@ export function BrowserAgentTab(props: BrowserAgentTabProps) {
   const [varsValues, setVarsValues] = useState<Record<string, string>>({})
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
+  const [collectRecipes, setCollectRecipes] = useState<readonly CollectRecipeMetaWire[]>([])
+  const [collectRecipeBusy, setCollectRecipeBusy] = useState(false)
+  const [collectMenuFor, setCollectMenuFor] = useState<string | null>(null)
+  const [collectConfirmDeleteId, setCollectConfirmDeleteId] = useState<string | null>(null)
+  const [collectRenamingId, setCollectRenamingId] = useState<string | null>(null)
+  const [collectRenameValue, setCollectRenameValue] = useState('')
 
   const loadRecipes = async () => {
     const result = await agentEnhancerBrowserAgentDemoRecipes.invoke(remote(), { action: 'list' })
@@ -228,6 +235,80 @@ export function BrowserAgentTab(props: BrowserAgentTabProps) {
     if (snapshot?.demo.enabled !== true) return
     void loadRecipes()
   }, [recipesVersion])
+
+  const loadCollectRecipes = async () => {
+    const result = await agentEnhancerBrowserAgentCollectRecipes.invoke(remote(), { action: 'list' })
+    if (result.recipes !== undefined) setCollectRecipes(result.recipes)
+  }
+
+  useEffect(() => {
+    if (snapshot?.collect.enabled !== true) return
+    void loadCollectRecipes()
+  }, [snapshot?.collect.enabled, snapshot?.collect.recipesVersion])
+
+  const sendCollectRecipe = (recipe: CollectRecipeMetaWire) => {
+    const text = t('browserAgentCollectRecipeSendLead').replace('{name}', recipe.name)
+    const inserted = quoteSelectedText(text, lastQuoteSessionId())
+    setHint(inserted ? t('browserAgentDemoSent') : t('browserAgentDemoSendFailed'))
+  }
+
+  const submitCollectRename = async (recipe: CollectRecipeMetaWire) => {
+    const name = collectRenameValue.trim()
+    if (name === '') {
+      setHint(t('browserAgentDemoRecipeNameRequired'))
+      return
+    }
+    setCollectRecipeBusy(true)
+    setHint(null)
+    try {
+      const result = await agentEnhancerBrowserAgentCollectRecipes.invoke(remote(), {
+        action: 'rename',
+        id: recipe.id,
+        name,
+      })
+      if (result.recipes !== undefined) setCollectRecipes(result.recipes)
+      if (!result.ok) {
+        setHint(result.error ?? t('browserAgentDemoRecipeFailed'))
+        return
+      }
+      setCollectRenamingId(null)
+      setHint(t('browserAgentCollectRecipeRenamed').replace('{name}', result.recipe?.name ?? name))
+    } finally {
+      setCollectRecipeBusy(false)
+    }
+  }
+
+  const deleteCollectRecipe = async (recipe: CollectRecipeMetaWire) => {
+    setCollectRecipeBusy(true)
+    setHint(null)
+    try {
+      const result = await agentEnhancerBrowserAgentCollectRecipes.invoke(remote(), {
+        action: 'delete',
+        id: recipe.id,
+      })
+      if (result.recipes !== undefined) setCollectRecipes(result.recipes)
+      if (!result.ok) setHint(result.error ?? t('browserAgentDemoRecipeFailed'))
+    } finally {
+      setCollectRecipeBusy(false)
+    }
+  }
+
+  const collectRunLine = (run: NonNullable<CollectRecipeMetaWire['lastRun']>): string => {
+    const date = new Date(run.at)
+    const pad = (value: number): string => String(value).padStart(2, '0')
+    const at = pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes())
+    if (run.status === 'ok') {
+      return t('browserAgentCollectRecipeLastRunOk')
+        .replace('{at}', at)
+        .replace('{rows}', String(run.rows))
+        .replace('{pages}', String(run.pages))
+    }
+    return t('browserAgentCollectRecipeLastRunIssue')
+      .replace('{at}', at)
+      .replace('{reason}', run.reason ?? run.status)
+      .replace('{rows}', String(run.rows))
+      .replace('{pages}', String(run.pages))
+  }
 
   const saveRecipe = async () => {
     const name = recipeName.trim()
@@ -1124,6 +1205,154 @@ export function BrowserAgentTab(props: BrowserAgentTabProps) {
                 ) : null}
               </>
             ) : null}
+          </div>
+        ) : null}
+        {snapshot?.collect.enabled === true && collectRecipes.length > 0 ? (
+          <div className={styles.browserAgentDemoSection}>
+            <p className={styles.browserAgentPaneStatus}>{t('browserAgentCollectRecipesTitle')}</p>
+            <p className={styles.browserAgentPaneNote}>{t('browserAgentCollectRecipesHint')}</p>
+            <ul className={styles.browserAgentRecipeList}>
+              {collectRecipes.map(recipe => {
+                const cfg = recipe.config
+                const source = cfg.urlTemplate ?? cfg.url ?? t('browserAgentCollectRecipeBoundTab')
+                const fields = cfg.fields.map(field => field.name).join(', ')
+                const renaming = collectRenamingId === recipe.id
+                return (
+                  <li key={recipe.id} className={styles.browserAgentRecipeItem}>
+                    <div className={styles.browserAgentRecipeRow}>
+                      {renaming ? (
+                        <>
+                          <input
+                            className={styles.browserAgentDemoName}
+                            value={collectRenameValue}
+                            aria-label={t('browserAgentCollectRecipeRename')}
+                            disabled={collectRecipeBusy}
+                            onChange={event => { setCollectRenameValue(event.target.value) }}
+                          />
+                          <button
+                            type="button"
+                            className={styles.browserAgentButton}
+                            disabled={collectRecipeBusy}
+                            onClick={() => { void submitCollectRename(recipe) }}
+                          >
+                            {t('browserAgentDemoRecipeRenameSave')}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.browserAgentButton}
+                            disabled={collectRecipeBusy}
+                            onClick={() => { setCollectRenamingId(null) }}
+                          >
+                            {t('browserAgentDemoRecipeCancel')}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <span className={styles.browserAgentRecipeName}>{recipe.name}</span>
+                          <button
+                            type="button"
+                            className={styles.browserAgentButtonPrimary}
+                            disabled={collectRecipeBusy}
+                            onClick={() => { sendCollectRecipe(recipe) }}
+                          >
+                            {t('browserAgentCollectRecipeSend')}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.browserAgentRecipeMore}
+                            aria-expanded={collectMenuFor === recipe.id}
+                            aria-label={t('browserAgentDemoRecipeMore')}
+                            title={t('browserAgentDemoRecipeMore')}
+                            disabled={collectRecipeBusy}
+                            onClick={() => {
+                              setCollectMenuFor(collectMenuFor === recipe.id ? null : recipe.id)
+                              setCollectConfirmDeleteId(null)
+                            }}
+                          >
+                            ⋯
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    {collectMenuFor === recipe.id && !renaming ? (
+                      <div className={styles.browserAgentRecipeMenu} role="group" aria-label={t('browserAgentDemoRecipeMore')}>
+                        <button
+                          type="button"
+                          className={styles.browserAgentRecipeMenuButton}
+                          disabled={collectRecipeBusy}
+                          onClick={() => {
+                            setCollectMenuFor(null)
+                            setCollectRenamingId(recipe.id)
+                            setCollectRenameValue(recipe.name)
+                          }}
+                        >
+                          {t('browserAgentDemoRecipeRename')}
+                        </button>
+                        {collectConfirmDeleteId === recipe.id ? (
+                          <>
+                            <button
+                              type="button"
+                              className={styles.browserAgentRecipeMenuButton}
+                              disabled={collectRecipeBusy}
+                              onClick={() => {
+                                setCollectMenuFor(null)
+                                setCollectConfirmDeleteId(null)
+                                void deleteCollectRecipe(recipe)
+                              }}
+                            >
+                              {t('browserAgentDemoRecipeConfirmDelete')}
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.browserAgentRecipeMenuButton}
+                              disabled={collectRecipeBusy}
+                              onClick={() => { setCollectConfirmDeleteId(null) }}
+                            >
+                              {t('browserAgentDemoRecipeCancel')}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className={styles.browserAgentRecipeMenuButton}
+                            disabled={collectRecipeBusy}
+                            onClick={() => { setCollectConfirmDeleteId(recipe.id) }}
+                          >
+                            {t('browserAgentDemoRecipeDelete')}
+                          </button>
+                        )}
+                      </div>
+                    ) : null}
+                    <p className={styles.browserAgentPaneNote}>{source}</p>
+                    <p className={styles.browserAgentPaneNote}>
+                      {t('browserAgentCollectRecipeFields').replace('{fields}', fields)}
+                    </p>
+                    <p className={styles.browserAgentPaneNote}>
+                      {t('browserAgentCollectRecipeLimits')
+                        .replace('{pages}', String(cfg.maxPages ?? 1))
+                        .replace('{items}', String(cfg.maxItems ?? 200))
+                        .replace('{concurrency}', String(cfg.concurrency ?? 1))
+                        .replace('{retries}', String(cfg.retries ?? 1))}
+                    </p>
+                    {cfg.saveTo !== undefined && cfg.saveTo !== '' ? (
+                      <p className={styles.browserAgentPaneNote}>
+                        {t('browserAgentCollectRecipeSaveTo').replace('{path}', cfg.saveTo)}
+                      </p>
+                    ) : null}
+                    {recipe.lastRun === undefined ? null : (
+                      <>
+                        <p className={styles.browserAgentPaneNote}>{collectRunLine(recipe.lastRun)}</p>
+                        {recipe.lastRun.savedPath !== undefined && recipe.lastRun.savedPath !== '' ? (
+                          <p className={styles.browserAgentPaneNote}>
+                            {t('browserAgentCollectRecipeSaveTo').replace('{path}', recipe.lastRun.savedPath)}
+                          </p>
+                        ) : null}
+                      </>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
           </div>
         ) : null}
         {hint !== null ? (

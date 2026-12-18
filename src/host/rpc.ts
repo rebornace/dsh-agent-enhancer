@@ -961,6 +961,12 @@ export const browserAgentSnapshotSchema = z.strictObject({
     /** Bumped when a saved flow changes; the panel re-reads the list on change. */
     recipesVersion: z.number().int(),
   }),
+  /** Structured collection: switch state and saved recipe revision. */
+  collect: z.strictObject({
+    enabled: z.boolean(),
+    /** Bumped when a saved collection recipe changes; the panel re-reads on change. */
+    recipesVersion: z.number().int(),
+  }),
   tabConflict: browserAgentTabConflictSchema.nullable(),
   needsHuman: browserAgentNeedsHumanSchema.nullable(),
   boundTabId: z.number().int().nullable(),
@@ -1218,6 +1224,74 @@ const browserAgentDemoRecipesResultCodec = codec(
 )
 
 
+
+export const collectRecipeFieldSchema = z.strictObject({
+  name: z.string().min(1),
+  selector: z.string().optional(),
+  attr: z.string().optional(),
+  all: z.boolean().optional(),
+  absoluteUrl: z.boolean().optional(),
+})
+
+export const collectRecipeConfigSchema = z.strictObject({
+  item: z.string().min(1),
+  fields: z.array(collectRecipeFieldSchema),
+  url: z.string().optional(),
+  urlTemplate: z.string().optional(),
+  startPage: z.number().int().optional(),
+  nextSelector: z.string().optional(),
+  scroll: z.boolean().optional(),
+  maxPages: z.number().int().optional(),
+  maxItems: z.number().int().optional(),
+  waitMs: z.number().int().optional(),
+  delayMs: z.number().int().optional(),
+  blockResources: z.boolean().optional(),
+  concurrency: z.number().int().optional(),
+  retries: z.number().int().optional(),
+  saveTo: z.string().optional(),
+})
+
+export const collectRecipeRunResultSchema = z.strictObject({
+  at: z.number(),
+  status: z.enum(['ok', 'stopped', 'failed']),
+  rows: z.number().int(),
+  pages: z.number().int(),
+  savedPath: z.string().optional(),
+  reason: z.string().optional(),
+})
+
+export const collectRecipeMetaSchema = z.strictObject({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+  config: collectRecipeConfigSchema,
+  lastRun: collectRecipeRunResultSchema.optional(),
+})
+export type CollectRecipeMetaWire = z.infer<typeof collectRecipeMetaSchema>
+
+export const browserAgentCollectRecipesRequestSchema = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('list') }),
+  z.strictObject({ action: z.literal('delete'), id: z.string().min(1) }),
+  z.strictObject({ action: z.literal('rename'), id: z.string().min(1), name: z.string() }),
+])
+export type BrowserAgentCollectRecipesRequest = z.infer<typeof browserAgentCollectRecipesRequestSchema>
+const browserAgentCollectRecipesRequestCodec = codec(
+  'dsh-agent-enhancer#BrowserAgentCollectRecipesRequest',
+  browserAgentCollectRecipesRequestSchema,
+)
+
+export const browserAgentCollectRecipesResultSchema = z.strictObject({
+  ok: z.boolean(),
+  recipes: z.array(collectRecipeMetaSchema).optional(),
+  recipe: collectRecipeMetaSchema.optional(),
+  error: z.string().optional(),
+})
+export type BrowserAgentCollectRecipesResult = z.infer<typeof browserAgentCollectRecipesResultSchema>
+const browserAgentCollectRecipesResultCodec = codec(
+  'dsh-agent-enhancer#BrowserAgentCollectRecipesResult',
+  browserAgentCollectRecipesResultSchema,
+)
 
 export const browserAgentResolveRequestSchema = z.strictObject({
   id: z.string().min(1),
@@ -2138,6 +2212,18 @@ export const remoteInfo = createTypertRemoteInfo({
         strictCodec: browserAgentDemoRecipesRequestCodec,
       }],
       result: browserAgentDemoRecipesResultCodec,
+    },
+    'agentEnhancer/browserAgentCollectRecipes': {
+      service: 'agentEnhancer',
+      implementation: 'browserAgentCollectRecipes',
+      invocation: { kind: 'direct' },
+      parameters: [{
+        name: 'request',
+        source: 'json',
+        codec: browserAgentCollectRecipesRequestCodec,
+        strictCodec: browserAgentCollectRecipesRequestCodec,
+      }],
+      result: browserAgentCollectRecipesResultCodec,
     },
     'agentEnhancer/browserAgentThumbnail': {
       service: 'agentEnhancer',

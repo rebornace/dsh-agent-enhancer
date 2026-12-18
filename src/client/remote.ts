@@ -41,6 +41,9 @@ import type {
   BrowserAgentThumbnailResult,
   BrowserAgentDemoRecipesRequest,
   BrowserAgentDemoRecipesResult,
+  BrowserAgentCollectRecipesRequest,
+  BrowserAgentCollectRecipesResult,
+  CollectRecipeMetaWire,
   BrowserAgentSnapshot,
   ClearApprovalResolveRequest,
   ClearApprovalResolveResult,
@@ -696,6 +699,20 @@ export const clientRemoteInfo = {
       codec: codec('dsh-agent-enhancer#BrowserAgentDemoRecipesRequest'),
     }],
     result: codec('dsh-agent-enhancer#BrowserAgentDemoRecipesResult'),
+  }, {
+    id: 'dsh-agent-enhancer#agentEnhancer/browserAgentCollectRecipes',
+    service: 'agentEnhancer',
+    namespace: 'agentEnhancer',
+    method: 'browserAgentCollectRecipes',
+    implementation: 'browserAgentCollectRecipes',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'request',
+      wire: 'request',
+      source: 'json',
+      codec: codec('dsh-agent-enhancer#BrowserAgentCollectRecipesRequest'),
+    }],
+    result: codec('dsh-agent-enhancer#BrowserAgentCollectRecipesResult'),
   }, {
     id: 'dsh-agent-enhancer#agentEnhancer/browserAgentThumbnail',
     service: 'agentEnhancer',
@@ -1507,6 +1524,9 @@ type BrowserAgentThumbnailCall = (
 type BrowserAgentDemoRecipesCall = (
   request: BrowserAgentDemoRecipesRequest,
 ) => Promise<RemoteResult<BrowserAgentDemoRecipesResult>>
+type BrowserAgentCollectRecipesCall = (
+  request: BrowserAgentCollectRecipesRequest,
+) => Promise<RemoteResult<BrowserAgentCollectRecipesResult>>
 type BrowserAgentSetTabReadOnlyCall = (
   request: BrowserAgentSetTabReadOnlyRequest,
 ) => Promise<RemoteResult<BrowserAgentSetTabReadOnlyResult>>
@@ -1521,6 +1541,7 @@ function emptyBrowserAgentSnapshot(): BrowserAgentSnapshot {
     bridge: { listening: false, extensionConnected: false, port: 0, lastError: null },
     pending: null,
     demo: { enabled: false, recording: false, lastSteps: 0, recipesVersion: 0 },
+    collect: { enabled: false, recipesVersion: 0 },
     diagnosis: {
       code: 'disabled',
       nextStep: 'Browser agent is off. Enable it in 设置 → 智能体增强 → 功能.',
@@ -1879,6 +1900,41 @@ export const agentEnhancerBrowserAgentDemoRecipes = {
         const message = typeof (result as { error?: { message?: string } }).error?.message === 'string'
           ? (result as { error: { message: string } }).error.message
           : 'Recipe RPC failed'
+        return empty(message)
+      }
+      return result.value
+    } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
+      return empty(error instanceof Error ? error.message : String(error))
+    }
+  },
+}
+
+export const agentEnhancerBrowserAgentCollectRecipes = {
+  async invoke(
+    remote: unknown,
+    request: BrowserAgentCollectRecipesRequest,
+    signal?: AbortSignal,
+  ): Promise<BrowserAgentCollectRecipesResult> {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    const empty = (error: string): BrowserAgentCollectRecipesResult => ({ ok: false, error })
+    if (remote === null || remote === undefined || typeof remote !== 'object') {
+      return empty('Host remote unavailable')
+    }
+    const namespace = Reflect.get(remote, 'agentEnhancer') as object | undefined
+    if (namespace === undefined || typeof namespace !== 'object') {
+      return empty('agentEnhancer remote missing (reload the plugin)')
+    }
+    const call = Reflect.get(namespace, 'browserAgentCollectRecipes') as BrowserAgentCollectRecipesCall | undefined
+    if (typeof call !== 'function') {
+      return empty('browserAgentCollectRecipes missing (reload Desktop / reinstall the plugin)')
+    }
+    try {
+      const result = await call.apply(namespace, [request])
+      if (!result.ok) {
+        const message = typeof (result as { error?: { message?: string } }).error?.message === 'string'
+          ? (result as { error: { message: string } }).error.message
+          : 'Collection recipe RPC failed'
         return empty(message)
       }
       return result.value

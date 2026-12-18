@@ -274,6 +274,20 @@ function PluginSettingsBody({ form, t, persist, loadCatalog, getRemote }: Plugin
     }
   }
 
+  const onBrowserAgentHeadless = async (enabled: boolean) => {
+    setSaving('browserAgentHeadless')
+    setError(false)
+    setSaveDetail(null)
+    try {
+      await writeOps([{ op: 'set', path: ['browserAgentHeadless'], value: enabled }])
+    } catch (cause) {
+      setError(true)
+      setSaveDetail(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setSaving(null)
+    }
+  }
+
   const onBrowserAgentUnattendedMinutes = async (value: number) => {
     setSaving('browserAgentUnattendedMinutes')
     setError(false)
@@ -427,6 +441,7 @@ function PluginSettingsBody({ form, t, persist, loadCatalog, getRemote }: Plugin
           onBrowserAgentDebugTools={enabled => { void onBrowserAgentDebugTools(enabled) }}
           onBrowserAgentDemonstrate={enabled => { void onBrowserAgentDemonstrate(enabled) }}
           onBrowserAgentCollect={enabled => { void onBrowserAgentCollect(enabled) }}
+          onBrowserAgentHeadless={enabled => { void onBrowserAgentHeadless(enabled) }}
           onBrowserAgentIdleClose={value => { void onBrowserAgentIdleClose(value) }}
           onBrowserAgentUnattendedMinutes={value => { void onBrowserAgentUnattendedMinutes(value) }}
           onBrowserAgentUnattendedActions={value => { void onBrowserAgentUnattendedActions(value) }}
