@@ -158,7 +158,7 @@ Before assuming failure or asking for OTP / bumping:
 
 ## Docs policy
 
-Publish only what stays true: `README` (what the plugin does and does not do), `CHANGELOG` (what shipped), `AGENTS.md` (invariants), tests. Keep plans and decision logs local under `docs/` (ignored by git) — an AI-written roadmap in a public repo reads as a promise and rots fastest. Do not add `docs/roadmap.md` or `docs/architecture/` to git without an explicit decision to publish them.
+Publish only what stays true: `README` (a concise overview of what the plugin does and does not do), `CHANGELOG` (what shipped), `AGENTS.md` (invariants), tests. Detailed user guidance belongs in the tracked guides under `docs/` (`features`, `browser-control`, `remote-control`, `web-chat`, `development`, each with a `.en.md` counterpart) — keep README scannable and update the matching guide when behavior changes. Keep plans and decision logs local under `docs/` (ignored by git) — an AI-written roadmap in a public repo reads as a promise and rots fastest. Do not add `docs/roadmap.md` or `docs/architecture/` to git without an explicit decision to publish them.
 
 ## CI
 
