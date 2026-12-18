@@ -1411,7 +1411,10 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
       const firstUrl = config.urlTemplate !== undefined
         ? config.urlTemplate.split('{page}').join(String(config.startPage ?? 1))
         : config.url
-      await ensureConnected(firstUrl)
+      // Launch blank (or keep the current tab); collect itself installs the
+      // resource-blocking route before the first navigation, so the start URL
+      // is not loaded twice and images/fonts/media stay blocked on page 1 too.
+      await ensureConnected()
       await ensureSessionTab(sessionId)
       let effectiveUrl = firstUrl
       if (effectiveUrl === undefined) {

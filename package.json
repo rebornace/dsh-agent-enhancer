@@ -66,7 +66,8 @@
     "check": "pnpm typecheck && pnpm test && pnpm build && node scripts/verify-package.mjs",
     "verify": "node scripts/verify-package.mjs",
     "desktop:link": "node scripts/desktop-install.mjs link",
-    "desktop:npm": "node scripts/desktop-install.mjs npm"
+    "desktop:npm": "node scripts/desktop-install.mjs npm",
+    "acceptance:visual": "node scripts/visual-acceptance.mjs"
   },
   "packageManager": "pnpm@11.28.5",
   "devDependencies": {
