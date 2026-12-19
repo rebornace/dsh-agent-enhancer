@@ -39,7 +39,7 @@
 | 方式 | 步骤 |
 | --- | --- |
 | **应用内（推荐）** | **设置 → 插件** 搜索 `dsh-agent-enhancer` → 安装 → 重启 |
-| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.6.4` |
+| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.6.5` |
 | **开发** | `corepack pnpm install --frozen-lockfile` → `corepack pnpm desktop:link` → 重启 |
 
 **兼容：** DSH `>=0.3.0-rc.1 <0.4.0-0`，面向 Desktop / `desktop` profile。完整安装、卸载与本地开发见 [开发与安装](./docs/development.md)。

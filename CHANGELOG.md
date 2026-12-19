@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.6.5 - 2026-12-19
 
 ### Changed
 
 - **浏览器批量采集限额可配置：** `browser_collect` 单次限制不再写死：**浏览器控制 → 工具与采集 → 采集限额** 可调默认页数 / 默认条数（默认 10 页 / 200 条）与最大页数 / 最大条数 / 最大字段数（默认 2000 页 / 100000 条去重结果 / 200 字段；可设范围 1–10000 页、1–1000000 条、1–1000 字段），修改立即生效，默认值不会超过对应最大值；采集操作超时余量提高到 30 分钟，`saveTo` 采集结果写入上限为 64 MB（普通文件编辑仍为 2 MB）。测试：`collect.test.ts`、`tools-collect.test.ts`、`io.test.ts`、`components.test.tsx`。
+
+### Docs
+
+- README / README.en 精简为快速概览，详细功能拆分到 `docs/features.md`、`browser-control.md`、`remote-control.md`、`web-chat.md`、`development.md`（各含 `.en.md`）；清理仓库内真实第三方站点 / 品牌示例；CLI 安装示例改为 `@0.6.5`。
 
 ## 0.6.4 - 2026-12-18
 

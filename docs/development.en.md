@@ -9,7 +9,7 @@ English | [简体中文](./development.md)
 | Method | Steps |
 | --- | --- |
 | **In-app (recommended)** | **Settings → Plugins** → search `dsh-agent-enhancer` / **Agent Enhancer** → install → restart |
-| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.6.4` |
+| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.6.5` |
 | **Dev** | `corepack pnpm install --frozen-lockfile` → `corepack pnpm desktop:link` → restart; back to npm: `corepack pnpm desktop:npm` |
 
 - Optional market: [dsh-market](https://github.com/dsh-market/dsh-market) (in-app search `dshmarket`; do not use the `web` profile).
