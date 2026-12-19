@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   applyCollectRecipeOverrides,
   COLLECT_MAX_CONCURRENCY,
+  COLLECT_MAX_FIELDS,
   COLLECT_MAX_ITEMS,
   COLLECT_MAX_PAGES,
   collectPageExpression,
@@ -125,8 +126,8 @@ describe('parseCollectArgs', () => {
       item: 'tr',
       fields: [{ name: 'name' }],
       nextSelector: 'a.next',
-      maxPages: '999',
-      maxItems: '999999',
+      maxPages: '999999',
+      maxItems: '999999999',
       waitMs: '-5',
       delayMs: '999999',
       blockResources: false,
@@ -199,6 +200,15 @@ describe('parseCollectArgs', () => {
       fields: [{ name: 'a' }],
       maxPages: 3,
     })).toThrow(/requires nextSelector/)
+  })
+
+  it('accepts fields up to the raised cap and rejects beyond it', () => {
+    const fields = Array.from({ length: COLLECT_MAX_FIELDS }, (_, index) => ({ name: `f${index}` }))
+    expect(parseCollectArgs({ item: 'li', fields }).fields).toHaveLength(COLLECT_MAX_FIELDS)
+    expect(() => parseCollectArgs({
+      item: 'li',
+      fields: [...fields, { name: 'extra' }],
+    })).toThrow(`at most ${COLLECT_MAX_FIELDS} entries`)
   })
 })
 

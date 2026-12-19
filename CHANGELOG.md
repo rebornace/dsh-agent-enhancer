@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **浏览器批量采集上限放宽：** `browser_collect` 单次硬上限从 50 页 / 2000 条 / 40 字段提高到 **2000 页 / 100000 条去重结果 / 200 字段**（默认值仍为 10 页 / 200 条，可按需显式提高），采集操作超时余量提高到 30 分钟；`saveTo` 的采集结果写入上限提高到 **64 MB**（普通文件编辑仍保持 2 MB）。测试：`collect.test.ts`、`tools-collect.test.ts`、`io.test.ts`。
+
 ## 0.6.4 - 2026-12-18
 
 ### Added

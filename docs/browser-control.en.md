@@ -69,9 +69,9 @@ Phrases like “browser” or “open” are not required. A site name or URL pl
   - `urlTemplate` (with `{page}`): URL-template pagination, with `concurrency` 1–4 (default 1);
   - `scroll`: infinite scrolling.
   - These three modes are mutually exclusive; `retries` 0–3 (default 1) retries timeout / 5xx / 408 / 429 loads.
-- **Caps:** up to 50 pages, 2000 unique rows and 40 fields per call.
+- **Caps:** up to 2000 pages, 100000 unique rows and 200 fields per call (defaults stay at 10 pages / 200 rows; raise them explicitly when needed).
 - **Resource blocking:** images, fonts and media are blocked by default for speed (`blockResources: false` opts out).
-- **Saving:** `saveTo` writes into the workspace as CSV / JSON / JSONL / Markdown by extension, with `{date}` / `{time}` placeholders, obeying the workspace file sandbox and 2 MB edit limit.
+- **Saving:** `saveTo` writes into the workspace as CSV / JSON / JSONL / Markdown by extension, with `{date}` / `{time}` placeholders, obeying the workspace file sandbox with a 64 MB collection output write cap (ordinary file editing keeps the 2 MB limit).
 - **Preview:** saved results up to 25 rows list every row in the return value; larger results return a 3-row preview and the saved path so the agent can read the file to count or summarize.
 - **Collection recipes:** add `saveRecipe: "name"` on a first run to store the config in `collect-recipes.json` under plugin data (up to 50 recipes, no page content or screenshots). Reuse with `browser_collect { recipe: "name", ...overrides }`, or list / rename / delete with `browser_collect_recipes`. The right-sidebar **Collection** panel lists recipes, fields, limits, save paths and last results, and can rename, delete or insert a run request into the composer (it never runs a collection directly).
 - **Failure screenshot push:** requires Remote control on and a paired chat; triggers only on zero rows, page load failure or failed pages (at most once per session per 15 seconds). It pushes a summary to paired chats and the viewport screenshot to Telegram / Feishu (WeChat gets the text summary only). The screenshot is never persisted or logged; approval denial, cancellation or invalid selectors never trigger it; turn it off under **Tools & collection**.

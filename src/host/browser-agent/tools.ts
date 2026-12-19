@@ -19,6 +19,10 @@ import { applyRecipeVars, prepareRecipeValues, type DemoRecipeStore } from './de
 import { normalizeControlName, replayDemoSteps } from './demo-replay.ts'
 import type { BrowserRepairHooks, DemoObservedAction } from './demo-heal.ts'
 import {
+  COLLECT_MAX_FIELDS,
+  COLLECT_MAX_ITEMS,
+  COLLECT_MAX_PAGES,
+  COLLECT_MAX_SAVE_BYTES,
   COLLECT_TOOL_TIMEOUT_MS,
   applyCollectRecipeOverrides,
   formatCollectSummary,
@@ -1379,7 +1383,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
       },
       fields: {
         type: 'array',
-        description: 'Fields to read from each item (1-40). Required unless recipe is given. Each field has name plus optional selector (CSS within each item; omit to read the item itself), attr (read an attribute like href/src/data-id instead of text), all (true collects every match as an array), absoluteUrl (resolve relative URLs).',
+        description: `Fields to read from each item (1-${COLLECT_MAX_FIELDS}). Required unless recipe is given. Each field has name plus optional selector (CSS within each item; omit to read the item itself), attr (read an attribute like href/src/data-id instead of text), all (true collects every match as an array), absoluteUrl (resolve relative URLs).`,
         items: {
           type: 'object',
           additionalProperties: false,
@@ -1399,8 +1403,8 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
       urlTemplate: { type: 'string', description: 'Page URL template containing "{page}" (e.g. "https://site/list?page={page}"). Use only one pagination mode.' },
       startPage: { type: 'number', description: 'First page number for urlTemplate (default 1).' },
       scroll: { type: 'boolean', description: 'Infinite-scroll mode: scroll to bottom and collect newly loaded items (use only one pagination mode).' },
-      maxPages: { type: 'number', description: 'Maximum pages or scroll rounds (default 10 with pagination modes, 1 otherwise; max 50).' },
-      maxItems: { type: 'number', description: 'Maximum unique rows (default 200; max 2000).' },
+      maxPages: { type: 'number', description: `Maximum pages or scroll rounds (default 10 with pagination modes, 1 otherwise; max ${COLLECT_MAX_PAGES}).` },
+      maxItems: { type: 'number', description: `Maximum unique rows (default 200; max ${COLLECT_MAX_ITEMS}).` },
       waitMs: { type: 'number', description: 'Milliseconds to wait for the item selector after each load (default 1500; max 15000; 0 disables waiting).' },
       delayMs: { type: 'number', description: 'Delay between pages in milliseconds (default 150; max 5000).' },
       blockResources: { type: 'boolean', description: 'Abort image/font/media requests for faster collection (default true; set false if the page needs them).' },
@@ -1518,6 +1522,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
               ctx,
               request: { sessionId: sessionId as never, path: saveTo, content },
               signal: exec.signal,
+              maxBytes: COLLECT_MAX_SAVE_BYTES,
             })
             saved = { path: written.path, format, bytes: written.bytes }
           } catch (error) {

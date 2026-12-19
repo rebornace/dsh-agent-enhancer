@@ -6,16 +6,17 @@
  * workspace CSV/JSON file). No extra model turn is spent per page.
  */
 
-export const COLLECT_MAX_PAGES = 50
-export const COLLECT_MAX_ITEMS = 2000
+export const COLLECT_MAX_PAGES = 2_000
+export const COLLECT_MAX_ITEMS = 100_000
 export const COLLECT_DEFAULT_MAX_PAGES = 10
 export const COLLECT_DEFAULT_MAX_ITEMS = 200
 export const COLLECT_DEFAULT_WAIT_MS = 1500
 export const COLLECT_MAX_WAIT_MS = 15_000
 export const COLLECT_DEFAULT_DELAY_MS = 150
 export const COLLECT_MAX_DELAY_MS = 5_000
-export const COLLECT_MAX_FIELDS = 40
-export const COLLECT_TOOL_TIMEOUT_MS = 180_000
+export const COLLECT_MAX_FIELDS = 200
+export const COLLECT_TOOL_TIMEOUT_MS = 30 * 60_000
+export const COLLECT_MAX_SAVE_BYTES = 64 * 1024 * 1024
 export const COLLECT_PREVIEW_ROWS = 20
 export const COLLECT_SAVE_PREVIEW_ROWS = 3
 export const COLLECT_SAVE_FULL_LIMIT = 25

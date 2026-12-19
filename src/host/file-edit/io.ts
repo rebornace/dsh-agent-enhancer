@@ -215,6 +215,8 @@ export async function writeWorkspaceFileNow(options: {
   readonly signal: AbortSignal
   /** Attached folder roots for this session workspace (human multi-folder edit). */
   readonly extraRoots?: readonly string[]
+  /** Override the default 2 MB in-app edit limit (used by large generated files). */
+  readonly maxBytes?: number
 }): Promise<WriteWorkspaceFileResult> {
   options.signal.throwIfAborted()
   const agent = options.ctx.agents.get(options.request.sessionId) as AgentLike | undefined
@@ -223,10 +225,13 @@ export async function writeWorkspaceFileNow(options: {
   }
   const content = options.request.content
   const bytes = Buffer.byteLength(content, 'utf8')
-  if (bytes > FILE_EDIT_MAX_BYTES) {
+  const maxBytes = options.maxBytes !== undefined && Number.isFinite(options.maxBytes) && options.maxBytes > 0
+    ? options.maxBytes
+    : FILE_EDIT_MAX_BYTES
+  if (bytes > maxBytes) {
     throw new FileEditError(
       'FILE_TOO_LARGE',
-      `Content exceeds the ${FILE_EDIT_MAX_BYTES} byte in-app edit limit`,
+      `Content exceeds the ${maxBytes} byte write limit`,
     )
   }
   const workspaceRoot = sessionCwd(agent.session)
