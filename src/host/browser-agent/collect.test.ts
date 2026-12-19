@@ -210,6 +210,30 @@ describe('parseCollectArgs', () => {
       fields: [...fields, { name: 'extra' }],
     })).toThrow(`at most ${COLLECT_MAX_FIELDS} entries`)
   })
+
+  it('clamps recipe overrides and config against custom limits', () => {
+    const base = parseCollectArgs({
+      item: '.card',
+      fields: [{ name: 'title' }, { name: 'link' }],
+      url: 'https://example.com/list',
+      nextSelector: 'a.next',
+    })
+    const { saveRecipe: _save, recipe: _recipe, ...config } = base
+    const limits = {
+      defaultMaxPages: 5,
+      defaultMaxItems: 100,
+      maxPages: 20,
+      maxItems: 500,
+      maxFields: 2,
+    }
+    expect(applyCollectRecipeOverrides(config, { maxPages: 999, maxItems: 9999 }, limits))
+      .toMatchObject({ maxPages: 20, maxItems: 500 })
+    expect(() => applyCollectRecipeOverrides(
+      { ...config, fields: [{ name: 'a' }, { name: 'b' }, { name: 'c' }] },
+      {},
+      limits,
+    )).toThrow(/at most 2 entries/)
+  })
 })
 
 describe('collectPageExpression', () => {

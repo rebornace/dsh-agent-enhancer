@@ -51,10 +51,10 @@ import {
   COLLECT_DEFAULT_MAX_PAGES,
   COLLECT_DEFAULT_RETRIES,
   COLLECT_DEFAULT_WAIT_MS,
+  COLLECT_ABSOLUTE_MAX_ITEMS,
+  COLLECT_ABSOLUTE_MAX_PAGES,
   COLLECT_MAX_CONCURRENCY,
   COLLECT_MAX_DELAY_MS,
-  COLLECT_MAX_ITEMS,
-  COLLECT_MAX_PAGES,
   COLLECT_MAX_RETRIES,
   COLLECT_MAX_WAIT_MS,
   collectPageExpression,
@@ -511,9 +511,9 @@ export class PlaywrightDriver implements BrowserDriver {
     const paginated = input.urlTemplate !== undefined || input.nextSelector !== undefined || input.scroll === true
     const maxPages = Math.min(
       Math.max(Math.trunc(input.maxPages ?? (paginated ? COLLECT_DEFAULT_MAX_PAGES : 1)), 1),
-      COLLECT_MAX_PAGES,
+      COLLECT_ABSOLUTE_MAX_PAGES,
     )
-    const maxItems = Math.min(Math.max(Math.trunc(input.maxItems ?? COLLECT_DEFAULT_MAX_ITEMS), 1), COLLECT_MAX_ITEMS)
+    const maxItems = Math.min(Math.max(Math.trunc(input.maxItems ?? COLLECT_DEFAULT_MAX_ITEMS), 1), COLLECT_ABSOLUTE_MAX_ITEMS)
     const waitMs = Math.min(Math.max(Math.trunc(input.waitMs ?? COLLECT_DEFAULT_WAIT_MS), 0), COLLECT_MAX_WAIT_MS)
     const delayMs = Math.min(Math.max(Math.trunc(input.delayMs ?? COLLECT_DEFAULT_DELAY_MS), 0), COLLECT_MAX_DELAY_MS)
     const concurrency = Math.min(Math.max(Math.trunc(input.concurrency ?? 1), 1), COLLECT_MAX_CONCURRENCY)

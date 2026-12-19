@@ -2,6 +2,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { ParameterSchemaSpec } from '@deepseek-ai/dsh-tools'
 import type { Context } from '@deepseek-ai/cordis'
 import { BROWSER_AGENT_UNATTENDED } from '../../config.ts'
+import type { CollectLimits } from '../../config.ts'
 import {
   BrowserApprovalTimeoutError,
   BROWSER_APPROVAL_WAIT_MS,
@@ -19,9 +20,7 @@ import { applyRecipeVars, prepareRecipeValues, type DemoRecipeStore } from './de
 import { normalizeControlName, replayDemoSteps } from './demo-replay.ts'
 import type { BrowserRepairHooks, DemoObservedAction } from './demo-heal.ts'
 import {
-  COLLECT_MAX_FIELDS,
-  COLLECT_MAX_ITEMS,
-  COLLECT_MAX_PAGES,
+  COLLECT_DEFAULT_LIMITS,
   COLLECT_MAX_SAVE_BYTES,
   COLLECT_TOOL_TIMEOUT_MS,
   applyCollectRecipeOverrides,
@@ -260,6 +259,8 @@ export interface BrowserToolsOptions {
   readonly demonstrate?: () => boolean
   /** Structured batch collection switch (browser_collect). */
   readonly collect?: () => boolean
+  /** Effective settings-backed limits for browser_collect. */
+  readonly collectLimits?: () => CollectLimits
   /** Saved collection recipes (cross-session; browser_collect recipe / saveRecipe). */
   readonly collectRecipes?: CollectRecipeStore
   /** Failure evidence pushed to paired remote chats (screenshot where supported). */
@@ -1383,7 +1384,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
       },
       fields: {
         type: 'array',
-        description: `Fields to read from each item (1-${COLLECT_MAX_FIELDS}). Required unless recipe is given. Each field has name plus optional selector (CSS within each item; omit to read the item itself), attr (read an attribute like href/src/data-id instead of text), all (true collects every match as an array), absoluteUrl (resolve relative URLs).`,
+        description: 'Fields to read from each item (up to the configured max fields). Required unless recipe is given. Each field has name plus optional selector (CSS within each item; omit to read the item itself), attr (read an attribute like href/src/data-id instead of text), all (true collects every match as an array), absoluteUrl (resolve relative URLs).',
         items: {
           type: 'object',
           additionalProperties: false,
@@ -1403,8 +1404,8 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
       urlTemplate: { type: 'string', description: 'Page URL template containing "{page}" (e.g. "https://site/list?page={page}"). Use only one pagination mode.' },
       startPage: { type: 'number', description: 'First page number for urlTemplate (default 1).' },
       scroll: { type: 'boolean', description: 'Infinite-scroll mode: scroll to bottom and collect newly loaded items (use only one pagination mode).' },
-      maxPages: { type: 'number', description: `Maximum pages or scroll rounds (default 10 with pagination modes, 1 otherwise; max ${COLLECT_MAX_PAGES}).` },
-      maxItems: { type: 'number', description: `Maximum unique rows (default 200; max ${COLLECT_MAX_ITEMS}).` },
+      maxPages: { type: 'number', description: 'Maximum pages or scroll rounds (default from Settings with pagination modes, 1 otherwise; clamped to the configured maximum).' },
+      maxItems: { type: 'number', description: 'Maximum unique rows (default from Settings; clamped to the configured maximum).' },
       waitMs: { type: 'number', description: 'Milliseconds to wait for the item selector after each load (default 1500; max 15000; 0 disables waiting).' },
       delayMs: { type: 'number', description: 'Delay between pages in milliseconds (default 150; max 5000).' },
       blockResources: { type: 'boolean', description: 'Abort image/font/media requests for faster collection (default true; set false if the page needs them).' },
@@ -1415,6 +1416,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
     async (args, exec) => {
       guardEnabled()
       requireCollect()
+      const collectLimits = options.collectLimits?.() ?? COLLECT_DEFAULT_LIMITS
       const sessionId = sessionIdOf(exec)
       const store = options.collectRecipes
       let config: CollectRecipeConfig
@@ -1423,7 +1425,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
       const recipeRef = typeof args.recipe === 'string' ? args.recipe.trim() : ''
       if (recipeRef !== '') {
         if (store === undefined) throw new Error('browser_collect: collection recipe storage is unavailable')
-        const parsedRef = parseCollectRecipeArgs(args)
+        const parsedRef = parseCollectRecipeArgs(args, collectLimits)
         const stored = store.get(parsedRef.recipe)
         if (stored === undefined) {
           const names = store.list().map(entry => entry.name)
@@ -1432,10 +1434,10 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
             + (names.length === 0 ? ' No collection recipes are saved yet.' : ` Saved recipes: ${names.join(', ')}`),
           )
         }
-        config = applyCollectRecipeOverrides(stored.config, parsedRef.overrides)
+        config = applyCollectRecipeOverrides(stored.config, parsedRef.overrides, collectLimits)
         recipeServingName = stored.name
       } else {
-        const parsed = parseCollectArgs(args)
+        const parsed = parseCollectArgs(args, collectLimits)
         const { saveRecipe, recipe: _recipe, ...rest } = parsed
         config = rest
         if (saveRecipe !== undefined && saveRecipe !== '') saveRecipeName = saveRecipe
@@ -1468,7 +1470,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
       requireWritableTab(sessionId, 'browser_collect')
       const evidenceRecipe = recipeServingName ?? saveRecipeName
       const labelPreview = config.fields.map(field => field.name).join(', ').slice(0, 160)
-      const summary = `Collect up to ${config.maxPages ?? 1} page(s) / ${config.maxItems ?? 200} items from ${effectiveUrl} (fields: ${labelPreview})`
+      const summary = `Collect up to ${config.maxPages ?? 1} page(s) / ${config.maxItems ?? collectLimits.defaultMaxItems} items from ${effectiveUrl} (fields: ${labelPreview})`
       await requireMutation(exec, 'browser_collect', summary, effectiveUrl)
       try {
         const { saveTo: _saveTo, ...driverInput } = config

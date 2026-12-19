@@ -69,7 +69,7 @@ Phrases like “browser” or “open” are not required. A site name or URL pl
   - `urlTemplate` (with `{page}`): URL-template pagination, with `concurrency` 1–4 (default 1);
   - `scroll`: infinite scrolling.
   - These three modes are mutually exclusive; `retries` 0–3 (default 1) retries timeout / 5xx / 408 / 429 loads.
-- **Caps:** up to 2000 pages, 100000 unique rows and 200 fields per call (defaults stay at 10 pages / 200 rows; raise them explicitly when needed).
+- **Caps:** defaults are 10 pages / 200 rows; edit default pages/items and max pages/items/fields under **Browser control → Tools & collection → Collection limits** (default caps: 2000 pages / 100000 unique rows / 200 fields; ranges 1–10000 pages, 1–1000000 rows, 1–1000 fields). Changes apply immediately; a default never exceeds its maximum.
 - **Resource blocking:** images, fonts and media are blocked by default for speed (`blockResources: false` opts out).
 - **Saving:** `saveTo` writes into the workspace as CSV / JSON / JSONL / Markdown by extension, with `{date}` / `{time}` placeholders, obeying the workspace file sandbox with a 64 MB collection output write cap (ordinary file editing keeps the 2 MB limit).
 - **Preview:** saved results up to 25 rows list every row in the return value; larger results return a 3-row preview and the saved path so the agent can read the file to count or summarize.

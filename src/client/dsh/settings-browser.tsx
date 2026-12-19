@@ -1,12 +1,18 @@
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button, Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
+  BROWSER_AGENT_COLLECT,
   BROWSER_AGENT_IDLE_CLOSE,
   BROWSER_AGENT_UNATTENDED,
   browserAgentBrowsersForPlatform,
   coerceBrowserAgentBrowserForPlatform,
   detectUiPlatform,
   resolveBrowserAgentBrowser,
+  resolveBrowserAgentCollectDefaultItems,
+  resolveBrowserAgentCollectDefaultPages,
+  resolveBrowserAgentCollectMaxFields,
+  resolveBrowserAgentCollectMaxItems,
+  resolveBrowserAgentCollectMaxPages,
   resolveBrowserAgentIdleClose,
   resolveBrowserAgentUnattendedActions,
   resolveBrowserAgentUnattendedMinutes,
@@ -26,6 +32,11 @@ export interface SettingsBrowserPanelProps {
   readonly onBrowserAgentDebugTools?: (enabled: boolean) => void
   readonly onBrowserAgentDemonstrate?: (enabled: boolean) => void
   readonly onBrowserAgentCollect?: (enabled: boolean) => void
+  readonly onBrowserAgentCollectDefaultPages?: (value: number) => void
+  readonly onBrowserAgentCollectDefaultItems?: (value: number) => void
+  readonly onBrowserAgentCollectMaxPages?: (value: number) => void
+  readonly onBrowserAgentCollectMaxItems?: (value: number) => void
+  readonly onBrowserAgentCollectMaxFields?: (value: number) => void
   readonly onBrowserAgentCollectEvidence?: (enabled: boolean) => void
   readonly onBrowserAgentHeadless?: (enabled: boolean) => void
   readonly onBrowserAgentIdleClose?: (value: BrowserAgentIdleClose) => void
@@ -55,6 +66,44 @@ function browserAgentBrowserLabel(
   }
 }
 
+function LimitNumberField(props: {
+  readonly label: string
+  readonly value: number
+  readonly min: number
+  readonly max: number
+  readonly disabled: boolean
+  readonly resolve: (raw: string) => number
+  readonly onCommit?: (value: number) => void
+}) {
+  const { label, value, min, max, disabled, resolve, onCommit } = props
+  return (
+    <label className={styles.browserAgentUnattendedField}>
+      <span>{label}</span>
+      <input
+        key={`${label}-${value}`}
+        className={styles.settingsSelect}
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        step={1}
+        aria-label={label}
+        disabled={disabled}
+        defaultValue={value}
+        onBlur={event => {
+          const raw = event.target.value.trim()
+          const next = raw === '' ? value : resolve(raw)
+          event.target.value = String(next)
+          if (next !== value) onCommit?.(next)
+        }}
+        onKeyDown={event => {
+          if (event.key === 'Enter') event.currentTarget.blur()
+        }}
+      />
+    </label>
+  )
+}
+
 /**
  * Dedicated Browser control tab. The master switch stays on Features; every
  * advanced browser option (browser choice, headless, debug, demonstrate,
@@ -69,6 +118,11 @@ export function SettingsBrowserPanel(props: SettingsBrowserPanelProps) {
     onBrowserAgentDebugTools,
     onBrowserAgentDemonstrate,
     onBrowserAgentCollect,
+    onBrowserAgentCollectDefaultPages,
+    onBrowserAgentCollectDefaultItems,
+    onBrowserAgentCollectMaxPages,
+    onBrowserAgentCollectMaxItems,
+    onBrowserAgentCollectMaxFields,
     onBrowserAgentCollectEvidence,
     onBrowserAgentHeadless,
     onBrowserAgentIdleClose,
@@ -194,6 +248,61 @@ export function SettingsBrowserPanel(props: SettingsBrowserPanelProps) {
                   />
                 </label>
                 <p className={styles.settingDescription}>{t('browserAgentCollectHint')}</p>
+                <p className={styles.settingDescription}>{t('browserAgentCollectLimitsTitle')}</p>
+                <div className={styles.browserAgentUnattendedFields}>
+                  <LimitNumberField
+                    label={t('browserAgentCollectDefaultPages')}
+                    value={settings.browserAgentCollectDefaultPages}
+                    min={BROWSER_AGENT_COLLECT.defaultPages.min}
+                    max={settings.browserAgentCollectMaxPages}
+                    disabled={busy || onBrowserAgentCollectDefaultPages === undefined}
+                    resolve={raw => Math.min(
+                      resolveBrowserAgentCollectDefaultPages(raw),
+                      settings.browserAgentCollectMaxPages,
+                    )}
+                    onCommit={onBrowserAgentCollectDefaultPages}
+                  />
+                  <LimitNumberField
+                    label={t('browserAgentCollectDefaultItems')}
+                    value={settings.browserAgentCollectDefaultItems}
+                    min={BROWSER_AGENT_COLLECT.defaultItems.min}
+                    max={settings.browserAgentCollectMaxItems}
+                    disabled={busy || onBrowserAgentCollectDefaultItems === undefined}
+                    resolve={raw => Math.min(
+                      resolveBrowserAgentCollectDefaultItems(raw),
+                      settings.browserAgentCollectMaxItems,
+                    )}
+                    onCommit={onBrowserAgentCollectDefaultItems}
+                  />
+                  <LimitNumberField
+                    label={t('browserAgentCollectMaxPages')}
+                    value={settings.browserAgentCollectMaxPages}
+                    min={BROWSER_AGENT_COLLECT.maxPages.min}
+                    max={BROWSER_AGENT_COLLECT.maxPages.max}
+                    disabled={busy || onBrowserAgentCollectMaxPages === undefined}
+                    resolve={resolveBrowserAgentCollectMaxPages}
+                    onCommit={onBrowserAgentCollectMaxPages}
+                  />
+                  <LimitNumberField
+                    label={t('browserAgentCollectMaxItems')}
+                    value={settings.browserAgentCollectMaxItems}
+                    min={BROWSER_AGENT_COLLECT.maxItems.min}
+                    max={BROWSER_AGENT_COLLECT.maxItems.max}
+                    disabled={busy || onBrowserAgentCollectMaxItems === undefined}
+                    resolve={resolveBrowserAgentCollectMaxItems}
+                    onCommit={onBrowserAgentCollectMaxItems}
+                  />
+                  <LimitNumberField
+                    label={t('browserAgentCollectMaxFields')}
+                    value={settings.browserAgentCollectMaxFields}
+                    min={BROWSER_AGENT_COLLECT.maxFields.min}
+                    max={BROWSER_AGENT_COLLECT.maxFields.max}
+                    disabled={busy || onBrowserAgentCollectMaxFields === undefined}
+                    resolve={resolveBrowserAgentCollectMaxFields}
+                    onCommit={onBrowserAgentCollectMaxFields}
+                  />
+                </div>
+                <p className={styles.settingDescription}>{t('browserAgentCollectLimitsHint')}</p>
                 <label className={styles.browserAgentExtraRow}>
                   <span>{t('browserAgentCollectEvidence')}</span>
                   <Switch

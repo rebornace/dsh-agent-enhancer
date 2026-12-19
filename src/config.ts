@@ -74,7 +74,32 @@ export const BROWSER_AGENT_UNATTENDED = {
   actions: { min: 10, max: 200, default: 30 },
 } as const
 
-function clampUnattended(value: unknown, limits: { readonly min: number, readonly max: number, readonly default: number }): number {
+/**
+ * Batch collection defaults and caps: editable in Settings → Browser control
+ * → Tools & collection. The max entries are absolute safety ceilings used by
+ * the host side; defaults are what a call without explicit maxPages/maxItems
+ * uses.
+ */
+export const BROWSER_AGENT_COLLECT = {
+  defaultPages: { min: 1, max: 10_000, default: 10 },
+  defaultItems: { min: 1, max: 1_000_000, default: 200 },
+  maxPages: { min: 1, max: 10_000, default: 2_000 },
+  maxItems: { min: 1, max: 1_000_000, default: 100_000 },
+  maxFields: { min: 1, max: 1_000, default: 200 },
+} as const
+
+export interface CollectLimits {
+  readonly defaultMaxPages: number
+  readonly defaultMaxItems: number
+  readonly maxPages: number
+  readonly maxItems: number
+  readonly maxFields: number
+}
+
+function clampBounded(
+  value: unknown,
+  limits: { readonly min: number, readonly max: number, readonly default: number },
+): number {
   if (value === undefined || value === null) return limits.default
   const raw = typeof value === 'string' ? value.trim() : value
   if (raw === '') return limits.default
@@ -83,12 +108,36 @@ function clampUnattended(value: unknown, limits: { readonly min: number, readonl
   return Math.min(limits.max, Math.max(limits.min, Math.round(number)))
 }
 
+function clampUnattended(value: unknown, limits: { readonly min: number, readonly max: number, readonly default: number }): number {
+  return clampBounded(value, limits)
+}
+
 export function resolveBrowserAgentUnattendedMinutes(value: unknown): number {
   return clampUnattended(value, BROWSER_AGENT_UNATTENDED.minutes)
 }
 
 export function resolveBrowserAgentUnattendedActions(value: unknown): number {
   return clampUnattended(value, BROWSER_AGENT_UNATTENDED.actions)
+}
+
+export function resolveBrowserAgentCollectDefaultPages(value: unknown): number {
+  return clampBounded(value, BROWSER_AGENT_COLLECT.defaultPages)
+}
+
+export function resolveBrowserAgentCollectDefaultItems(value: unknown): number {
+  return clampBounded(value, BROWSER_AGENT_COLLECT.defaultItems)
+}
+
+export function resolveBrowserAgentCollectMaxPages(value: unknown): number {
+  return clampBounded(value, BROWSER_AGENT_COLLECT.maxPages)
+}
+
+export function resolveBrowserAgentCollectMaxItems(value: unknown): number {
+  return clampBounded(value, BROWSER_AGENT_COLLECT.maxItems)
+}
+
+export function resolveBrowserAgentCollectMaxFields(value: unknown): number {
+  return clampBounded(value, BROWSER_AGENT_COLLECT.maxFields)
 }
 
 export function resolveBrowserAgentBrowser(value: string | undefined): BrowserAgentBrowser {
@@ -172,6 +221,16 @@ export type EnhancerSettings = Readonly<Record<`${ModuleName}Enabled`, boolean>>
   readonly browserAgentDemonstrate: boolean
   /** Structured batch collection tool (browser_collect). Default on with browser agent. */
   readonly browserAgentCollect: boolean
+  /** Default maxPages for browser_collect when the call omits it. */
+  readonly browserAgentCollectDefaultPages: number
+  /** Default maxItems for browser_collect when the call omits it. */
+  readonly browserAgentCollectDefaultItems: number
+  /** Cap for browser_collect maxPages (must be >= default pages). */
+  readonly browserAgentCollectMaxPages: number
+  /** Cap for browser_collect maxItems (must be >= default items). */
+  readonly browserAgentCollectMaxItems: number
+  /** Cap for browser_collect fields per call. */
+  readonly browserAgentCollectMaxFields: number
   /** On collection failure, push a screenshot / summary to paired remote chats. */
   readonly browserAgentCollectEvidence: boolean
   /** Run the dedicated browser without a window (background/scheduled collection). */
@@ -232,6 +291,11 @@ export const DEFAULT_SETTINGS: EnhancerSettings = {
   browserAgentDebugTools: false,
   browserAgentDemonstrate: false,
   browserAgentCollect: true,
+  browserAgentCollectDefaultPages: BROWSER_AGENT_COLLECT.defaultPages.default,
+  browserAgentCollectDefaultItems: BROWSER_AGENT_COLLECT.defaultItems.default,
+  browserAgentCollectMaxPages: BROWSER_AGENT_COLLECT.maxPages.default,
+  browserAgentCollectMaxItems: BROWSER_AGENT_COLLECT.maxItems.default,
+  browserAgentCollectMaxFields: BROWSER_AGENT_COLLECT.maxFields.default,
   browserAgentCollectEvidence: true,
   browserAgentHeadless: false,
   browserAgentIdleClose: '10m',
@@ -273,6 +337,17 @@ function text(value: string | undefined): string {
 }
 
 export function resolveSettings(value: Partial<EnhancerSettings> | undefined): EnhancerSettings {
+  const collectMaxPages = resolveBrowserAgentCollectMaxPages(value?.browserAgentCollectMaxPages)
+  const collectMaxItems = resolveBrowserAgentCollectMaxItems(value?.browserAgentCollectMaxItems)
+  const collectDefaultPages = Math.min(
+    resolveBrowserAgentCollectDefaultPages(value?.browserAgentCollectDefaultPages),
+    collectMaxPages,
+  )
+  const collectDefaultItems = Math.min(
+    resolveBrowserAgentCollectDefaultItems(value?.browserAgentCollectDefaultItems),
+    collectMaxItems,
+  )
+  const collectMaxFields = resolveBrowserAgentCollectMaxFields(value?.browserAgentCollectMaxFields)
   return {
     historyEnabled: value?.historyEnabled ?? true,
     optimizeEnabled: value?.optimizeEnabled ?? true,
@@ -293,6 +368,11 @@ export function resolveSettings(value: Partial<EnhancerSettings> | undefined): E
     browserAgentDebugTools: value?.browserAgentDebugTools === true,
     browserAgentDemonstrate: value?.browserAgentDemonstrate === true,
     browserAgentCollect: value?.browserAgentCollect ?? true,
+    browserAgentCollectDefaultPages: collectDefaultPages,
+    browserAgentCollectDefaultItems: collectDefaultItems,
+    browserAgentCollectMaxPages: collectMaxPages,
+    browserAgentCollectMaxItems: collectMaxItems,
+    browserAgentCollectMaxFields: collectMaxFields,
     browserAgentCollectEvidence: value?.browserAgentCollectEvidence ?? true,
     browserAgentHeadless: value?.browserAgentHeadless === true,
     browserAgentIdleClose: resolveBrowserAgentIdleClose(value?.browserAgentIdleClose),
@@ -327,6 +407,18 @@ export function resolveSettings(value: Partial<EnhancerSettings> | undefined): E
     autoClassifierProvider: text(value?.autoClassifierProvider),
     autoClassifierModel: text(value?.autoClassifierModel),
     autoClassifierReasoningEffort: text(value?.autoClassifierReasoningEffort),
+  }
+}
+
+export function collectLimitsOf(settings: EnhancerSettings): CollectLimits {
+  const maxPages = resolveBrowserAgentCollectMaxPages(settings.browserAgentCollectMaxPages)
+  const maxItems = resolveBrowserAgentCollectMaxItems(settings.browserAgentCollectMaxItems)
+  return {
+    defaultMaxPages: Math.min(resolveBrowserAgentCollectDefaultPages(settings.browserAgentCollectDefaultPages), maxPages),
+    defaultMaxItems: Math.min(resolveBrowserAgentCollectDefaultItems(settings.browserAgentCollectDefaultItems), maxItems),
+    maxPages,
+    maxItems,
+    maxFields: resolveBrowserAgentCollectMaxFields(settings.browserAgentCollectMaxFields),
   }
 }
 

@@ -277,6 +277,27 @@ function PluginSettingsBody({ form, t, persist, loadCatalog, getRemote }: Plugin
     }
   }
 
+  const onBrowserAgentCollectLimit = async (
+    field: 'browserAgentCollectDefaultPages'
+      | 'browserAgentCollectDefaultItems'
+      | 'browserAgentCollectMaxPages'
+      | 'browserAgentCollectMaxItems'
+      | 'browserAgentCollectMaxFields',
+    value: number,
+  ) => {
+    setSaving(field)
+    setError(false)
+    setSaveDetail(null)
+    try {
+      await writeOps([{ op: 'set', path: [field], value }])
+    } catch (cause) {
+      setError(true)
+      setSaveDetail(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setSaving(null)
+    }
+  }
+
   const onBrowserAgentCollectEvidence = async (enabled: boolean) => {
     setSaving('browserAgentCollectEvidence')
     setError(false)
@@ -484,6 +505,11 @@ function PluginSettingsBody({ form, t, persist, loadCatalog, getRemote }: Plugin
           onBrowserAgentDebugTools={enabled => { void onBrowserAgentDebugTools(enabled) }}
           onBrowserAgentDemonstrate={enabled => { void onBrowserAgentDemonstrate(enabled) }}
           onBrowserAgentCollect={enabled => { void onBrowserAgentCollect(enabled) }}
+          onBrowserAgentCollectDefaultPages={value => { void onBrowserAgentCollectLimit('browserAgentCollectDefaultPages', value) }}
+          onBrowserAgentCollectDefaultItems={value => { void onBrowserAgentCollectLimit('browserAgentCollectDefaultItems', value) }}
+          onBrowserAgentCollectMaxPages={value => { void onBrowserAgentCollectLimit('browserAgentCollectMaxPages', value) }}
+          onBrowserAgentCollectMaxItems={value => { void onBrowserAgentCollectLimit('browserAgentCollectMaxItems', value) }}
+          onBrowserAgentCollectMaxFields={value => { void onBrowserAgentCollectLimit('browserAgentCollectMaxFields', value) }}
           onBrowserAgentCollectEvidence={enabled => { void onBrowserAgentCollectEvidence(enabled) }}
           onBrowserAgentHeadless={enabled => { void onBrowserAgentHeadless(enabled) }}
           onBrowserAgentIdleClose={value => { void onBrowserAgentIdleClose(value) }}

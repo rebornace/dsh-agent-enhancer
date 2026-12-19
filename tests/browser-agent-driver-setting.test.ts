@@ -29,4 +29,24 @@ describe('browser agent settings (Playwright-only)', () => {
     expect(resolveSettings(undefined).browserAgentCollectEvidence).toBe(true)
     expect(resolveSettings({ browserAgentCollectEvidence: false }).browserAgentCollectEvidence).toBe(false)
   })
+
+  it('exposes collection defaults and caps, clamping defaults to configured caps', () => {
+    expect(DEFAULT_SETTINGS.browserAgentCollectDefaultPages).toBe(10)
+    expect(DEFAULT_SETTINGS.browserAgentCollectDefaultItems).toBe(200)
+    expect(DEFAULT_SETTINGS.browserAgentCollectMaxPages).toBe(2000)
+    expect(DEFAULT_SETTINGS.browserAgentCollectMaxItems).toBe(100_000)
+    expect(DEFAULT_SETTINGS.browserAgentCollectMaxFields).toBe(200)
+    const clamped = resolveSettings({
+      browserAgentCollectDefaultPages: 500,
+      browserAgentCollectMaxPages: 40,
+      browserAgentCollectDefaultItems: 9000,
+      browserAgentCollectMaxItems: 500,
+      browserAgentCollectMaxFields: 99_999,
+    })
+    expect(clamped.browserAgentCollectDefaultPages).toBe(40)
+    expect(clamped.browserAgentCollectMaxPages).toBe(40)
+    expect(clamped.browserAgentCollectDefaultItems).toBe(500)
+    expect(clamped.browserAgentCollectMaxItems).toBe(500)
+    expect(clamped.browserAgentCollectMaxFields).toBe(1000)
+  })
 })

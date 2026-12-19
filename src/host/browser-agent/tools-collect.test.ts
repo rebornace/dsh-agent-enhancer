@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BrowserDriver } from './driver.ts'
 import { parseCollectArgs, resolveCollectSaveTo, type CollectRecipeConfig, type CollectRequest, type CollectResult } from './collect.ts'
+import type { CollectLimits } from '../../config.ts'
 import { CollectRecipeStore } from './collect-recipes.ts'
 import { BrowserHumanGate } from './human-gate.ts'
 import { BrowserSessionState } from './session-state.ts'
@@ -57,6 +58,7 @@ function harness(options: {
   readonly recipes?: CollectRecipeStore
   readonly onCollectEvidence?: (input: CollectEvidenceCall) => Promise<number | void> | number | void
   readonly screenshot?: () => Promise<{ readonly mime: string; readonly base64: string }>
+  readonly collectLimits?: () => CollectLimits
 } = {}) {
   const tools = new Map<string, RegisteredTool>()
   const calls: CollectRequest[] = []
@@ -128,6 +130,7 @@ function harness(options: {
     collectRecipes,
     ...(options.onCollectEvidence === undefined ? {} : { onCollectEvidence: options.onCollectEvidence }),
     ...(options.permission === undefined ? {} : { permission: () => options.permission }),
+    ...(options.collectLimits === undefined ? {} : { collectLimits: options.collectLimits }),
   })
 
   const exec = { agent: { session }, signal: new AbortController().signal }
@@ -320,6 +323,39 @@ describe('browser_collect tool', () => {
     expect(store.list()).toHaveLength(0)
     await expect(h.runTool('browser_collect_recipes', { action: 'delete', id: '每日商品' }))
       .rejects.toThrow(/was not found/)
+  })
+
+  it('uses settings-backed collection limits', async () => {
+    const h = harness({
+      collectLimits: () => ({
+        defaultMaxPages: 3,
+        defaultMaxItems: 5,
+        maxPages: 4,
+        maxItems: 6,
+        maxFields: 1,
+      }),
+    })
+    await expect(h.run({
+      item: '.card',
+      fields: [{ name: 'a' }, { name: 'b' }],
+      url: 'https://example.com/list',
+    })).rejects.toThrow(/at most 1 entries/)
+    await h.run({
+      item: '.card',
+      fields: [{ name: 'a' }],
+      url: 'https://example.com/list',
+      nextSelector: 'a.next',
+      maxPages: 99,
+      maxItems: 99,
+    })
+    expect(h.calls[0]).toMatchObject({ maxPages: 4, maxItems: 6 })
+    await h.run({
+      item: '.card',
+      fields: [{ name: 'a' }],
+      url: 'https://example.com/list',
+      nextSelector: 'a.next',
+    })
+    expect(h.calls[1]).toMatchObject({ maxPages: 3, maxItems: 5 })
   })
 
   it('passes concurrency and retries through to the driver', async () => {

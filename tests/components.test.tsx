@@ -195,6 +195,13 @@ const translations: Record<string, string> = {
   browserAgentIdleClose: 'Close idle tabs',
   browserAgentUnattendedMinutes: 'Grant minutes',
   browserAgentUnattendedActions: 'Action budget',
+  browserAgentCollectLimitsTitle: 'Collection limits',
+  browserAgentCollectDefaultPages: 'Default max pages',
+  browserAgentCollectDefaultItems: 'Default max items',
+  browserAgentCollectMaxPages: 'Max pages',
+  browserAgentCollectMaxItems: 'Max items',
+  browserAgentCollectMaxFields: 'Max fields',
+  browserAgentCollectLimitsHint: 'Defaults apply when omitted; maximums cap one call. Saved result file limit stays 64 MB.',
   remoteOpenFeatures: 'Open Features',
   settingsGroupChat: 'Conversation',
   settingsGroupWorkspace: 'Workspace & sessions',
@@ -1148,12 +1155,35 @@ describe('PluginSettings', () => {
     expect(screen.getByRole('combobox', { name: 'Close idle tabs' })).toBeTruthy()
     expect(screen.getByRole('switch', { name: 'Run in background' })).toBeTruthy()
     expect(screen.getByRole('spinbutton', { name: 'Grant minutes' })).toBeTruthy()
+    expect(screen.getByRole('spinbutton', { name: 'Default max pages' })).toBeTruthy()
+    expect(screen.getByRole('spinbutton', { name: 'Default max items' })).toBeTruthy()
+    expect(screen.getByRole('spinbutton', { name: 'Max pages' })).toBeTruthy()
+    expect(screen.getByRole('spinbutton', { name: 'Max items' })).toBeTruthy()
+    expect(screen.getByRole('spinbutton', { name: 'Max fields' })).toBeTruthy()
     expect(screen.getByText('Dedicated browser, approvals, and batch collection. The master switch stays on Features.')).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'Browser control' }).getAttribute('aria-selected')).toBe('true')
     fireEvent.click(screen.getByRole('tab', { name: 'Features' }))
     expect(screen.queryByRole('combobox', { name: 'Dedicated browser' })).toBeNull()
     fireEvent.click(screen.getByRole('tab', { name: 'Browser control' }))
     expect(screen.getByRole('combobox', { name: 'Dedicated browser' })).toBeTruthy()
+  })
+
+  it('saves collection limits from the Browser control tab', async () => {
+    const set = vi.fn(async () => true)
+    settingsHarness(set, { browserAgentEnabled: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Browser settings' }))
+    const input = screen.getByRole('spinbutton', { name: 'Default max pages' })
+    fireEvent.change(input, { target: { value: '25' } })
+    fireEvent.blur(input)
+    await waitFor(() => {
+      expect(set).toHaveBeenCalledWith('browserAgentCollectDefaultPages', 25)
+    })
+    const maxFields = screen.getByRole('spinbutton', { name: 'Max fields' })
+    fireEvent.change(maxFields, { target: { value: '500' } })
+    fireEvent.blur(maxFields)
+    await waitFor(() => {
+      expect(set).toHaveBeenCalledWith('browserAgentCollectMaxFields', 500)
+    })
   })
 
   it('points to Features when browser agent is off on the Browser control tab', () => {

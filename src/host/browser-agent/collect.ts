@@ -6,15 +6,24 @@
  * workspace CSV/JSON file). No extra model turn is spent per page.
  */
 
-export const COLLECT_MAX_PAGES = 2_000
-export const COLLECT_MAX_ITEMS = 100_000
-export const COLLECT_DEFAULT_MAX_PAGES = 10
-export const COLLECT_DEFAULT_MAX_ITEMS = 200
+import {
+  BROWSER_AGENT_COLLECT,
+  type CollectLimits,
+} from '../../config.ts'
+
+export const COLLECT_MAX_PAGES = BROWSER_AGENT_COLLECT.maxPages.default
+export const COLLECT_MAX_ITEMS = BROWSER_AGENT_COLLECT.maxItems.default
+export const COLLECT_DEFAULT_MAX_PAGES = BROWSER_AGENT_COLLECT.defaultPages.default
+export const COLLECT_DEFAULT_MAX_ITEMS = BROWSER_AGENT_COLLECT.defaultItems.default
 export const COLLECT_DEFAULT_WAIT_MS = 1500
 export const COLLECT_MAX_WAIT_MS = 15_000
 export const COLLECT_DEFAULT_DELAY_MS = 150
 export const COLLECT_MAX_DELAY_MS = 5_000
-export const COLLECT_MAX_FIELDS = 200
+export const COLLECT_MAX_FIELDS = BROWSER_AGENT_COLLECT.maxFields.default
+/** Absolute safety ceilings matching the Settings inputs. */
+export const COLLECT_ABSOLUTE_MAX_PAGES = BROWSER_AGENT_COLLECT.maxPages.max
+export const COLLECT_ABSOLUTE_MAX_ITEMS = BROWSER_AGENT_COLLECT.maxItems.max
+export const COLLECT_ABSOLUTE_MAX_FIELDS = BROWSER_AGENT_COLLECT.maxFields.max
 export const COLLECT_TOOL_TIMEOUT_MS = 30 * 60_000
 export const COLLECT_MAX_SAVE_BYTES = 64 * 1024 * 1024
 export const COLLECT_PREVIEW_ROWS = 20
@@ -24,6 +33,22 @@ export const COLLECT_MAX_CONCURRENCY = 4
 export const COLLECT_DEFAULT_RETRIES = 1
 export const COLLECT_MAX_RETRIES = 3
 export const COLLECT_MAX_RECIPE_NAME = 60
+
+export const COLLECT_DEFAULT_LIMITS: CollectLimits = {
+  defaultMaxPages: COLLECT_DEFAULT_MAX_PAGES,
+  defaultMaxItems: COLLECT_DEFAULT_MAX_ITEMS,
+  maxPages: COLLECT_MAX_PAGES,
+  maxItems: COLLECT_MAX_ITEMS,
+  maxFields: COLLECT_MAX_FIELDS,
+}
+
+export const COLLECT_ABSOLUTE_LIMITS: CollectLimits = {
+  defaultMaxPages: COLLECT_DEFAULT_MAX_PAGES,
+  defaultMaxItems: COLLECT_DEFAULT_MAX_ITEMS,
+  maxPages: COLLECT_ABSOLUTE_MAX_PAGES,
+  maxItems: COLLECT_ABSOLUTE_MAX_ITEMS,
+  maxFields: COLLECT_ABSOLUTE_MAX_FIELDS,
+}
 
 export interface CollectField {
   readonly name: string
@@ -292,15 +317,18 @@ function assertHttpUrl(value: string, field: string): void {
 }
 
 /** Validate and normalize model-supplied arguments for browser_collect. */
-export function parseCollectArgs(args: Record<string, unknown>): CollectArgs {
+export function parseCollectArgs(
+  args: Record<string, unknown>,
+  limits: CollectLimits = COLLECT_DEFAULT_LIMITS,
+): CollectArgs {
   const item = textArg(args.item, 'item')
   if (item === '') throw new Error('item is required: pass the CSS selector of each repeated row/item')
 
   if (!Array.isArray(args.fields) || args.fields.length === 0) {
     throw new Error('fields is required: pass an array of { name, selector?, attr? }')
   }
-  if (args.fields.length > COLLECT_MAX_FIELDS) {
-    throw new Error(`fields supports at most ${COLLECT_MAX_FIELDS} entries`)
+  if (args.fields.length > limits.maxFields) {
+    throw new Error(`fields supports at most ${limits.maxFields} entries`)
   }
   const fields: CollectField[] = []
   const names = new Set<string>()
@@ -343,14 +371,14 @@ export function parseCollectArgs(args: Record<string, unknown>): CollectArgs {
   const maxPages = intArg(
     args.maxPages,
     'maxPages',
-    modes > 0 ? COLLECT_DEFAULT_MAX_PAGES : 1,
+    modes > 0 ? limits.defaultMaxPages : 1,
     1,
-    COLLECT_MAX_PAGES,
+    limits.maxPages,
   )
   if (maxPages > 1 && modes === 0) {
     throw new Error('maxPages > 1 requires nextSelector, urlTemplate, or scroll=true')
   }
-  const maxItems = intArg(args.maxItems, 'maxItems', COLLECT_DEFAULT_MAX_ITEMS, 1, COLLECT_MAX_ITEMS)
+  const maxItems = intArg(args.maxItems, 'maxItems', limits.defaultMaxItems, 1, limits.maxItems)
   const waitMs = intArg(args.waitMs, 'waitMs', COLLECT_DEFAULT_WAIT_MS, 0, COLLECT_MAX_WAIT_MS)
   const delayMs = intArg(args.delayMs, 'delayMs', COLLECT_DEFAULT_DELAY_MS, 0, COLLECT_MAX_DELAY_MS)
   const concurrency = intArg(args.concurrency, 'concurrency', 1, 1, COLLECT_MAX_CONCURRENCY)
@@ -391,7 +419,10 @@ export function parseCollectArgs(args: Record<string, unknown>): CollectArgs {
  * Parse a saved-recipe run. Item/fields come from the store; only runtime
  * overrides are accepted here.
  */
-export function parseCollectRecipeArgs(args: Record<string, unknown>): {
+export function parseCollectRecipeArgs(
+  args: Record<string, unknown>,
+  limits: CollectLimits = COLLECT_DEFAULT_LIMITS,
+): {
   readonly recipe: string
   readonly overrides: CollectRecipeOverrides
 } {
@@ -415,10 +446,10 @@ export function parseCollectRecipeArgs(args: Record<string, unknown>): {
       : { startPage: intArg(args.startPage, 'startPage', 1, 1, 1_000_000) }),
     ...(args.maxPages === undefined || args.maxPages === null || args.maxPages === ''
       ? {}
-      : { maxPages: intArg(args.maxPages, 'maxPages', COLLECT_DEFAULT_MAX_PAGES, 1, COLLECT_MAX_PAGES) }),
+      : { maxPages: intArg(args.maxPages, 'maxPages', limits.defaultMaxPages, 1, limits.maxPages) }),
     ...(args.maxItems === undefined || args.maxItems === null || args.maxItems === ''
       ? {}
-      : { maxItems: intArg(args.maxItems, 'maxItems', COLLECT_DEFAULT_MAX_ITEMS, 1, COLLECT_MAX_ITEMS) }),
+      : { maxItems: intArg(args.maxItems, 'maxItems', limits.defaultMaxItems, 1, limits.maxItems) }),
     ...(args.waitMs === undefined || args.waitMs === null || args.waitMs === ''
       ? {}
       : { waitMs: intArg(args.waitMs, 'waitMs', COLLECT_DEFAULT_WAIT_MS, 0, COLLECT_MAX_WAIT_MS) }),
@@ -442,6 +473,7 @@ export function parseCollectRecipeArgs(args: Record<string, unknown>): {
 export function applyCollectRecipeOverrides(
   config: CollectRecipeConfig,
   overrides: CollectRecipeOverrides,
+  limits: CollectLimits = COLLECT_DEFAULT_LIMITS,
 ): CollectRecipeConfig {
   if (overrides.url !== undefined && config.urlTemplate !== undefined) {
     throw new Error('this recipe uses urlTemplate; override startPage (not url) when running it')
@@ -451,6 +483,9 @@ export function applyCollectRecipeOverrides(
     ...overrides,
     ...(overrides.blockResources === true ? { blockResources: true } : {}),
   }
+  if (merged.fields.length > limits.maxFields) {
+    throw new Error(`fields supports at most ${limits.maxFields} entries`)
+  }
   const concurrency = merged.concurrency ?? 1
   if (concurrency > 1 && config.urlTemplate === undefined) {
     throw new Error('concurrency > 1 requires a urlTemplate recipe')
@@ -458,14 +493,25 @@ export function applyCollectRecipeOverrides(
   if (overrides.startPage !== undefined && config.urlTemplate === undefined) {
     throw new Error('startPage override requires a urlTemplate recipe')
   }
-  return merged
+  return {
+    ...merged,
+    ...(merged.maxPages === undefined
+      ? {}
+      : { maxPages: Math.min(Math.max(Math.trunc(merged.maxPages), 1), limits.maxPages) }),
+    ...(merged.maxItems === undefined
+      ? {}
+      : { maxItems: Math.min(Math.max(Math.trunc(merged.maxItems), 1), limits.maxItems) }),
+  }
 }
 
 /** Normalize a raw stored/passed collection config; undefined when invalid. */
-export function sanitizeCollectRecipeConfig(raw: unknown): CollectRecipeConfig | undefined {
+export function sanitizeCollectRecipeConfig(
+  raw: unknown,
+  limits: CollectLimits = COLLECT_ABSOLUTE_LIMITS,
+): CollectRecipeConfig | undefined {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
   try {
-    const parsed = parseCollectArgs(raw as Record<string, unknown>)
+    const parsed = parseCollectArgs(raw as Record<string, unknown>, limits)
     const { saveRecipe: _saveRecipe, recipe: _recipe, ...config } = parsed
     return config
   } catch {

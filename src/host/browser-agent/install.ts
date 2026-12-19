@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { BrowserAgentBrowser, BrowserAgentIdleClose } from '../../config.ts'
+import type { BrowserAgentBrowser, BrowserAgentIdleClose, CollectLimits } from '../../config.ts'
 import { browserAgentIdleCloseMs } from '../../config.ts'
 import type { SoftPauseGate } from '../soft-pause/gate.ts'
 import { BrowserApprovalGate } from './approval.ts'
@@ -182,6 +182,8 @@ export function installBrowserAgent(
     readonly demonstrate?: () => boolean
     /** Structured batch collection switch: gates browser_collect. */
     readonly collect?: () => boolean
+    /** Settings-backed limits for browser_collect. */
+    readonly collectLimits?: () => CollectLimits
     /** Saved collection recipes (browser_collect recipe / saveRecipe). */
     readonly collectRecipes?: CollectRecipeStore
     /** Collection-failure evidence sink (paired remote chats). */
@@ -404,6 +406,7 @@ export function installBrowserAgent(
         debugTools: () => options.debugTools?.() === true,
         demonstrate: () => options.demonstrate?.() === true,
         collect: () => options.collect?.() !== false,
+        ...(options.collectLimits === undefined ? {} : { collectLimits: options.collectLimits }),
         ...(options.collectRecipes === undefined ? {} : { collectRecipes: options.collectRecipes }),
         ...(options.onCollectEvidence === undefined ? {} : { onCollectEvidence: options.onCollectEvidence }),
         ...(options.unattended === undefined ? {} : { unattended: options.unattended }),

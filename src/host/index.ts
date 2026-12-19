@@ -7,8 +7,10 @@ import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/type
 import { RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-typert-registry'
 import {
+  BROWSER_AGENT_COLLECT,
   BROWSER_AGENT_UNATTENDED,
   coerceBrowserAgentBrowserForPlatform,
+  collectLimitsOf,
   resolveBrowserAgentBrowser,
   resolveBrowserAgentIdleClose,
   resolveRunAlertsLevel,
@@ -306,6 +308,26 @@ export const Config = z.object({
   browserAgentDemonstrate: z.boolean().default(false).volatile(),
   /** Structured batch collection tool (browser_collect); default on with the browser agent. */
   browserAgentCollect: z.boolean().default(true).volatile(),
+  /** Default maxPages for browser_collect when omitted. */
+  browserAgentCollectDefaultPages: z.number()
+    .default(BROWSER_AGENT_COLLECT.defaultPages.default)
+    .volatile(),
+  /** Default maxItems for browser_collect when omitted. */
+  browserAgentCollectDefaultItems: z.number()
+    .default(BROWSER_AGENT_COLLECT.defaultItems.default)
+    .volatile(),
+  /** Cap for browser_collect maxPages. */
+  browserAgentCollectMaxPages: z.number()
+    .default(BROWSER_AGENT_COLLECT.maxPages.default)
+    .volatile(),
+  /** Cap for browser_collect maxItems. */
+  browserAgentCollectMaxItems: z.number()
+    .default(BROWSER_AGENT_COLLECT.maxItems.default)
+    .volatile(),
+  /** Cap for browser_collect fields per call. */
+  browserAgentCollectMaxFields: z.number()
+    .default(BROWSER_AGENT_COLLECT.maxFields.default)
+    .volatile(),
   /** Push collection-failure screenshots/summaries to paired remote chats. */
   browserAgentCollectEvidence: z.boolean().default(true).volatile(),
   /** Run the dedicated browser without a window (background / scheduled work). */
@@ -1809,6 +1831,11 @@ function readSettings(config: Config): EnhancerSettings {
     browserAgentDebugTools: config.browserAgentDebugTools.get(),
     browserAgentDemonstrate: config.browserAgentDemonstrate.get(),
     browserAgentCollect: config.browserAgentCollect.get(),
+    browserAgentCollectDefaultPages: config.browserAgentCollectDefaultPages.get(),
+    browserAgentCollectDefaultItems: config.browserAgentCollectDefaultItems.get(),
+    browserAgentCollectMaxPages: config.browserAgentCollectMaxPages.get(),
+    browserAgentCollectMaxItems: config.browserAgentCollectMaxItems.get(),
+    browserAgentCollectMaxFields: config.browserAgentCollectMaxFields.get(),
     browserAgentCollectEvidence: config.browserAgentCollectEvidence.get(),
     browserAgentHeadless: config.browserAgentHeadless.get(),
     browserAgentIdleClose: resolveBrowserAgentIdleClose(config.browserAgentIdleClose.get()),
@@ -1905,6 +1932,7 @@ export function apply(ctx: Context, config: Config): void {
     browser: settings().browserAgentBrowser,
     demonstrate: settings().browserAgentDemonstrate,
     collect: settings().browserAgentCollect,
+    collectLimits: collectLimitsOf(settings()),
     collectEvidence: settings().browserAgentCollectEvidence,
     headless: settings().browserAgentHeadless,
   }
@@ -1926,6 +1954,7 @@ export function apply(ctx: Context, config: Config): void {
     debugTools: () => settings().browserAgentDebugTools,
     demonstrate: () => settings().browserAgentDemonstrate,
     collect: () => browserAgentLive.collect,
+    collectLimits: () => browserAgentLive.collectLimits,
     headless: () => browserAgentLive.headless,
     onCollectEvidence: input => pushCollectEvidence?.(input) ?? 0,
     idleClose: () => settings().browserAgentIdleClose,
@@ -2088,6 +2117,7 @@ export function apply(ctx: Context, config: Config): void {
       browserAgentLive.browser = hostBrowserPreference(cfg.browserAgentBrowser.get())
       browserAgentLive.demonstrate = cfg.browserAgentDemonstrate.get()
       browserAgentLive.collect = cfg.browserAgentCollect.get()
+      browserAgentLive.collectLimits = collectLimitsOf(readSettings(cfg))
       browserAgentLive.collectEvidence = cfg.browserAgentCollectEvidence.get()
       browserAgentLive.headless = cfg.browserAgentHeadless.get()
       clearApprovalLive.enabled = cfg.clearApprovalEnabled.get()
