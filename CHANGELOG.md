@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.2 - 2026-12-27
+
+飞书 SDK 改为按需下载，普通安装不再拉取带 postinstall 的 `protobufjs`。
+
+### Fixed
+
+- **插件安装被 protobufjs 构建脚本拦住：** `@larksuiteoapi/node-sdk` 不再作为安装依赖。第一次连接飞书（以及升级后本地还没有组件的启动）会校验凭据，再把固定的 1.76.0 运行时下载到 `plugin-data`，核对每个包的 sha512 后解压加载；下载失败不保存凭据，可以重试。微信 / Telegram 不受影响。测试：`tests/remote-feishu-sdk-install.test.ts`、`tests/remote-feishu-lazy.test.ts`、`tests/remote-feishu-channel.test.ts`、`tests/remote-panel.test.tsx`。
+
 ## 0.7.1 - 2026-12-27
 
 Desktop **0.4.0-rc.1** 上的会话删除 / 移动、附加目录与文件编辑修正。

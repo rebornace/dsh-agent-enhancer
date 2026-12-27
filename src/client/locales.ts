@@ -153,7 +153,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'remoteTelegramOpenBotFather' | 'remoteTelegramHideBotFather' | 'remoteTelegramQrLabel' | 'remoteTelegramQrHint' |
       'remoteTelegramNameHint' |
       'remoteFeishuAppId' | 'remoteFeishuAppSecret' | 'remoteFeishuAppIdPlaceholder' |
-      'remoteFeishuAppSecretPlaceholder' | 'remoteFeishuConnect' | 'remoteFeishuHint' |
+      'remoteFeishuAppSecretPlaceholder' | 'remoteFeishuConnect' | 'remoteFeishuPreparing' | 'remoteFeishuHint' |
       'remoteFeishuGuideTitle' | 'remoteFeishuGuideShow' | 'remoteFeishuGuideHide' |
       'remoteFeishuTemplateTitle' | 'remoteFeishuTemplateStep1' | 'remoteFeishuTemplateStep2' |
       'remoteFeishuTemplateStep3' | 'remoteFeishuTemplateOpen' |
@@ -595,7 +595,8 @@ export const agentLocales = {
     remoteFeishuAppIdPlaceholder: 'cli_ 开头的 App ID',
     remoteFeishuAppSecretPlaceholder: '应用凭证里的 App Secret',
     remoteFeishuConnect: '连接',
-    remoteFeishuHint: 'App Secret 只保存在宿主凭据服务。长连接收消息，不需要公网地址；重启会自动重连。',
+    remoteFeishuPreparing: '正在准备飞书组件…',
+    remoteFeishuHint: 'App Secret 只保存在宿主凭据服务。第一次连接会下载飞书组件，之后用长连接收消息，不需要公网地址；重启会自动重连。',
     remoteFeishuGuideTitle: '手动配置（5 步）',
     remoteFeishuGuideShow: '没看到模板？按 5 步手动配置',
     remoteFeishuGuideHide: '收起手动步骤',
@@ -1456,7 +1457,8 @@ export const agentLocales = {
     remoteFeishuAppIdPlaceholder: 'App ID starting with cli_',
     remoteFeishuAppSecretPlaceholder: 'App Secret from the app credentials',
     remoteFeishuConnect: 'Connect',
-    remoteFeishuHint: 'The App Secret lives only in the host credential service. The long connection needs no public address and reconnects after a restart.',
+    remoteFeishuPreparing: 'Preparing Feishu components…',
+    remoteFeishuHint: 'The App Secret lives only in the host credential service. The first connect downloads the Feishu components; after that the long connection needs no public address and reconnects after a restart.',
     remoteFeishuGuideTitle: 'Manual setup (5 steps)',
     remoteFeishuGuideShow: 'No template? Configure in 5 steps',
     remoteFeishuGuideHide: 'Hide manual steps',

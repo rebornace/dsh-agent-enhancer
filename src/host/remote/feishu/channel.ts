@@ -90,6 +90,12 @@ export class FeishuChannel {
       return { ok: false, error: messageOf(error) }
     }
     if (this.generation !== generation) return { ok: false, error: '连接已取消' }
+    try {
+      await this.transport.prepare()
+    } catch (error) {
+      return { ok: false, error: messageOf(error) }
+    }
+    if (this.generation !== generation) return { ok: false, error: '连接已取消' }
     const credentials: FeishuCredentials = {
       appId: id,
       appSecret: secret,

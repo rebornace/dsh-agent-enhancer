@@ -17,6 +17,7 @@ For Feishu, prefer the card’s **Create Feishu agent app** template, which conf
 - Events / scopes: `im:message.p2p_msg:readonly` and `im:message:send_as_bot`; add `im:message.readonly` when using card callbacks.
 - Set `card.action.trigger` under **Callback configuration**, not the event list.
 - Direct messages only; no public webhook required.
+- The plugin install does not include the Feishu SDK. The first connect validates the App ID / Secret, then downloads the Feishu components and caches them on this machine. A failed download does not save the credentials, and the connect can be retried. A later start with saved credentials also downloads them when the local copy is missing. Later starts reuse the local cache.
 
 ## Pairing a chat
 

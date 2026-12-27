@@ -275,8 +275,9 @@ ensureProfileReleaseAgeExcludes()
 
 console.log('forcing profile pnpm install for dsh-agent-enhancer…')
 // Dependency string changes on every link (file: extract path); frozen lock would reject it.
-// pnpm 10+ fails the whole install on ERR_PNPM_IGNORED_BUILDS (e.g. protobufjs) unless
-// strictDepBuilds is off — Desktop peers already ship their own native deps.
+// pnpm 10+ fails the whole install on ERR_PNPM_IGNORED_BUILDS unless
+// strictDepBuilds is off. The plugin no longer depends on protobufjs; this flag
+// stays so an existing Desktop profile with an undecided build script can still link.
 run('corepack', [
   'pnpm',
   'install',

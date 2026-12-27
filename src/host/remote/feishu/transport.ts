@@ -1,5 +1,6 @@
 import { ChannelAuthError } from '../channels/types.ts'
 import type { InboundItem, InboundMessage, UpdatesPage } from '../channels/types.ts'
+import { ensureFeishuSdkInstalled, loadInstalledFeishuSdk } from './sdk-install.ts'
 
 /**
  * Feishu (Lark) bot transport.
@@ -10,8 +11,9 @@ import type { InboundItem, InboundMessage, UpdatesPage } from '../channels/types
  * Feishu reuses the same binding and command rules as every other channel.
  *
  * The WebSocket protocol is protobuf-framed, so the official SDK does that one
- * job and is imported lazily: a host that never connects Feishu never loads it,
- * and tests inject a fake loader instead of the real socket.
+ * job. Plugin install does not ship the SDK: the first Feishu connect downloads
+ * the pinned runtime into plugin-data, then loads it from there. Tests inject a
+ * fake loader instead of the real socket.
  */
 
 export interface FeishuCredentials {
@@ -62,6 +64,8 @@ export interface FeishuTransportOptions {
   /** How long one `getUpdates` waits for a pushed event before returning empty. */
   readonly waitTimeoutMs?: number
   readonly loadSdk?: () => Promise<FeishuSdk>
+  /** plugin-data runtime directory; tests inject `loadSdk` and skip this. */
+  readonly sdkRoot?: string
 }
 
 const DEFAULT_API_BASE = 'https://open.feishu.cn'
@@ -81,8 +85,10 @@ interface FeishuResponse {
   readonly data?: { readonly message_id?: string; readonly image_key?: string }
 }
 
-function sdkLoader(): Promise<FeishuSdk> {
-  return import('@larksuiteoapi/node-sdk').then(module => module as unknown as FeishuSdk)
+function sdkLoader(sdkRoot?: string): Promise<FeishuSdk> {
+  return ensureFeishuSdkInstalled(sdkRoot === undefined ? {} : { rootDir: sdkRoot })
+    .then(() => loadInstalledFeishuSdk(sdkRoot))
+    .then(module => module as FeishuSdk)
 }
 
 function textOf(value: unknown): string | undefined {
@@ -198,7 +204,12 @@ export class FeishuTransport {
     this.apiBase = (options.apiBase ?? DEFAULT_API_BASE).replace(/\/$/, '')
     this.requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS
     this.waitTimeoutMs = options.waitTimeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS
-    this.loadSdk = options.loadSdk ?? sdkLoader
+    this.loadSdk = options.loadSdk ?? (() => sdkLoader(options.sdkRoot))
+  }
+
+  /** Download and load the SDK before credentials are saved. */
+  async prepare(): Promise<void> {
+    await this.loadSdk()
   }
 
   get lastSocketError(): string | undefined {

@@ -17,6 +17,7 @@
 - 事件与权限：`im:message.p2p_msg:readonly`、`im:message:send_as_bot`；使用卡片回调时再补 `im:message.readonly`。
 - `card.action.trigger` 在 **回调配置** 中设置（不是事件列表），按卡片提示填写。
 - 仅私聊机器人，不依赖公网 Webhook。
+- 插件安装不包含飞书 SDK。第一次连接会校验 App ID / Secret，然后下载飞书组件并缓存在本机；下载失败不会保存凭据，可以重试。已保存凭据的启动在本地缺少组件时也会下载。之后启动若本地组件还在，不会重复下载。
 
 ## 绑定聊天
 

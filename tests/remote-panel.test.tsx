@@ -129,6 +129,24 @@ describe('RemoteSettingsPanel', () => {
     expect(await screen.findByText('DSH 助手')).toBeTruthy()
   })
 
+  it('shows that Feishu components are being prepared while connect is pending', async () => {
+    const { remote, get } = harness(status())
+    let release: (() => void) | undefined
+    remote.agentEnhancer.remoteFeishuConnect = vi.fn(async () => {
+      await new Promise<void>(resolve => { release = resolve })
+      return { ok: true, value: { ok: true, name: 'DSH 助手' } }
+    })
+    render(<RemoteSettingsPanel t={t} getRemote={get} busy={false} enabled onOpenFeatures={() => {}} />)
+    fireEvent.change(await screen.findByLabelText('remoteFeishuAppId'), { target: { value: 'cli_abc' } })
+    fireEvent.change(screen.getByLabelText('remoteFeishuAppSecret'), { target: { value: 'secret' } })
+    fireEvent.click(screen.getByText('remoteFeishuConnect'))
+    expect(await screen.findByText('remoteFeishuPreparing')).toBeTruthy()
+    release?.()
+    await waitFor(() => {
+      expect(screen.queryByText('remoteFeishuPreparing')).toBeNull()
+    })
+  })
+
   it('links each Feishu guide step to the app once the App ID is entered', async () => {
     const { get } = harness(status())
     render(<RemoteSettingsPanel t={t} getRemote={get} busy={false} enabled onOpenFeatures={() => {}} />)

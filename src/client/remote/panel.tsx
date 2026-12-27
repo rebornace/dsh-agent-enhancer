@@ -309,6 +309,7 @@ export function RemoteSettingsPanel({ t, getRemote, busy, enabled, onOpenFeature
         onLogout={() => { logout('feishu') }}
         onRevoke={chatId => { revoke('feishu', chatId) }}
         onToggleEnabled={enabled => { toggleChannel('feishu', enabled) }}
+        connecting={pending === 'feishu-connect'}
       />
         </>
       ) : null}
@@ -333,6 +334,7 @@ interface ChannelCardProps {
   readonly appSecret?: string
   readonly onAppSecretChange?: (value: string) => void
   readonly onConnectApp?: () => void
+  readonly connecting?: boolean
   readonly showFeishuHelp?: boolean
   readonly onToggleFeishuHelp?: () => void
   readonly onLogin?: () => void
@@ -691,7 +693,7 @@ function ChannelCard(props: ChannelCardProps) {
               disabled={disabled || (props.appId ?? '').trim() === '' || (props.appSecret ?? '').trim() === ''}
               onClick={props.onConnectApp}
             >
-              {t('remoteFeishuConnect')}
+              {props.connecting === true ? t('remoteFeishuPreparing') : t('remoteFeishuConnect')}
             </button>
             <span className={styles.remoteHint}>{t('remoteFeishuGuideConnectHint')}</span>
           </div>

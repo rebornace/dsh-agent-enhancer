@@ -39,7 +39,7 @@ English | [简体中文](./README.md)
 | Method | Steps |
 | --- | --- |
 | **In-app (recommended)** | **Settings → Plugins** → search `dsh-agent-enhancer` → install → restart |
-| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.1` |
+| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.2` |
 | **Dev** | `corepack pnpm install --frozen-lockfile` → `corepack pnpm desktop:link` → restart |
 
 **Compatibility:** DSH `>=0.4.0-rc.1 <0.5.0-0`, Desktop / `desktop` profile only. Full install, uninstall and local development details live in [Development & install](./docs/development.en.md).

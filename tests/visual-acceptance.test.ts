@@ -513,6 +513,7 @@ describe.skipIf(!enabled)('visual acceptance: browser collection features', () =
       }),
     }
     const feishuTransport = {
+      prepare: vi.fn(async () => undefined),
       validate: vi.fn(async () => ({ name: '演示飞书助手' })),
       start: vi.fn(async () => undefined),
       stop: vi.fn(),

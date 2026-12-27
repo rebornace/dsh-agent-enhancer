@@ -141,6 +141,7 @@ function harness(options: {
   } as unknown as TelegramTransport
 
   const feishuTransport = {
+    prepare: vi.fn(async () => {}),
     validate: vi.fn(async () => ({ name: 'DSH 助手' })),
     start: vi.fn(async () => {}),
     stop: vi.fn(),

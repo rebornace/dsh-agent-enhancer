@@ -18,9 +18,6 @@ importers:
       '@deepseek-ai/schemastery':
         specifier: 3.21.0
         version: 3.21.0
-      '@larksuiteoapi/node-sdk':
-        specifier: 1.76.0
-        version: 1.76.0(debug@4.4.3)
       playwright-core:
         specifier: ^1.64.1
         version: 1.64.1
@@ -160,6 +157,9 @@ importers:
       '@deepseek-ai/dsh-web':
         specifier: 0.4.0-rc.1
         version: 0.4.0-rc.1(@deepseek-ai/cordis@4.3.0)(@deepseek-ai/dsh-error@0.4.0-rc.1(@deepseek-ai/cordis@4.3.0))
+      '@larksuiteoapi/node-sdk':
+        specifier: 1.76.0
+        version: 1.76.0(debug@4.4.3)
       '@playwright/test':
         specifier: ^1.64.1
         version: 1.64.1
