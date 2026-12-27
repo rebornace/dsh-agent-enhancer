@@ -3,17 +3,14 @@ import type { PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   FileTypeIcon,
-  IconCloseOutlineRegular,
   IconFolderCloseRegular,
   IconFolderOpenRegular,
-  IconPlusOutlineRegular,
   PathLabel,
   classifyFileType,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { AuxiliaryError } from '../../errors.ts'
 import type {
   ExtraFolderEntry,
-  ExtraFolderRoot,
   ListExtraFoldersResult,
 } from '../../host/extra-folders/types.ts'
 import styles from '../styles.module.css'
@@ -24,8 +21,6 @@ import type { ExtraFoldersTabParams } from './kind.ts'
 import {
   agentEnhancerListExtraFolderEntries,
   agentEnhancerListExtraFolders,
-  agentEnhancerPickExtraFolder,
-  agentEnhancerRemoveExtraFolder,
 } from './remote.ts'
 
 export interface ExtraFoldersTabProps extends PropsRuntime<'sidebar.right.pane.tab'> {
@@ -34,11 +29,10 @@ export interface ExtraFoldersTabProps extends PropsRuntime<'sidebar.right.pane.t
   readonly t: TranslateNS<'agent-enhancer'>
 }
 
-type Phase = 'booting' | 'picking' | 'ready' | 'error'
+type Phase = 'booting' | 'ready' | 'error'
 
 type BootResult =
   | { readonly kind: 'ready', readonly snapshot: ListExtraFoldersResult }
-  | { readonly kind: 'cancelled' }
   | { readonly kind: 'error', readonly message: string }
 
 interface TreeNodeState {
@@ -48,7 +42,7 @@ interface TreeNodeState {
   readonly entries: readonly ExtraFolderEntry[] | null
 }
 
-/** Deduplicate Strict Mode remounts so the native picker opens once per boot. */
+/** Deduplicate Strict Mode remounts so the official folder list loads once per boot. */
 const bootInflight = new Map<string, Promise<BootResult>>()
 
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
@@ -98,13 +92,9 @@ async function bootExtraFolders(
   sessionId: SessionId,
   remote: () => { readonly agentEnhancer: object } | undefined,
   t: TranslateNS<'agent-enhancer'>,
-  onWillPick?: () => void,
 ): Promise<BootResult> {
   const existing = bootInflight.get(sessionId)
-  if (existing !== undefined) {
-    onWillPick?.()
-    return existing
-  }
+  if (existing !== undefined) return existing
 
   const run = (async (): Promise<BootResult> => {
     try {
@@ -115,26 +105,7 @@ async function bootExtraFolders(
         { sessionId },
         new AbortController().signal,
       )
-      if (listed.roots.length > 0) {
-        return { kind: 'ready', snapshot: listed }
-      }
-      onWillPick?.()
-      const faceAgain = remote()
-      if (faceAgain === undefined) throw new AuxiliaryError('FILE_EDIT_FAILED', 'unavailable')
-      const picked = await agentEnhancerPickExtraFolder.invoke(
-        faceAgain,
-        { sessionId },
-        new AbortController().signal,
-      )
-      if (!picked.added) return { kind: 'cancelled' }
-      return {
-        kind: 'ready',
-        snapshot: {
-          primaryCwd: picked.primaryCwd,
-          primaryTitle: picked.primaryTitle,
-          roots: picked.roots,
-        },
-      }
+      return { kind: 'ready', snapshot: listed }
     } catch (error) {
       return { kind: 'error', message: errorMessage(error, t) }
     }
@@ -160,8 +131,6 @@ function FolderTree(props: {
   readonly t: TranslateNS<'agent-enhancer'>
   readonly relativePath?: string
   readonly label: string
-  readonly removable?: boolean
-  readonly onRemove?: () => void
   readonly defaultExpanded?: boolean
 }) {
   const [node, setNode] = useState<TreeNodeState>({
@@ -235,17 +204,6 @@ function FolderTree(props: {
           <FolderGlyph className={styles.extraFoldersFolderIcon} />
           <span className={styles.extraFoldersName}>{props.label}</span>
         </button>
-        {props.removable === true && props.onRemove !== undefined ? (
-          <button
-            type="button"
-            className={styles.extraFoldersRemove}
-            onClick={props.onRemove}
-            title={props.t('extraFoldersRemoveHint')}
-            aria-label={props.t('extraFoldersRemove')}
-          >
-            <IconCloseOutlineRegular />
-          </button>
-        ) : null}
       </div>
       {node.expanded ? (
         <ul className={styles.extraFoldersLevel}>
@@ -308,10 +266,8 @@ export function ExtraFoldersTab(props: ExtraFoldersTabProps) {
   const [phase, setPhase] = useState<Phase>('booting')
   const [error, setError] = useState<string | null>(null)
   const [snapshot, setSnapshot] = useState<ListExtraFoldersResult | null>(null)
-  const [busy, setBusy] = useState(false)
   const remote = props.remote
   const t = props.t
-  const closeTab = info.tab.actions.close
 
   useEffect(() => {
     if (sessionId === undefined) return
@@ -319,21 +275,12 @@ export function ExtraFoldersTab(props: ExtraFoldersTabProps) {
     setPhase('booting')
     setError(null)
     void (async () => {
-      const result = await bootExtraFolders(sessionId, remote, t, () => {
-        if (!cancelled) setPhase('picking')
-      })
+      const result = await bootExtraFolders(sessionId, remote, t)
       if (cancelled) return
       switch (result.kind) {
         case 'ready':
           setSnapshot(result.snapshot)
           setPhase('ready')
-          return
-        case 'cancelled':
-          try {
-            closeTab()
-          } catch {
-            // Guide may already have replaced this occurrence.
-          }
           return
         case 'error':
           setError(result.message)
@@ -348,60 +295,7 @@ export function ExtraFoldersTab(props: ExtraFoldersTabProps) {
     return () => {
       cancelled = true
     }
-  }, [sessionId, remote, t, closeTab])
-
-  const pickFolder = useCallback(async () => {
-    if (sessionId === undefined || busy) return
-    setBusy(true)
-    setError(null)
-    setPhase('picking')
-    try {
-      const face = remote()
-      if (face === undefined) throw new AuxiliaryError('FILE_EDIT_FAILED', 'unavailable')
-      const next = await agentEnhancerPickExtraFolder.invoke(
-        face,
-        { sessionId },
-        new AbortController().signal,
-      )
-      if (!next.added) {
-        setPhase('ready')
-        return
-      }
-      setSnapshot({
-        primaryCwd: next.primaryCwd,
-        primaryTitle: next.primaryTitle,
-        roots: next.roots,
-      })
-      setPhase('ready')
-    } catch (err) {
-      setError(errorMessage(err, t))
-      setPhase('error')
-    } finally {
-      setBusy(false)
-    }
-  }, [busy, remote, sessionId, t])
-
-  const removeFolder = async (root: ExtraFolderRoot) => {
-    if (sessionId === undefined || busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      const face = remote()
-      if (face === undefined) throw new AuxiliaryError('FILE_EDIT_FAILED', 'unavailable')
-      const next = await agentEnhancerRemoveExtraFolder.invoke(
-        face,
-        { sessionId, path: root.path },
-        new AbortController().signal,
-      )
-      setSnapshot(next)
-      setPhase('ready')
-    } catch (err) {
-      setError(errorMessage(err, t))
-      setPhase('error')
-    } finally {
-      setBusy(false)
-    }
-  }
+  }, [sessionId, remote, t])
 
   const roots = useMemo(() => snapshot?.roots ?? [], [snapshot])
   const headerPath = roots.length === 1 ? roots[0]?.path : undefined
@@ -414,12 +308,10 @@ export function ExtraFoldersTab(props: ExtraFoldersTabProps) {
     )
   }
 
-  if (phase === 'booting' || phase === 'picking') {
+  if (phase === 'booting') {
     return (
       <div className={styles.extraFoldersStatus} data-extra-folders-state={phase}>
-        <p className={styles.extraFoldersStatusLine}>
-          {phase === 'picking' ? t('extraFoldersPicking') : t('extraFoldersLoading')}
-        </p>
+        <p className={styles.extraFoldersStatusLine}>{t('extraFoldersLoading')}</p>
       </div>
     )
   }
@@ -432,32 +324,12 @@ export function ExtraFoldersTab(props: ExtraFoldersTabProps) {
         ) : (
           <span className={styles.extraFoldersPath}>{t('extraFoldersTitle')}</span>
         )}
-        <button
-          type="button"
-          className={styles.extraFoldersTool}
-          onClick={() => void pickFolder()}
-          disabled={busy}
-          title={t('extraFoldersAddHint')}
-          aria-label={t('extraFoldersAdd')}
-        >
-          <IconPlusOutlineRegular />
-        </button>
       </div>
       {error !== null ? <div className={styles.extraFoldersError}>{error}</div> : null}
       <div className={styles.extraFoldersBody}>
         {roots.length === 0 ? (
           <ul className={styles.extraFoldersLevel}>
             <li className={styles.extraFoldersNote}>{t('extraFoldersNone')}</li>
-            <li className={styles.extraFoldersItem}>
-              <button
-                type="button"
-                className={styles.extraFoldersRow}
-                onClick={() => void pickFolder()}
-              >
-                <IconPlusOutlineRegular className={styles.extraFoldersFolderIcon} />
-                <span className={styles.extraFoldersName}>{t('extraFoldersAdd')}</span>
-              </button>
-            </li>
           </ul>
         ) : (
           <ul className={styles.extraFoldersLevel}>
@@ -471,8 +343,6 @@ export function ExtraFoldersTab(props: ExtraFoldersTabProps) {
                 t={t}
                 label={root.title}
                 defaultExpanded
-                removable
-                onRemove={() => void removeFolder(root)}
               />
             ))}
           </ul>

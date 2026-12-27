@@ -1,10 +1,7 @@
 import { isAbsolute, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import {
-  assertInsideAllowedRoots,
-  isInsideRoot,
-} from '../extra-folders/paths.ts'
+import { assertInsideAllowedRoots } from '../extra-folders/paths.ts'
 import {
   FILE_EDIT_MAX_BYTES,
   FileEditError,
@@ -127,9 +124,53 @@ function pickFs(agent: AgentLike | undefined, ctx: Context): FileSystemLike {
 function pickPolicy(agent: AgentLike | undefined, ctx: Context): unknown {
   const sandbox = softGet<SandboxPolicyLike>(agent?.ctx, 'sandboxPolicy', 'resolve')
     ?? softGet<SandboxPolicyLike>(ctx, 'sandboxPolicy', 'resolve')
+    ?? directService<SandboxPolicyLike>(ctx, 'sandboxPolicy', 'resolve')
   if (sandbox === undefined) return undefined
   try {
     return sandbox.resolve({ session: agent?.session })
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Official session-environment grants extra folders only after the session
+ * follows an environment, which a blank session has not recorded yet. Human
+ * file edit already lists those folders, so a workspace-write save must carry
+ * the same official extra roots on this call. Read-only and full access stay
+ * as the session resolved them.
+ */
+function policyWithExtraRoots(policy: unknown, extraRoots: readonly string[]): unknown {
+  if (policy === undefined || policy === null || typeof policy !== 'object') return policy
+  if (extraRoots.length === 0) return policy
+  if (Reflect.get(policy, 'mode') !== 'workspace-write') return policy
+  const merged: string[] = []
+  const seen = new Set<string>()
+  const push = (value: unknown): void => {
+    if (typeof value !== 'string' || value.trim() === '') return
+    const key = resolve(value)
+    if (seen.has(key)) return
+    seen.add(key)
+    merged.push(key)
+  }
+  const existing = Reflect.get(policy, 'additionalWritableRoots')
+  if (Array.isArray(existing)) {
+    for (const root of existing) push(root)
+  }
+  for (const root of extraRoots) push(root)
+  return { ...policy, additionalWritableRoots: merged }
+}
+
+function directService<T extends object>(
+  holder: object,
+  name: string,
+  method: string,
+): T | undefined {
+  try {
+    const value = Reflect.get(holder, name)
+    if (typeof value !== 'object' || value === null) return undefined
+    if (typeof Reflect.get(value, method) !== 'function') return undefined
+    return value as T
   } catch {
     return undefined
   }
@@ -244,11 +285,11 @@ export async function writeWorkspaceFileNow(options: {
       extraRoots,
       options.request.path,
     )
-    // Extra roots are human-only (owner RPC fence); skip workspace-write sandbox
-    // so saves outside the primary cwd are not denied by the single-root policy.
-    const policy = isInsideRoot(workspaceRoot, absolutePath)
-      ? pickPolicy(agent, options.ctx)
-      : undefined
+    // Pass the session policy for extra roots too. Omitting it makes sandboxed
+    // fs fall back to agentless resolve(), which does not include the session's
+    // official extra-folder writable roots. A session that has not started a
+    // turn has not registered those roots yet, so add them for this write.
+    const policy = policyWithExtraRoots(pickPolicy(agent, options.ctx), extraRoots)
     // Skip replaceIfVersion: Desktop remotes have historically mangled mtimeNs in versions.
     await fs.writeText(target, content, undefined, options.signal, policy)
     return {

@@ -925,7 +925,7 @@ export const browserAgentAvailabilitySchema = z.strictObject({
 export type BrowserAgentAvailabilityWire = z.infer<typeof browserAgentAvailabilitySchema>
 
 export const browserAgentDiagnosisSchema = z.strictObject({
-  code: z.enum(['disabled', 'idle', 'ok', 'webkit_missing', 'browser_missing', 'profile_locked', 'launch_failed']),
+  code: z.enum(['disabled', 'idle', 'ok', 'webkit_missing', 'webkit_fallback', 'browser_missing', 'profile_locked', 'launch_failed']),
   /** English, model-facing: what to do next. */
   nextStep: z.string(),
   detail: z.string().optional(),

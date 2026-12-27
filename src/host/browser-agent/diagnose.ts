@@ -12,6 +12,7 @@ export type BrowserDiagnosisCode =
   | 'idle'
   | 'ok'
   | 'webkit_missing'
+  | 'webkit_fallback'
   | 'browser_missing'
   | 'profile_locked'
   | 'launch_failed'
@@ -29,6 +30,8 @@ export interface DiagnosisInput {
   readonly platform: string
   readonly lastError?: string | null
   readonly availability: BrowserAvailability
+  /** Playwright WebKit binary present. Omit until the lazy probe finishes. */
+  readonly webkitInstalled?: boolean
 }
 
 export interface Diagnosis {
@@ -65,6 +68,26 @@ export function diagnose(input: DiagnosisInput): Diagnosis {
   return { ...classify(input), browsers: input.availability }
 }
 
+function webkitMissingDiagnosis(
+  input: DiagnosisInput,
+  detail: string,
+): Omit<Diagnosis, 'browsers'> {
+  if (input.preference === 'auto' && input.platform === 'darwin' && input.availability.chrome) {
+    return {
+      code: 'webkit_fallback',
+      detail,
+      nextStep: 'Playwright WebKit is not installed, so Auto will launch Chrome. '
+        + 'Run `npx playwright install webkit` to use the Safari engine.',
+    }
+  }
+  return {
+    code: 'webkit_missing',
+    detail,
+    nextStep: 'The WebKit engine for the Safari option is not installed. Either run `npx playwright install webkit` '
+      + 'and retry, or switch the browser setting to Chrome/Edge, which needs no extra download.',
+  }
+}
+
 function classify(input: DiagnosisInput): Omit<Diagnosis, 'browsers'> {
   const detail = typeof input.lastError === 'string' && input.lastError.trim() !== ''
     ? input.lastError.trim()
@@ -87,12 +110,12 @@ function classify(input: DiagnosisInput): Omit<Diagnosis, 'browsers'> {
   const usable = usableBrowsers(input)
 
   if (detail !== undefined && /WEBKIT_MISSING/i.test(detail)) {
-    return {
-      code: 'webkit_missing',
-      detail,
-      nextStep: 'The WebKit engine for the Safari option is not installed. Either run `npx playwright install webkit` '
-        + 'and retry, or switch the browser setting to Chrome/Edge, which needs no extra download.',
-    }
+    return webkitMissingDiagnosis(input, detail)
+  }
+
+  if (input.webkitInstalled === false && (input.preference === 'safari' || input.preference === 'auto')
+    && input.platform === 'darwin') {
+    return webkitMissingDiagnosis(input, 'WEBKIT_MISSING: Playwright WebKit is not installed. Run: npx playwright install webkit')
   }
 
   if (input.preference === 'safari' && !input.availability.safari) {

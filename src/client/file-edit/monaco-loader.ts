@@ -59,6 +59,7 @@ export interface MonacoApi {
   editor: {
     create(host: HTMLElement, options: object): MonacoEditor
     setTheme(theme: string): void
+    defineTheme?(name: string, data: object): void
     setModelLanguage(model: MonacoTextModel, languageId: string): void
   }
   KeyMod: { CtrlCmd: number; Shift: number }

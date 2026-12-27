@@ -3,19 +3,23 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   readdirSync,
   realpathSync,
   renameSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs'
 import { readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { workspaceMainDirectory, type WorkspaceCwdRecord, type WorkspaceRegistryCwdFace } from '../workspace-cwd.ts'
+import { retargetSessionEnvironment } from './environment-rewrite.ts'
 import { readSessionLogCwd, readSessionLogHeader, rewriteSessionLogFile } from './header-rewrite.ts'
 import {
+  dshHome,
   findSessionDirs,
   isSessionLogFilename,
   pluginDataRoot,
@@ -186,6 +190,250 @@ async function unloadLiveSession(
     : { unloaded: true, detail: 'detached' }
 }
 
+const CORDIS_EFFECT = Symbol.for('cordis.effect')
+
+type FiberDisposables = {
+  _disposables?: Iterable<unknown>
+}
+
+/**
+ * Official prompt reuses `agents.get` even after the Session was detached,
+ * then append fails with "cannot append outside a SessionStore". The owner
+ * handle is discarded by the session controller. Resume also traces
+ * `agents.ctx` to the caller fiber, so the lifecycle effect
+ * `agentLoop.lifecycle(id)` lives on that caller, not on the registry.
+ * Walk every Cordis fiber and dispose the matching effect.
+ */
+function* hostFibers(ctx: Context): Generator<FiberDisposables> {
+  const registry = (ctx as Context & {
+    registry?: { values?: () => Iterable<{ fibers?: Iterable<FiberDisposables> }> }
+  }).registry
+  if (registry !== undefined && typeof registry.values === 'function') {
+    for (const runtime of registry.values()) {
+      const fibers = runtime?.fibers
+      if (fibers === undefined) continue
+      for (const fiber of fibers) yield fiber
+    }
+  }
+  const fiber = (ctx as Context & { fiber?: FiberDisposables }).fiber
+  if (fiber !== undefined) yield fiber
+}
+
+function findLifecycleDisposer(ctx: Context, sessionId: string): (() => unknown) | undefined {
+  const label = `agentLoop.lifecycle(${sessionId})`
+  for (const fiber of hostFibers(ctx)) {
+    const disposables = fiber._disposables
+    if (disposables === undefined) continue
+    for (const dispose of disposables) {
+      if (typeof dispose !== 'function') continue
+      const meta = (dispose as { [CORDIS_EFFECT]?: { label?: string } })[CORDIS_EFFECT]
+      if (meta?.label === label) return dispose as () => unknown
+    }
+  }
+  return undefined
+}
+
+async function releaseDetachedIdleAgent(ctx: Context, sessionId: string): Promise<void> {
+  if (isResident(ctx, sessionId)) return
+  const agents = serviceOf(ctx, 'agents') as { get?: (id: string) => unknown } | undefined
+  if (agents === undefined || typeof agents.get !== 'function') return
+  let agent: unknown
+  try {
+    agent = agents.get(sessionId)
+  } catch {
+    agent = undefined
+  }
+  if (agent === undefined || agent === null) return
+
+  const busy = probeBusy(ctx, sessionId)
+  if (busy.busy) {
+    throw new SessionMoveError('BUSY', `session is busy (${busy.detail})`)
+  }
+
+  const dispose = findLifecycleDisposer(ctx, sessionId)
+  let released = false
+  if (dispose !== undefined) {
+    await dispose()
+    released = true
+  }
+  if (!released) {
+    throw new SessionMoveError(
+      'OPEN',
+      'session agent is still live after unload; close it and try again',
+    )
+  }
+
+  const deadline = Date.now() + 1500
+  while (Date.now() < deadline) {
+    try {
+      if (agents.get(sessionId) === undefined) return
+    } catch {
+      return
+    }
+    await sleep(20)
+  }
+  throw new SessionMoveError(
+    'OPEN',
+    'session agent is still live after unload; close it and try again',
+  )
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+interface ProjectionCacheTable {
+  get?: (key: string) => unknown | Promise<unknown>
+  put?: (key: string, value: unknown) => unknown | Promise<unknown>
+  set?: (key: string, value: unknown) => unknown | Promise<unknown>
+}
+
+function projectionCachePath(sessionId: string): string {
+  return join(dshHome(), 'storages', 'session_projcache', 'sessions', `${sessionId}.json`)
+}
+
+function projectionCacheTable(ctx: Context): ProjectionCacheTable | undefined {
+  try {
+    const facility = ctx.get('storageDomain' as never) as {
+      get?: (name: string) => { table?: (name: string) => ProjectionCacheTable } | undefined
+    } | undefined
+    const domain = facility?.get?.('session_projcache')
+    const table = domain?.table?.('sessions')
+    return table
+  } catch {
+    return undefined
+  }
+}
+
+function rowValue(row: unknown): unknown {
+  if (row !== null && typeof row === 'object' && 'val' in row) return (row as { val: unknown }).val
+  return row
+}
+
+function withRowValue(row: unknown, value: unknown): unknown {
+  if (row !== null && typeof row === 'object' && 'val' in row) {
+    return { ...(row as Record<string, unknown>), val: value }
+  }
+  return value
+}
+
+function retargetCacheDocument(
+  document: unknown,
+  targetCwd: string,
+  targetEnvironmentId: string,
+): unknown | undefined {
+  if (document === null || typeof document !== 'object') return undefined
+  const root = document as { record?: unknown }
+  const record = (root.record !== null && typeof root.record === 'object' ? root.record : document) as {
+    identity?: unknown
+    rows?: unknown
+  }
+  if (record.identity === null || typeof record.identity !== 'object') return undefined
+  const identity = { ...(record.identity as Record<string, unknown>), cwd: targetCwd }
+  const rows = record.rows !== null && typeof record.rows === 'object'
+    ? { ...(record.rows as Record<string, unknown>) }
+    : {}
+  if ('workingDirectory' in rows) {
+    rows.workingDirectory = withRowValue(rows.workingDirectory, targetCwd)
+  }
+  if ('environment' in rows && rowValue(rows.environment) !== null) {
+    const current = rowValue(rows.environment)
+    const next = current !== null && typeof current === 'object'
+      ? { ...(current as Record<string, unknown>), id: targetEnvironmentId }
+      : { id: targetEnvironmentId }
+    rows.environment = withRowValue(rows.environment, next)
+  }
+  const nextRecord = { ...record, identity, rows }
+  if (root.record !== null && typeof root.record === 'object') {
+    return { ...(document as Record<string, unknown>), record: nextRecord }
+  }
+  return nextRecord
+}
+
+async function readCacheDocument(ctx: Context, sessionId: SessionId): Promise<unknown | undefined> {
+  const table = projectionCacheTable(ctx)
+  if (table && typeof table.get === 'function') {
+    try {
+      const stored = await table.get(sessionId)
+      if (stored !== undefined) return stored
+    } catch {
+      // Fall through to the on-disk checkpoint.
+    }
+  }
+  const path = projectionCachePath(sessionId)
+  if (!existsSync(path)) return undefined
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as unknown
+  } catch {
+    return undefined
+  }
+}
+
+async function writeCacheDocument(ctx: Context, sessionId: SessionId, document: unknown): Promise<void> {
+  const table = projectionCacheTable(ctx)
+  try {
+    if (table && typeof table.put === 'function') {
+      await table.put(sessionId, document)
+    } else if (table && typeof table.set === 'function') {
+      await table.set(sessionId, document)
+    }
+  } catch {
+    // Keep the on-disk checkpoint even if the live table rejects the write.
+  }
+  const path = projectionCachePath(sessionId)
+  mkdirSync(join(path, '..'), { recursive: true })
+  const temporary = `${path}.${process.pid}.tmp`
+  writeFileSync(temporary, `${JSON.stringify(document)}\n`, 'utf8')
+  renameSync(temporary, path)
+}
+
+/**
+ * Disposal checkpoints the old cwd/environment into the projection cache.
+ * The listing reads that checkpoint for the sidebar title, so deleting it
+ * leaves the moved session untitled. Rewrite cwd and environment in place
+ * and keep the title and the other rows.
+ */
+async function retargetMovedSessionCache(
+  ctx: Context,
+  sessionId: SessionId,
+  targetCwd: string,
+  targetEnvironmentId: string,
+): Promise<void> {
+  const apply = async (): Promise<void> => {
+    const current = await readCacheDocument(ctx, sessionId)
+    const next = retargetCacheDocument(current, targetCwd, targetEnvironmentId)
+    if (next === undefined) return
+    await writeCacheDocument(ctx, sessionId, next)
+  }
+  await sleep(40)
+  await apply()
+  await sleep(40)
+  await apply()
+}
+
+function samePath(left: string, right: string): boolean {
+  if (left === right) return true
+  try {
+    return realpathSync(left) === realpathSync(right)
+  } catch {
+    return false
+  }
+}
+
+function workspaceEnvironmentId(workspace: WorkspaceEntity): string {
+  const id = workspace.defaultEnvironmentId
+  if (typeof id !== 'string' || id.trim() === '') {
+    throw new SessionMoveError('UNSUPPORTED', `workspace ${workspace.id} has no environment`)
+  }
+  return id
+}
+
+function retargetLogs(sessionDirectory: string, environmentId: string): void {
+  for (const logPath of findLogFiles(sessionDirectory)) {
+    retargetSessionEnvironment(logPath, environmentId)
+  }
+}
+
 /**
  * Path written into the session header and used for projectKey.
  * Desktop 0.4 stores it as the default environment's main directory.
@@ -341,6 +589,8 @@ export async function moveSessionNow(options: {
         `session is still open in memory (${unload.detail}); close it and try again`,
       )
     }
+    // Let the disposal checkpoint and writer close finish before rewriting.
+    await sleep(40)
   }
 
   options.signal.throwIfAborted()
@@ -367,6 +617,7 @@ export async function moveSessionNow(options: {
   if (!existsSync(targetCwd) || !statSync(targetCwd).isDirectory()) {
     throw new SessionMoveError('TARGET_MISSING', `target workspace folder is missing: ${targetCwd}`)
   }
+  const targetEnvironmentId = workspaceEnvironmentId(target)
 
   const source = findOwningWorkspace(registry, sessionId)
   if (source?.id === target.id) {
@@ -396,16 +647,13 @@ export async function moveSessionNow(options: {
     }
   }
 
-  const alreadyAtTarget = logCwd !== undefined && (() => {
-    try {
-      return realpathSync(logCwd) === targetCwd
-    } catch {
-      return logCwd === targetCwd
-    }
-  })()
+  const destDir = sessionDir(sessionsRoot(), targetCwd, sessionId)
+  const alreadyAtTarget = (logCwd !== undefined && samePath(logCwd, targetCwd))
+    || (dirs.length === 1 && samePath(dirs[0]!, destDir))
   if (alreadyAtTarget) {
     options.signal.throwIfAborted()
     try {
+      retargetLogs(dirs[0]!, targetEnvironmentId)
       const logPath = findLogFiles(dirs[0]!)[0]
       if (logPath !== undefined) seedFromLog(registry, sessionId, logPath, targetCwd)
       else seedRegistryHeader(registry, sessionId, { type: 'session', id: sessionId, cwd: targetCwd }, targetCwd)
@@ -417,6 +665,8 @@ export async function moveSessionNow(options: {
         `membership repair failed: ${error instanceof Error ? error.message : String(error)}`,
       )
     }
+    await retargetMovedSessionCache(options.ctx, sessionId, targetCwd, targetEnvironmentId)
+    await releaseDetachedIdleAgent(options.ctx, sessionId)
     return {
       ok: true,
       sessionId,
@@ -436,7 +686,6 @@ export async function moveSessionNow(options: {
 
   const sourceDir = dirs[0]!
   const root = sessionsRoot()
-  const destDir = sessionDir(root, targetCwd, sessionId)
   if (existsSync(destDir)) {
     throw new SessionMoveError('COLLISION', `target already has session directory: ${destDir}`)
   }
@@ -461,6 +710,7 @@ export async function moveSessionNow(options: {
     }
     for (const logPath of stagedLogs) {
       rewriteSessionLogFile(logPath, targetCwd)
+      retargetSessionEnvironment(logPath, targetEnvironmentId)
     }
 
     options.signal.throwIfAborted()
@@ -508,6 +758,8 @@ export async function moveSessionNow(options: {
     removePathBestEffort(asideDir)
     // Keep backup for a while; do not delete — operators may need it.
 
+    await retargetMovedSessionCache(options.ctx, sessionId, targetCwd, targetEnvironmentId)
+    await releaseDetachedIdleAgent(options.ctx, sessionId)
     return {
       ok: true,
       sessionId,

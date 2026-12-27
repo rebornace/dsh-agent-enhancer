@@ -22,6 +22,7 @@ export interface SessionCleanerReport {
 
 export class SessionCleanupRegistry {
   private readonly cleaners = new Map<string, SessionCleaner>()
+  private chain: Promise<unknown> = Promise.resolve()
 
   register(cleaner: SessionCleaner): () => void {
     if (cleaner.id.trim() === '') throw new Error('SessionCleaner.id must be non-empty')
@@ -37,6 +38,12 @@ export class SessionCleanupRegistry {
   }
 
   async purgeAll(sessionId: SessionId, signal: AbortSignal): Promise<readonly SessionCleanerReport[]> {
+    const run = this.chain.then(() => this.runPurge(sessionId, signal))
+    this.chain = run.then(() => undefined, () => undefined)
+    return run
+  }
+
+  private async runPurge(sessionId: SessionId, signal: AbortSignal): Promise<readonly SessionCleanerReport[]> {
     const reports: SessionCleanerReport[] = []
     for (const cleaner of this.cleaners.values()) {
       signal.throwIfAborted()

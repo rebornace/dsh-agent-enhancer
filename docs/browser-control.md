@@ -23,7 +23,7 @@
 | **Linux** | 自动 / Chrome | Chrome |
 
 - 每个渠道使用独立的专用 profile，登录态只保存在该专用 profile 中。
-- Mac 上的 **Safari** 选项驱动 Playwright **WebKit**（Safari 引擎），**不是** 日常 `Safari.app` 本体；需要本机安装 Safari.app，并执行 `npx playwright install webkit`。
+- Mac 上的 **Safari** 选项驱动 Playwright **WebKit**（Safari 引擎），**不是** 日常 `Safari.app` 本体；需要本机安装 Safari.app，并执行 `npx playwright install webkit`。侧栏在启动前就会提示引擎缺失；Auto 在缺 WebKit 时会说明将改用 Chrome。
 - 自动模式首次成功回退到某个浏览器后，本次运行保持该渠道，不会在工具调用之间反复切换或重启。
 - 对话中请求网页任务或 `Alt+点击` 可**自动启动**专用窗口。
 - **后台静默运行：** 在「浏览器与运行方式」开启后使用同 profile 的无窗口模式，适合定时任务；切换开关会重启专用浏览器。需要扫码、登录或旁观页面时请关闭后台模式。无窗口模式下 `browser_screenshot` 仍可用。

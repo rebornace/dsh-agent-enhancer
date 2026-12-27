@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.1 - 2026-12-27
+
+Desktop **0.4.0-rc.1** 上的会话删除 / 移动、附加目录与文件编辑修正。
+
+### Fixed
+
+- **官方会话删除：** 删除改走 `workspaceRegistry.deleteSession`。空闲但仍打开的会话会先从官方 session store 卸下，等写入句柄关闭后再删；运行中或等待中的会话仍拒绝。官方删除会连带子会话 / 侧边对话，插件按返回的每个 id 清理自有数据，包括 `session-move-backup/<sessionId>`。`workspace/session-deleted` 也会再清一次。测试：`tests/session-delete.test.ts`。
+- **会话移动：** 空闲会话先卸下再改日志；移动后改跟目标工作区的 `environment/change`，侧栏标题保持不变。卸下后释放仍挂在会话控制器上的空闲 Agent，下一条消息从改写后的日志恢复。测试：`tests/session-move.test.ts`。
+- **附加目录：** 侧栏附加目录改为浏览官方工作区里除会话目录以外的文件夹，增删回到 **编辑工作区**。空白会话尚未开始第一轮时，工作区内修改的保存也会带上这些官方附加根。测试：`tests/extra-folders-official.test.ts`、`src/host/file-edit/io.test.ts`。
+- **检查点时间线：** 无文件回合按该回合 `turn/start` 的记录时间显示，不再在首次列出时写成当天。测试：`tests/checkpoint-capture.test.ts`、`tests/checkpoint-service.test.ts`。
+- **关于页版本：** 插件自报版本与 `package.json` 对齐。
+
+### Changed
+
+- **文件编辑：** 编辑栏对齐官方预览：语言名、查找、复制、换行；编辑器跟随 Desktop 主题。测试：`tests/file-edit-theme.test.ts`。
+- **Mac WebKit 诊断：** 侧栏在启动前探测 Playwright WebKit；Auto 在缺引擎时说明将改用 Chrome。测试：`src/host/browser-agent/diagnose.test.ts`。
+
 ## 0.7.0 - 2026-12-27
 
 适配 DeepSeek Harness Desktop **0.4.0-rc.1** 的里程碑：peer / 开发依赖切到 `>=0.4.0-rc.1 <0.5.0-0`，不再声称兼容 0.3.x。

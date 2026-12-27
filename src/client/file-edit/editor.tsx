@@ -7,10 +7,12 @@ import type { QuoteAnchor } from '../quote/position.ts'
 import { QuotePortalLayer } from '../quote/portal-layer.tsx'
 import { ensureMonaco, ensureMonacoLanguage, isDarkTheme } from './monaco-loader.ts'
 import type { MonacoApi, MonacoEditor } from './monaco-loader.ts'
+import { applyFileEditMonacoTheme, readFileEditFont } from './theme.ts'
 
 export interface FileMonacoEditorProps {
   readonly value: string
   readonly language: string
+  readonly wrap: boolean
   readonly onChange: (value: string) => void
   readonly onSave: () => void
   readonly readOnly?: boolean
@@ -30,6 +32,7 @@ interface LocalQuote {
 
 function LinedTextarea(props: {
   readonly value: string
+  readonly wrap: boolean
   readonly onChange: (value: string) => void
   readonly sessionId?: SessionId
   readonly quoteLabel?: string
@@ -81,9 +84,10 @@ function LinedTextarea(props: {
       <div className={styles.fileEditGutter} aria-hidden>{nums.join('\n')}</div>
       <textarea
         ref={areaRef}
-        className={styles.fileEditTextarea}
+        className={props.wrap ? `${styles.fileEditTextarea} ${styles.fileEditTextareaWrap}` : styles.fileEditTextarea}
         value={props.value}
         spellCheck={false}
+        wrap={props.wrap ? 'soft' : 'off'}
         onChange={event => props.onChange(event.target.value)}
         onSelect={refreshQuote}
         onKeyUp={refreshQuote}
@@ -192,16 +196,20 @@ export const FileMonacoEditor = forwardRef<FileMonacoEditorHandle, FileMonacoEdi
           await ensureMonacoLanguage(props.language)
           if (disposed || hostRef.current === null) return
           applyingExternal.current = true
+          const font = readFileEditFont()
+          applyFileEditMonacoTheme(monaco, isDarkTheme())
           editor = monaco.editor.create(hostRef.current, {
             value: props.value,
             language: props.language || 'plaintext',
-            theme: isDarkTheme() ? 'vs-dark' : 'vs',
+            theme: isDarkTheme() ? 'dsh-file-edit-dark' : 'dsh-file-edit-light',
             automaticLayout: true,
             minimap: { enabled: false },
-            fontSize: 13,
+            fontFamily: font.fontFamily,
+            fontSize: font.fontSize,
+            lineHeight: font.lineHeight,
             lineNumbers: 'on',
             scrollBeyondLastLine: false,
-            wordWrap: 'on',
+            wordWrap: props.wrap ? 'on' : 'off',
             renderWhitespace: 'none',
             tabSize: 2,
             readOnly: props.readOnly === true,
@@ -249,7 +257,7 @@ export const FileMonacoEditor = forwardRef<FileMonacoEditorHandle, FileMonacoEdi
         editorRef.current = null
         monacoRef.current = null
       }
-      // Mount once; language / value sync in dedicated effects.
+      // Mount once; language / value / wrap / theme sync in dedicated effects.
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
@@ -293,10 +301,31 @@ export const FileMonacoEditor = forwardRef<FileMonacoEditorHandle, FileMonacoEdi
       } catch { /* ignore */ }
     }, [props.readOnly, ready])
 
+    useEffect(() => {
+      const editor = editorRef.current
+      if (!editor || !ready) return
+      try {
+        editor.updateOptions({ wordWrap: props.wrap ? 'on' : 'off' })
+      } catch { /* ignore */ }
+    }, [props.wrap, ready])
+
+    useEffect(() => {
+      const monaco = monacoRef.current
+      if (!monaco || !ready) return undefined
+      const sync = () => {
+        applyFileEditMonacoTheme(monaco, isDarkTheme())
+      }
+      const observer = new MutationObserver(sync)
+      observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+      return () => observer.disconnect()
+    }, [ready])
+
     if (failed) {
       return (
         <LinedTextarea
           value={props.value}
+          wrap={props.wrap}
           onChange={props.onChange}
           sessionId={props.sessionId}
           quoteLabel={props.quoteLabel}

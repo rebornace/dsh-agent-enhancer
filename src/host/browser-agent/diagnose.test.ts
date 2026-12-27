@@ -37,6 +37,29 @@ describe('diagnose', () => {
     expect(result.detail).toContain('WEBKIT_MISSING')
   })
 
+  it('warns before launch when Safari is selected and WebKit is missing', () => {
+    const result = diagnose({
+      ...base,
+      preference: 'safari',
+      platform: 'darwin',
+      webkitInstalled: false,
+    })
+    expect(result.code).toBe('webkit_missing')
+    expect(result.nextStep).toContain('npx playwright install webkit')
+  })
+
+  it('tells Auto on Mac that a missing WebKit engine falls back to Chrome', () => {
+    const result = diagnose({
+      ...base,
+      preference: 'auto',
+      platform: 'darwin',
+      webkitInstalled: false,
+    })
+    expect(result.code).toBe('webkit_fallback')
+    expect(result.nextStep).toContain('Chrome')
+    expect(result.nextStep).toContain('npx playwright install webkit')
+  })
+
   it('names the missing browser when the platform has nothing usable', () => {
     const result = diagnose({ ...base, availability: none })
     expect(result.code).toBe('browser_missing')

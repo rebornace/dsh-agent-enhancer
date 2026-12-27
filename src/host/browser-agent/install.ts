@@ -20,6 +20,7 @@ import { registerBrowserAgentPrompt } from './prompt.ts'
 import { BrowserSessionState } from './session-state.ts'
 import { TabScopeStore } from './tab-scope.ts'
 import { diagnose, type BrowserAvailability, type Diagnosis } from './diagnose.ts'
+import { cachedPlaywrightWebkitInstalled, playwrightWebkitInstalled } from './webkit-probe.ts'
 import {
   demoTabLegend,
   describeDemoStep,
@@ -46,6 +47,8 @@ export interface BrowserAgentRuntime {
   driverStatus(): BrowserDriverStatus | null
   /** What is wrong (if anything) and the concrete next step. */
   diagnose(): Diagnosis
+  /** Probe Playwright WebKit on Mac before the first diagnosis, without launching a browser. */
+  refreshWebkitProbe(): Promise<void>
   activeProfileDir(): string
   /**
    * Kill any running agent browser and launch with an explicit preference.
@@ -271,6 +274,9 @@ export function installBrowserAgent(
 
   const diagnoseNow = (): Diagnosis => {
     const status = activeDriver?.status()
+    const webkitInstalled = process.platform === 'darwin'
+      ? cachedPlaywrightWebkitInstalled()
+      : undefined
     return diagnose({
       enabled: options.enabled(),
       ready: status?.ready === true,
@@ -278,7 +284,12 @@ export function installBrowserAgent(
       platform: process.platform,
       lastError: status?.lastError ?? null,
       availability: browserAvailability(),
+      ...(webkitInstalled === undefined ? {} : { webkitInstalled }),
     })
+  }
+  const refreshWebkitProbe = async (): Promise<void> => {
+    if (!options.enabled() || process.platform !== 'darwin') return
+    await playwrightWebkitInstalled()
   }
   let unregisterTools: (() => void) | null = null
   let unregisterPrompt: (() => void) | null = null
@@ -415,6 +426,7 @@ export function installBrowserAgent(
         ...(recipes === undefined ? {} : { recipes }),
         repair: repairHooks,
         diagnosis: diagnoseNow,
+        refreshDiagnosis: refreshWebkitProbe,
         // Gate on settings only — `active` flips false during driver align and
         // must not make browser_* look "disabled" mid-turn.
         enabled: () => options.enabled(),
@@ -580,6 +592,7 @@ export function installBrowserAgent(
     diagnose() {
       return diagnoseNow()
     },
+    refreshWebkitProbe,
     activeProfileDir() {
       if (mountedPreference !== null) {
         return browserAgentProfileDirFor(options.profileRoot, mountedPreference)

@@ -52,7 +52,7 @@ On by default.
 
 ## Checkpoint restore
 
-- In a message bubble or the timeline choose **Restore to here** (optionally include tracked text files) → preview → confirm.
+- In a message bubble or the timeline choose **Restore to here** (optionally include tracked text files) → preview → confirm. Timeline dates follow the recorded turn start, including conversation-only rows filled in later.
 - Use **+** or `/` and choose **Undo restore**.
 - **Limits:** covers conversation and tracked text files only; never processes, terminals, untracked files or binaries.
 
@@ -65,11 +65,11 @@ Previews:
 
 ## Workspace, file editing, skills & sessions
 
-- **File editing:** **Edit** in preview (Monaco); the guide capsule offers **Extra folders**. Extra folders do not expand what the agent can access.
+- **File editing:** **Edit** in preview (Monaco: line numbers, find in file, copy, wrap, and the same language name as official preview); the guide capsule offers **Extra folders**. Extra folders browse and save the official workspace folders other than the session directory, still under the current session permission, including on a blank session that has not started its first turn; add or remove folders in **Edit workspace**.
 - **Skills:** a top-level left-nav entry under Plugins (list / Add dialog / detail, matching the official Plugins page). Install from GitHub or Zip into `~/.agents/skills`, `~/.dsh/skills` or the project directory; invoke with `/`.
 - **MCP connectors:** not part of this plugin — use Desktop **Plugins → Connectors**.
-- **Move to workspace:** session ⋯ → **Move to workspace** accepts cold sessions only (not running; unload from memory first if needed). Busy or stuck sessions must be closed first. A true move keeps history and Session ID, and later tools run in the new workspace folder.
-- **Delete session:** permanent; deleting also purges this plugin’s persisted data for that session.
+- **Move to workspace:** session ⋯ → **Move to workspace** accepts sessions that are not running (unload from memory first if needed). Busy or stuck sessions must be closed first. A true move keeps history and Session ID, switches the session onto the target workspace environment, and later tools run in the new workspace folder and its extra folders.
+- **Delete session:** permanent; an idle session can be deleted even if it is still open. Deleting removes that session plus its subagent and side conversations, and purges this plugin’s persisted data for every deleted id.
 
 Previews:
 
@@ -132,6 +132,6 @@ Feature toggles:
   - Run notifications use the system notification center; if that fails, a toast appears after you return.
   - Context usage and token usage are estimates / summaries, not invoices.
   - Checkpoint restore never covers processes, terminals, untracked files or binaries.
-  - Extra folders do not expand the agent’s access; MCP connectors are managed by the official Plugins page.
-  - Move to workspace accepts cold sessions only; deleted sessions cannot be recovered.
+  - Extra folders only browse official workspace folders; add or remove them in Edit workspace. Writable scope for those folders is the official workspace environment. MCP connectors are managed by the official Plugins page.
+  - Move to workspace unloads an idle session before rewriting the log, and the sidebar title stays; deleted sessions cannot be recovered.
   - Detailed browser and remote limits live in their dedicated guides.

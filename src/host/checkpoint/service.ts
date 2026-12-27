@@ -11,7 +11,14 @@ import {
 } from './activity.ts'
 import { blockingUnavailable } from './availability.ts'
 import type { CheckpointRollbackScope, CheckpointUnavailable } from './availability.ts'
-import { checkpointAtSeq, recoverTurnPrompt, resolveRollbackCut, synthesizeCheckpoint } from './capture.ts'
+import {
+  checkpointAtSeq,
+  checkpointEventTime,
+  recoverTurnPrompt,
+  resolveRollbackCut,
+  synthesizeCheckpoint,
+  turnStartForCheckpoint,
+} from './capture.ts'
 import { chainTrackedFiles } from './chain-files.ts'
 import { CheckpointFileError, CheckpointFiles } from './files.ts'
 import type { CheckpointFileOperations, FileConflict, RestoreDirection } from './files.ts'
@@ -169,20 +176,19 @@ export function summaryFromClosedTurn(
     readonly rolledBack?: boolean
     readonly tip?: boolean
     readonly now?: number
+    readonly atSeq?: number
   } = {},
 ): CheckpointTurnSummary | null {
-  const turnStart = events.find(
-    (event): event is SessionEvent<'turn/start'> =>
-      event.type === 'turn/start' && event.data.turn === turn,
-  )
+  const turnStart = turnStartForCheckpoint(events, turn, options.atSeq)
   if (turnStart === undefined) return null
-  const prompt = recoverTurnPrompt(events, turn)
+  const atSeq = checkpointAtSeq(Number(turnStart.seq))
+  const prompt = recoverTurnPrompt(events, turnStart.data.turn)
   return {
-    turn,
+    turn: turnStart.data.turn,
     coverage: 'complete',
     fileCount: 0,
-    createdAt: options.now ?? Date.now(),
-    atSeq: checkpointAtSeq(Number(turnStart.seq)),
+    createdAt: checkpointEventTime(turnStart, options.now ?? Date.now()),
+    atSeq,
     prompt,
     promptPreview: checkpointPromptPreview(prompt),
     files: [],
@@ -1066,6 +1072,7 @@ export class CheckpointRollbackService {
       // Index by atSeq: turn numbers reuse after undo and must not collapse rows.
       const tipAtSeq = liveCut?.cutSeq
       const byAtSeq = new Map<number, CheckpointTurnSummary>()
+      const repaired: Checkpoint[] = []
       for (const checkpoint of kept) {
         const recoveredPrompt = checkpoint.prompt.trim() === ''
           ? recoverTurnPrompt(events, checkpoint.turn)
@@ -1074,15 +1081,33 @@ export class CheckpointRollbackService {
         const tip = tipAtSeq !== undefined
           ? checkpoint.atSeq === tipAtSeq
           : window !== undefined && checkpoint.turn === window.tipTurn
-        const summary = toCheckpointTurnSummary(checkpoint, {
+        // Conversation-only backfill used to stamp Date.now() at first list, so
+        // old turns without files showed today's date. Pin them to turn/start.
+        let dated = checkpoint
+        if (checkpoint.files.length === 0) {
+          const turnStart = turnStartForCheckpoint(events, checkpoint.turn, checkpoint.atSeq)
+          const stamped = checkpointEventTime(turnStart, checkpoint.createdAt)
+          if (stamped !== checkpoint.createdAt) {
+            dated = { ...checkpoint, createdAt: stamped }
+            repaired.push(dated)
+          }
+        }
+        const summary = toCheckpointTurnSummary(dated, {
           rolledBack,
           tip,
           recoveredPrompt,
         })
-        const previous = byAtSeq.get(checkpoint.atSeq)
+        const previous = byAtSeq.get(dated.atSeq)
         // Identical atSeq is corrupt / legacy; keep the file-bearing row.
         if (previous !== undefined && previous.fileCount > 0 && summary.fileCount === 0) continue
-        byAtSeq.set(checkpoint.atSeq, summary)
+        byAtSeq.set(dated.atSeq, summary)
+      }
+      for (const checkpoint of repaired) {
+        try {
+          await this.options.store.save(checkpoint)
+        } catch {
+          // Timeline still shows the repaired date if persist races.
+        }
       }
       // Live capture can miss closed turns (reload races, agent.id≠session.id).
       // Synthesize conversation-only rows so the timeline matches visible chat.
@@ -1112,6 +1137,7 @@ export class CheckpointRollbackService {
             },
             pluginVersion: this.options.pluginVersion,
             turn: event.data.turn,
+            atSeq,
             events,
             createId: this.options.createId,
             now: this.options.now,
@@ -1141,6 +1167,7 @@ export class CheckpointRollbackService {
               ? atSeq === tipAtSeq
               : window !== undefined && event.data.turn === window.tipTurn,
             now: this.options.now?.(),
+            atSeq,
           })
           if (row !== null && !isUndoShellCheckpoint(atSeq, shells)) {
             byAtSeq.set(atSeq, { ...row, atSeq })
@@ -1416,6 +1443,7 @@ export class CheckpointRollbackService {
         },
         pluginVersion: this.options.pluginVersion,
         turn: request.turn,
+        ...(request.atSeq === undefined ? {} : { atSeq: request.atSeq }),
         events: adapter.readEvents(),
         createId: this.options.createId,
         now: this.options.now,

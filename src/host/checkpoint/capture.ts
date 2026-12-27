@@ -73,6 +73,35 @@ export function checkpointAtSeq(turnStartSeq: number): number {
   return Math.max(0, turnStartSeq - 1)
 }
 
+/** Session-event time when the log recorded one; otherwise the caller fallback. */
+export function checkpointEventTime(
+  event: { readonly time?: unknown } | undefined,
+  fallback: number,
+): number {
+  return typeof event?.time === 'number' && Number.isFinite(event.time) && event.time > 0
+    ? event.time
+    : fallback
+}
+
+/** `turn/start` that owns this checkpoint `atSeq`, including after undo reuses turn numbers. */
+export function turnStartForCheckpoint(
+  events: readonly SessionEvent[],
+  turn: number,
+  atSeq?: number,
+): SessionEvent<'turn/start'> | undefined {
+  if (typeof atSeq === 'number') {
+    const pinned = events.find(
+      (event): event is SessionEvent<'turn/start'> =>
+        event.type === 'turn/start' && Number(event.seq) === atSeq + 1,
+    )
+    if (pinned !== undefined) return pinned
+  }
+  return events.find(
+    (event): event is SessionEvent<'turn/start'> =>
+      event.type === 'turn/start' && event.data.turn === turn,
+  )
+}
+
 /**
  * Exclusive cut for restore: events with seq > cut are rolled back.
  *
@@ -157,6 +186,8 @@ export interface SynthesizeCheckpointOptions {
   readonly pluginVersion: string
   readonly turn: number
   readonly events: readonly SessionEvent[]
+  /** Pin the closed turn after undo reuse; omit to use the first matching turn number. */
+  readonly atSeq?: number
   readonly createId?: () => string
   readonly now?: () => number
 }
@@ -166,15 +197,16 @@ export interface SynthesizeCheckpointOptions {
  * (cancelled turns, race before store commit, capture errors).
  */
 export function synthesizeCheckpoint(options: SynthesizeCheckpointOptions): Checkpoint | null {
-  const turnStart = options.events.find(
-    (event): event is SessionEvent<'turn/start'> =>
-      event.type === 'turn/start' && event.data.turn === options.turn,
-  )
+  const turnStart = turnStartForCheckpoint(options.events, options.turn, options.atSeq)
+  if (turnStart === undefined || turnStart.seq < 0) return null
+  if (typeof options.atSeq === 'number' && checkpointAtSeq(turnStart.seq) !== options.atSeq) return null
   const turnEnd = options.events.find(
     (event): event is SessionEvent<'turn/end'> =>
-      event.type === 'turn/end' && event.data.turn === options.turn,
+      event.type === 'turn/end'
+      && event.data.turn === turnStart.data.turn
+      && event.seq > turnStart.seq,
   )
-  if (turnStart === undefined || turnEnd === undefined || turnStart.seq < 0) return null
+  if (turnEnd === undefined) return null
   if (options.events.some((event, index) => Number(event.seq) !== index)) return null
 
   const user = options.events.find(
@@ -197,10 +229,10 @@ export function synthesizeCheckpoint(options: SynthesizeCheckpointOptions): Chec
     id: (options.createId ?? randomUUID)(),
     sessionId: options.sessionId,
     session: options.session,
-    turn: options.turn,
+    turn: turnStart.data.turn,
     atSeq: checkpointAtSeq(turnStart.seq),
     prompt: prompt ?? '',
-    createdAt: (options.now ?? Date.now)(),
+    createdAt: checkpointEventTime(turnStart, (options.now ?? Date.now)()),
     stage: 'committed',
     coverage: gaps.length === 0 ? 'complete' : 'partial',
     gaps,

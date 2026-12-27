@@ -70,8 +70,10 @@ import { SessionCleanupRegistry } from './session-delete/cleanup.ts'
 import {
   createCheckpointCleaner,
   createContextExcludeCleaner,
+  createSessionMoveBackupCleaner,
 } from './session-delete/plugin-purge.ts'
 import { deleteSessionNow, SessionDeleteError } from './session-delete/delete.ts'
+import { installSessionDeletedCleanup } from './session-delete/session-deleted.ts'
 import type { DeleteSessionRequest, DeleteSessionResult } from './session-delete/delete.ts'
 import {
   listSessionMoveTargetsNow,
@@ -444,6 +446,7 @@ export class AgentEnhancerService extends TypertRemoteService {
 
   private async browserSnapshotNow(): Promise<BrowserAgentSnapshot> {
     const settings = this.browserAgentSettings()
+    await this.browserAgent?.refreshWebkitProbe()
     const driverStatus = this.browserAgent?.driverStatus()
     const pending = this.browserAgent?.approval.current() ?? null
     const conflict = this.browserAgent?.sessions.currentConflict() ?? null
@@ -534,7 +537,7 @@ export class AgentEnhancerService extends TypertRemoteService {
     const cwd = agent?.session?.header?.cwd
     if (typeof cwd !== 'string' || cwd.trim() === '') return []
     try {
-      return loadExtraRootPaths(this.extraFolders, cwd)
+      return loadExtraRootPaths(this.ctx, sessionId, cwd)
     } catch {
       return []
     }
@@ -598,7 +601,7 @@ export class AgentEnhancerService extends TypertRemoteService {
     }
   }
 
-  /** Permanently delete one sidebar session (official logs + plugin persistence). */
+  /** Permanently delete one sidebar session through official deleteSession, then purge plugin persistence. */
   async deleteSession(request: DeleteSessionRequest, signal: AbortSignal): Promise<DeleteSessionResult> {
     this.assertOwner()
     signal.throwIfAborted()
@@ -1922,6 +1925,7 @@ export function apply(ctx: Context, config: Config): void {
   const sessionCleanup = new SessionCleanupRegistry()
   sessionCleanup.register(createCheckpointCleaner({ store, cutStore, storageRoot }))
   sessionCleanup.register(createContextExcludeCleaner(join(storageRoot, '..')))
+  sessionCleanup.register(createSessionMoveBackupCleaner(join(storageRoot, '..')))
   const extraFoldersStore = createExtraFoldersStore(join(storageRoot, '..', 'extra-folders'))
   const softPauseGate = new SoftPauseGate()
   const browserAgentProfileDir = defaultBrowserAgentProfileDir(pluginDataPackageRoot)
@@ -2069,6 +2073,7 @@ export function apply(ctx: Context, config: Config): void {
   })
   const toastQuestionBridge = installToastQuestionBridge(ctx)
   const focusSessionStore = new FocusSessionStore()
+  ctx.effect(() => installSessionDeletedCleanup(ctx, sessionCleanup))
 
   new AgentEnhancerService(ctx, models, {
       async summarize(range) {

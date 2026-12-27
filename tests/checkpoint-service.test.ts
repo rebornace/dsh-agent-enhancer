@@ -1401,8 +1401,42 @@ describe('CheckpointRollbackService summaries', () => {
     expect(summaries.turns.map(turn => turn.turn)).toEqual([1, 2])
     expect(summaries.turns.map(turn => turn.prompt)).toEqual(['first prompt', 'second prompt'])
     expect(summaries.activity.checkpoints).toBe(2)
+    const starts = session.snapshotEvents().filter(event => event.type === 'turn/start')
+    expect(summaries.turns.map(turn => turn.createdAt)).toEqual(starts.map(event => event.time))
     // Persisted for the next open.
-    await expect(h.store.list(sessionId)).resolves.toHaveLength(2)
+    const stored = await h.store.list(sessionId)
+    expect(stored).toHaveLength(2)
+    expect(stored.map(row => row.createdAt)).toEqual(starts.map(event => event.time))
+  })
+
+  it('repairs conversation-only checkpoints that were stamped at list time', async () => {
+    const session = makeSession()
+    appendSystem(session)
+    appendTurn(session, 1, 'first prompt', 'first answer')
+    const h = harness({ session, seedTurns: false })
+    const start = session.snapshotEvents().find(event => event.type === 'turn/start')
+    expect(start).toBeDefined()
+    await h.store.save({
+      schemaVersion: 1,
+      pluginVersion: '0.2.0',
+      id: 'soft-today',
+      sessionId,
+      session: { format: SESSION_FORMAT_VERSION, preset: null },
+      turn: 1,
+      atSeq: 0,
+      prompt: 'first prompt',
+      createdAt: Date.now() + 86_400_000,
+      stage: 'committed',
+      coverage: 'complete',
+      gaps: [],
+      files: [],
+    })
+    const summaries = await h.service.summaries({ sessionId })
+    expect(summaries.turns).toHaveLength(1)
+    expect(summaries.turns[0]?.createdAt).toBe(start?.time)
+    await expect(h.store.list(sessionId)).resolves.toEqual([
+      expect.objectContaining({ id: 'soft-today', createdAt: start?.time }),
+    ])
   })
 })
 

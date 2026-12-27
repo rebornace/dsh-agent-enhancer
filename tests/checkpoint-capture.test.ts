@@ -318,6 +318,53 @@ describe('captureCheckpoint', () => {
       prompt: 'first line',
       coverage: 'complete',
       files: [],
+      createdAt: 100,
+    })
+  })
+
+  it('pins a synthesized checkpoint to the reused turn/start and its event time', () => {
+    const events = [
+      { type: 'turn/start', seq: SessionSeq(0), time: 10, data: { turn: 2 } },
+      {
+        type: 'user/message',
+        seq: SessionSeq(1),
+        time: 11,
+        data: {
+          id: 'user-old',
+          role: 'user',
+          content: [{ type: 'text', text: 'old turn' }],
+          source: { kind: 'user' },
+        },
+      },
+      { type: 'turn/end', seq: SessionSeq(2), time: 12, data: { turn: 2, reason: { kind: 'completed' } } },
+      { type: 'turn/start', seq: SessionSeq(3), time: 40, data: { turn: 2 } },
+      {
+        type: 'user/message',
+        seq: SessionSeq(4),
+        time: 41,
+        data: {
+          id: 'user-new',
+          role: 'user',
+          content: [{ type: 'text', text: 'reused turn' }],
+          source: { kind: 'user' },
+        },
+      },
+      { type: 'turn/end', seq: SessionSeq(5), time: 42, data: { turn: 2, reason: { kind: 'completed' } } },
+    ] as SessionEvent[]
+    expect(synthesizeCheckpoint({
+      sessionId,
+      session: { format: 4, preset: null },
+      pluginVersion: '0.2.0',
+      turn: 2,
+      atSeq: 2,
+      events,
+      createId: () => 'synthetic-reuse',
+      now: () => 9,
+    })).toMatchObject({
+      turn: 2,
+      atSeq: 2,
+      prompt: 'reused turn',
+      createdAt: 40,
     })
   })
 })

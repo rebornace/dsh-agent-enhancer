@@ -44,10 +44,6 @@ function dshHome(): string {
   return process.env.DSH_HOME ?? join(homedir(), '.dsh')
 }
 
-function sessionsRoot(): string {
-  return join(dshHome(), 'sessions')
-}
-
 function projcacheSessionsDir(): string {
   return join(dshHome(), 'storages', 'session_projcache', 'sessions')
 }
@@ -127,10 +123,46 @@ function isResident(ctx: Context, sessionId: string): boolean {
   }
 }
 
-async function unloadLiveSession(
-  ctx: Context,
-  sessionId: string,
-): Promise<{ unloaded: boolean, detail: string }> {
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+type LiveSessionFace = {
+  readonly id?: string
+  readonly header?: { readonly id?: string, readonly parentSession?: string }
+}
+
+function liveSessions(ctx: Context): LiveSessionFace[] {
+  const sessions = serviceOf(ctx, 'sessions') as { list?: () => unknown } | undefined
+  if (sessions === undefined || typeof sessions.list !== 'function') return []
+  try {
+    const listed = sessions.list()
+    return Array.isArray(listed) ? listed as LiveSessionFace[] : []
+  } catch {
+    return []
+  }
+}
+
+/** Root plus live descendants. Official delete removes the whole set. */
+function residentDeletionIds(ctx: Context, rootId: string): string[] {
+  const ids = new Set<string>([rootId])
+  const listed = liveSessions(ctx)
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const session of listed) {
+      const id = typeof session.id === 'string' ? session.id : session.header?.id
+      const parent = session.header?.parentSession
+      if (typeof id !== 'string' || typeof parent !== 'string') continue
+      if (!ids.has(parent) || ids.has(id)) continue
+      ids.add(id)
+      grew = true
+    }
+  }
+  return [...ids]
+}
+
+async function unloadLiveSession(ctx: Context, sessionId: string): Promise<{ unloaded: boolean, detail: string }> {
   const sessions = serviceOf(ctx, 'sessions') as {
     get?: (id: string) => unknown
     liveEntryFor?: (session: unknown) => { detach?: () => void } | unknown
@@ -163,161 +195,90 @@ async function unloadLiveSession(
     : { unloaded: true, detail: 'detached' }
 }
 
+/**
+ * Official session-stop only cancels a running turn. The persistence writer
+ * stays open until session/disposed, which idle detach emits. Release idle
+ * resident members before official delete so reserveDeletion can take the lock.
+ */
+async function releaseIdleResidents(ctx: Context, sessionId: string): Promise<boolean> {
+  const ids = residentDeletionIds(ctx, sessionId)
+  let released = false
+  for (const id of ids) {
+    if (!isResident(ctx, id)) continue
+    const unload = await unloadLiveSession(ctx, id)
+    if (!unload.unloaded && unload.detail !== 'not-resident') {
+      throw new SessionDeleteError('BUSY', `session is still open in memory (${unload.detail})`)
+    }
+    if (unload.unloaded) released = true
+  }
+  if (!released) return false
+  const deadline = Date.now() + 1500
+  while (Date.now() < deadline && ids.some(id => isResident(ctx, id))) {
+    await sleep(20)
+  }
+  if (ids.some(id => isResident(ctx, id))) {
+    throw new SessionDeleteError('BUSY', 'session is still open in memory after release')
+  }
+  // Writer close and the disposal checkpoint are async after detach.
+  await sleep(40)
+  return true
+}
+
 type WorkspaceEntity = {
   readonly id: string
   readonly title?: string
   readonly sessionIds: readonly string[]
-  detachSession: (sessionId: string) => Promise<void>
 }
 
 type WorkspaceRegistryFace = {
-  readonly archivedSessionIds: readonly string[]
-  readonly pinnedSessionIds: readonly string[]
-  list: () => readonly WorkspaceEntity[]
-  archiveSession: (sessionId: string, options?: { stopActivity?: boolean }) => Promise<void>
-  unarchiveSession: (sessionId: string) => Promise<void>
-  unpinSession: (sessionId: string) => Promise<void>
+  readonly archivedSessionIds?: readonly string[]
+  readonly pinnedSessionIds?: readonly string[]
+  list?: () => readonly WorkspaceEntity[]
+  deleteSession: (sessionId: SessionId) => Promise<readonly SessionId[]>
 }
 
 function workspaceRegistryOf(ctx: Context): WorkspaceRegistryFace | undefined {
   const registry = serviceOf(ctx, 'workspaceRegistry') as Partial<WorkspaceRegistryFace> | undefined
-  if (registry === undefined) return undefined
-  if (typeof registry.list !== 'function') return undefined
-  if (typeof registry.archiveSession !== 'function') return undefined
-  if (typeof registry.unarchiveSession !== 'function') return undefined
-  if (typeof registry.unpinSession !== 'function') return undefined
+  if (registry === undefined || typeof registry.deleteSession !== 'function') return undefined
   return registry as WorkspaceRegistryFace
 }
 
-async function hideLiveRemnant(ctx: Context, sessionId: string): Promise<boolean> {
-  const registry = workspaceRegistryOf(ctx)
-  if (registry !== undefined) {
-    if (registry.archivedSessionIds.includes(sessionId)) return false
-    try {
-      await registry.archiveSession(sessionId, { stopActivity: true })
-      return true
-    } catch (error) {
-      await noteFailure(ctx, `hide via archiveSession failed: ${error instanceof Error ? error.message : String(error)}`)
-      return false
+function snapshotRegistry(
+  registry: WorkspaceRegistryFace,
+  sessionId: string,
+): { workspaces: string[], archived: boolean, pinned: boolean } {
+  const workspaces: string[] = []
+  if (typeof registry.list === 'function') {
+    for (const workspace of registry.list()) {
+      if (!workspace.sessionIds.includes(sessionId)) continue
+      workspaces.push(workspace.title || workspace.id)
     }
   }
-
-  const facility = serviceOf(ctx, 'storageDomain') as {
-    get?: (name: string) => {
-      global?: { get: () => Record<string, unknown>, set: (value: Record<string, unknown>) => Promise<void> }
-    } | undefined
-  } | undefined
-  const domain = facility?.get?.('workspace')
-  if (domain?.global === undefined) return false
-  try {
-    const state = { ...domain.global.get() }
-    const archived = Array.isArray(state.archivedSessionIds) ? state.archivedSessionIds as string[] : []
-    if (archived.includes(sessionId)) return false
-    state.archivedSessionIds = [sessionId, ...archived]
-    await domain.global.set(state)
-    return true
-  } catch (error) {
-    await noteFailure(ctx, `hide via storageDomain failed: ${error instanceof Error ? error.message : String(error)}`)
-    return false
+  return {
+    workspaces,
+    archived: registry.archivedSessionIds?.includes(sessionId) === true,
+    pinned: registry.pinnedSessionIds?.includes(sessionId) === true,
   }
 }
 
-async function forgetInRegistry(
-  ctx: Context,
-  sessionId: string,
-  options: { readonly keepArchiveHide: boolean },
-): Promise<{ workspaces: string[], archived: boolean, pinned: boolean }> {
-  const removed = { workspaces: [] as string[], archived: false, pinned: false }
-  const registry = workspaceRegistryOf(ctx)
-  if (registry !== undefined) {
-    for (const workspace of registry.list()) {
-      if (!workspace.sessionIds.includes(sessionId)) continue
-      try {
-        await workspace.detachSession(sessionId)
-        removed.workspaces.push(workspace.title || workspace.id)
-      } catch (error) {
-        throw new SessionDeleteError(
-          'REGISTRY',
-          `detach from workspace failed: ${error instanceof Error ? error.message : String(error)}`,
-        )
-      }
-    }
-    if (registry.pinnedSessionIds.includes(sessionId)) {
-      try {
-        await registry.unpinSession(sessionId)
-        removed.pinned = true
-      } catch (error) {
-        throw new SessionDeleteError(
-          'REGISTRY',
-          `unpin failed: ${error instanceof Error ? error.message : String(error)}`,
-        )
-      }
-    }
-    if (!options.keepArchiveHide && registry.archivedSessionIds.includes(sessionId)) {
-      try {
-        await registry.unarchiveSession(sessionId)
-        removed.archived = true
-      } catch (error) {
-        throw new SessionDeleteError(
-          'REGISTRY',
-          `unarchive failed: ${error instanceof Error ? error.message : String(error)}`,
-        )
-      }
-    }
-    return removed
-  }
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : ''
+}
 
-  const facility = serviceOf(ctx, 'storageDomain') as {
-    get?: (name: string) => {
-      table?: (name: string) => {
-        entries: () => Iterable<[string, { sessionIds?: string[], title?: string }]>
-        update: (id: string, next: (current: unknown) => unknown) => Promise<void>
-      }
-      global?: {
-        get: () => Record<string, unknown>
-        set: (value: Record<string, unknown>) => Promise<void>
-      }
-    } | undefined
-  } | undefined
-  const domain = facility?.get?.('workspace')
-  if (domain === undefined || typeof domain.table !== 'function' || domain.global === undefined) {
-    throw new SessionDeleteError('REGISTRY', 'workspace registry is unavailable')
+function mapOfficialDeleteError(error: unknown): SessionDeleteError {
+  const message = error instanceof Error ? error.message : String(error)
+  switch (errorName(error)) {
+    case 'WorkspaceSessionReleaseTimeoutError':
+    case 'SessionAlreadyOwnedError':
+      return new SessionDeleteError('BUSY', message)
+    case 'WorkspaceUnknownSessionError':
+    case 'WorkspaceSessionDeleteOriginError':
+    case 'WorkspaceSessionDeleteUnsupportedError':
+    case 'WorkspaceSessionDeleteFailedError':
+      return new SessionDeleteError('FAILED', message)
+    default:
+      return new SessionDeleteError('FAILED', message)
   }
-  const globalState = { ...domain.global.get() }
-  const archiveSet = Array.isArray(globalState.archivedSessionIds)
-    ? globalState.archivedSessionIds as string[]
-    : []
-  const pinSet = Array.isArray(globalState.pinnedSessionIds)
-    ? globalState.pinnedSessionIds as string[]
-    : []
-  let globalDirty = false
-  if (!options.keepArchiveHide && archiveSet.includes(sessionId)) {
-    removed.archived = true
-    globalState.archivedSessionIds = archiveSet.filter(id => id !== sessionId)
-    globalDirty = true
-  }
-  if (pinSet.includes(sessionId)) {
-    removed.pinned = true
-    globalState.pinnedSessionIds = pinSet.filter(id => id !== sessionId)
-    globalDirty = true
-  }
-  if (globalDirty) await domain.global.set(globalState)
-
-  const table = domain.table('workspaces')
-  for (const [workspaceId, record] of table.entries()) {
-    const owned = Array.isArray(record?.sessionIds) && record.sessionIds.includes(sessionId)
-    if (!owned) continue
-    await table.update(workspaceId, current => {
-      const row = current as { sessionIds?: string[], title?: string }
-      return {
-        ...row,
-        sessionIds: (row.sessionIds ?? []).filter(id => id !== sessionId),
-        updatedAt: new Date().toISOString(),
-      }
-    })
-    removed.workspaces.push(record.title || workspaceId)
-  }
-  return removed
 }
 
 async function removePathBestEffort(path: string): Promise<boolean> {
@@ -332,20 +293,6 @@ async function removePathBestEffort(path: string): Promise<boolean> {
     }
   }
   return false
-}
-
-async function eraseSessionLog(sessionId: string): Promise<string[]> {
-  const removed: string[] = []
-  const root = sessionsRoot()
-  if (!existsSync(root)) return removed
-  for (const workspaceDir of await readdir(root)) {
-    const target = join(root, workspaceDir, sessionId)
-    if (!existsSync(target)) continue
-    const normalizedRoot = root.toLowerCase()
-    if (!target.toLowerCase().startsWith(normalizedRoot)) continue
-    if (await removePathBestEffort(target)) removed.push(target)
-  }
-  return removed
 }
 
 async function eraseSpill(sessionId: string): Promise<string[]> {
@@ -364,6 +311,10 @@ async function eraseSpill(sessionId: string): Promise<string[]> {
     if (await removePathBestEffort(target)) removed.push(target)
   }
   return removed
+}
+
+export async function invalidateSessionProjectionCache(ctx: Context, sessionId: string): Promise<string[]> {
+  return eraseProjcache(ctx, sessionId)
 }
 
 async function eraseProjcache(ctx: Context, sessionId: string): Promise<string[]> {
@@ -401,12 +352,30 @@ async function eraseProjcache(ctx: Context, sessionId: string): Promise<string[]
   return removed
 }
 
-function scheduleResidualPurge(ctx: Context, sessionId: string): void {
-  const timer = setTimeout(() => {
-    void eraseProjcache(ctx, sessionId).catch(() => undefined)
-    void eraseSessionLog(sessionId).catch(() => undefined)
-  }, 8000)
-  timer.unref?.()
+export function isSessionId(value: unknown): value is SessionId {
+  return typeof value === 'string' && SESSION_ID_RE.test(value)
+}
+
+export async function purgeDeletedSessionLeftovers(
+  ctx: Context,
+  cleanup: SessionCleanupRegistry,
+  sessionIds: readonly SessionId[],
+  signal: AbortSignal,
+): Promise<{ readonly removedPaths: string[], readonly pluginCleaners: SessionCleanerReport[] }> {
+  const removedPaths: string[] = []
+  const pluginCleaners: SessionCleanerReport[] = []
+  const seen = new Set<string>()
+  for (const sessionId of sessionIds) {
+    signal.throwIfAborted()
+    if (!isSessionId(sessionId) || seen.has(sessionId)) continue
+    seen.add(sessionId)
+    removedPaths.push(
+      ...(await eraseProjcache(ctx, sessionId)),
+      ...(await eraseSpill(sessionId)),
+    )
+    pluginCleaners.push(...await cleanup.purgeAll(sessionId, signal))
+  }
+  return { removedPaths, pluginCleaners }
 }
 
 export async function deleteSessionNow(options: {
@@ -417,7 +386,7 @@ export async function deleteSessionNow(options: {
 }): Promise<DeleteSessionResult> {
   options.signal.throwIfAborted()
   const sessionId = options.request.sessionId
-  if (!SESSION_ID_RE.test(sessionId)) {
+  if (!isSessionId(sessionId)) {
     throw new SessionDeleteError('INVALID_ID', 'session id is not a valid session-<uuid>')
   }
 
@@ -426,59 +395,61 @@ export async function deleteSessionNow(options: {
     throw new SessionDeleteError('BUSY', `session is busy (${busy.detail})`)
   }
 
+  const registryFace = workspaceRegistryOf(options.ctx)
+  if (registryFace === undefined) {
+    throw new SessionDeleteError('REGISTRY', 'workspace registry cannot delete sessions')
+  }
+
   const wasResident = isResident(options.ctx, sessionId)
-  let unloaded = false
-  let hidden = false
-  let unloadDetail = 'not-resident'
-  if (wasResident) {
-    const unload = await unloadLiveSession(options.ctx, sessionId)
-    unloaded = unload.unloaded
-    unloadDetail = unload.detail
-    if (!unloaded) {
-      hidden = await hideLiveRemnant(options.ctx, sessionId)
+  const registry = snapshotRegistry(registryFace, sessionId)
+
+  options.signal.throwIfAborted()
+  await releaseIdleResidents(options.ctx, sessionId)
+
+  options.signal.throwIfAborted()
+  let deletedIds: readonly SessionId[] | undefined
+  let lastError: unknown
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      deletedIds = await registryFace.deleteSession(sessionId)
+      lastError = undefined
+      break
+    } catch (error) {
+      lastError = error
+      if (errorName(error) !== 'SessionAlreadyOwnedError' || attempt === 7) break
+      await sleep(40 * (attempt + 1))
     }
   }
+  if (deletedIds === undefined) {
+    const mapped = mapOfficialDeleteError(lastError)
+    await noteFailure(options.ctx, `${mapped.code}: ${mapped.message}`)
+    throw mapped
+  }
 
-  options.signal.throwIfAborted()
-  let registry: { workspaces: string[], archived: boolean, pinned: boolean }
-  try {
-    registry = await forgetInRegistry(options.ctx, sessionId, {
-      keepArchiveHide: wasResident && !unloaded,
-    })
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    await noteFailure(options.ctx, `registry: ${message}`)
-    if (error instanceof SessionDeleteError) throw error
-    throw new SessionDeleteError('REGISTRY', message)
+  if (!Array.isArray(deletedIds) || !deletedIds.includes(sessionId)) {
+    const message = 'official deleteSession did not return the deleted session'
+    await noteFailure(options.ctx, message)
+    throw new SessionDeleteError('FAILED', message)
   }
 
   options.signal.throwIfAborted()
-  const removedPaths = [
-    ...(await eraseSessionLog(sessionId)),
-    ...(await eraseProjcache(options.ctx, sessionId)),
-    ...(await eraseSpill(sessionId)),
-  ]
-
-  if (wasResident && !unloaded) scheduleResidualPurge(options.ctx, sessionId)
-  else if (removedPaths.length === 0) scheduleResidualPurge(options.ctx, sessionId)
-
-  options.signal.throwIfAborted()
-  const pluginCleaners = await options.cleanup.purgeAll(sessionId, options.signal)
+  const leftovers = await purgeDeletedSessionLeftovers(
+    options.ctx,
+    options.cleanup,
+    deletedIds,
+    options.signal,
+  )
 
   const live = isResident(options.ctx, sessionId)
   return {
     ok: true,
     sessionId,
-    unloaded,
-    hidden,
+    unloaded: wasResident && !live,
+    hidden: false,
     live,
-    removedPaths,
+    removedPaths: leftovers.removedPaths,
     registry,
-    pluginCleaners,
-    detail: unloaded
-      ? 'detached'
-      : hidden
-        ? `hidden-remnant:${unloadDetail}`
-        : unloadDetail,
+    pluginCleaners: leftovers.pluginCleaners,
+    detail: 'official-delete',
   }
 }

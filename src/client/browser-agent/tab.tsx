@@ -24,6 +24,32 @@ import {
   agentEnhancerBrowserAgentSnapshot,
 } from '../remote.ts'
 
+function diagnosisHintOf(
+  code: Exclude<BrowserAgentSnapshot['diagnosis']['code'], 'ok'>,
+  t: BrowserAgentTabProps['t'],
+): string {
+  switch (code) {
+    case 'idle':
+      return t('browserAgentDiagnosis_idle')
+    case 'disabled':
+      return t('browserAgentDiagnosis_disabled')
+    case 'webkit_missing':
+      return t('browserAgentDiagnosis_webkit_missing')
+    case 'webkit_fallback':
+      return t('browserAgentDiagnosis_webkit_fallback')
+    case 'browser_missing':
+      return t('browserAgentDiagnosis_browser_missing')
+    case 'profile_locked':
+      return t('browserAgentDiagnosis_profile_locked')
+    case 'launch_failed':
+      return t('browserAgentDiagnosis_launch_failed')
+    default: {
+      const _exhaustive: never = code
+      return _exhaustive
+    }
+  }
+}
+
 export interface BrowserAgentTabProps extends PropsRuntime<'sidebar.right.pane.tab'> {
   readonly remote: () => { readonly agentEnhancer: object } | undefined
   readonly browserPreference: () => BrowserAgentBrowser
@@ -622,21 +648,9 @@ export function BrowserAgentTab(props: BrowserAgentTabProps) {
 
   const connected = snapshot?.bridge.extensionConnected === true
   const diagnosis = snapshot?.diagnosis
-  const diagnosisHint = diagnosis !== undefined && diagnosis.code !== 'ok'
-    ? (
-      diagnosis.code === 'idle'
-        ? t('browserAgentDiagnosis_idle')
-        : diagnosis.code === 'disabled'
-          ? t('browserAgentDiagnosis_disabled')
-          : diagnosis.code === 'webkit_missing'
-            ? t('browserAgentDiagnosis_webkit_missing')
-            : diagnosis.code === 'browser_missing'
-              ? t('browserAgentDiagnosis_browser_missing')
-              : diagnosis.code === 'profile_locked'
-                ? t('browserAgentDiagnosis_profile_locked')
-                : t('browserAgentDiagnosis_launch_failed')
-    )
-    : null
+  const diagnosisHint = diagnosis === undefined || diagnosis.code === 'ok'
+    ? null
+    : diagnosisHintOf(diagnosis.code, t)
   const boundTabId = snapshot?.boundTabId ?? null
   const tabs = snapshot?.tabs ?? []
   const launched = snapshot?.launchedBrowser

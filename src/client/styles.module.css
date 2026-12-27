@@ -3855,10 +3855,26 @@
 .fileEditBar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 12px;
   flex: none;
-  padding: 6px 8px;
+  padding: 8px 10px 6px 12px;
   border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  font: 11px/18px var(--dsw-font-family);
+}
+
+.fileEditHeading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.fileEditLanguage {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+  font-family: var(--ds-font-family-code, ui-monospace, monospace);
 }
 
 .fileEditPath {
@@ -3869,6 +3885,53 @@
   white-space: nowrap;
   color: var(--dsw-alias-label-tertiary);
   font: 11px/16px var(--ds-font-family-code, ui-monospace, monospace);
+}
+
+.fileEditActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.fileEditIconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  color: var(--dsw-alias-label-secondary);
+  background: transparent;
+  cursor: pointer;
+}
+
+.fileEditIconBtn[aria-pressed='true'] {
+  color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-interactive-bg-hover-accent);
+}
+
+.fileEditIconBtn:focus-visible {
+  outline: 1px solid var(--dsw-focus-ring-color);
+  outline-offset: -1px;
+}
+
+.fileEditIconBtn:hover:not(:disabled):not([aria-pressed='true']) {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.fileEditIconBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.fileEditNotice {
+  margin: 0;
+  padding: 0 12px 6px;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-markdown-small);
 }
 
 .fileEditBtn,
@@ -3908,6 +3971,7 @@
 .fileEditMonacoHost {
   position: absolute;
   inset: 0;
+  background: var(--dsw-alias-bg-base);
 }
 
 .fileEditLoading {
@@ -3952,7 +4016,7 @@
   text-align: right;
   color: var(--dsw-alias-label-tertiary);
   background: var(--dsw-alias-bg-base);
-  font: 12px/19px var(--ds-font-family-code, ui-monospace, monospace);
+  font: var(--dsw-font-markdown-code-block, 12px/19px ui-monospace, monospace);
   user-select: none;
   overflow: hidden;
   white-space: pre;
@@ -3967,8 +4031,15 @@
   padding: 10px 12px 10px 0;
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
-  font: 12px/19px var(--ds-font-family-code, ui-monospace, monospace);
+  font: var(--dsw-font-markdown-code-block, 12px/19px ui-monospace, monospace);
   tab-size: 2;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.fileEditTextareaWrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .fileEditTabTitle {

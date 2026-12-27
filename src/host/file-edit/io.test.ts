@@ -67,4 +67,142 @@ describe('writeWorkspaceFileNow', () => {
       maxBytes: 4,
     })).rejects.toThrow(/write limit/)
   })
+
+  it('writes an extra-folder path with the session sandbox policy', async () => {
+    const extra = join(tmpdir(), 'dsh-file-edit-io-extra')
+    const extraPath = join(extra, 'notes.txt')
+    const policy = {
+      mode: 'workspace-write',
+      workspaceRoot: workspace,
+      additionalWritableRoots: [extra],
+    }
+    const policies: unknown[] = []
+    const resolve = (input: { session?: unknown }) => {
+      expect(input.session).toBe(session)
+      return policy
+    }
+    const extraCtx = {
+      agents: { get: (id: string) => (id === 's1' ? agent : undefined) },
+      fs: {
+        resolve: fs.resolve,
+        writeText: async (
+          target: { key?: string },
+          content: string,
+          _expected?: unknown,
+          _signal?: AbortSignal,
+          sandboxPolicy?: unknown,
+        ) => {
+          policies.push(sandboxPolicy)
+          writes.set(target.key ?? '', content)
+          return { version: 'v2' }
+        },
+      },
+      get: (name: string) => (name === 'sandboxPolicy' ? { resolve } : undefined),
+      sandboxPolicy: { resolve },
+    } as unknown as Context
+    const written = await writeWorkspaceFileNow({
+      ctx: extraCtx,
+      request: {
+        sessionId: 's1' as never,
+        path: extraPath,
+        content: 'saved',
+      },
+      signal,
+      extraRoots: [extra],
+    })
+    expect(written.absolutePath).toBe(extraPath)
+    expect(policies).toEqual([policy])
+    expect(writes.get(extraPath)).toBe('saved')
+  })
+
+  it('adds official extra roots when the session policy has not granted them yet', async () => {
+    const extra = join(tmpdir(), 'dsh-file-edit-io-extra')
+    const extraPath = join(extra, 'before-turn.txt')
+    const policy = {
+      mode: 'workspace-write',
+      workspaceRoot: workspace,
+    }
+    const policies: unknown[] = []
+    const extraCtx = {
+      agents: { get: (id: string) => (id === 's1' ? agent : undefined) },
+      fs: {
+        resolve: fs.resolve,
+        writeText: async (
+          target: { key?: string },
+          content: string,
+          _expected?: unknown,
+          _signal?: AbortSignal,
+          sandboxPolicy?: { additionalWritableRoots?: readonly string[] },
+        ) => {
+          policies.push(sandboxPolicy)
+          if (sandboxPolicy?.additionalWritableRoots?.includes(extra) !== true) {
+            const error = new Error('file access denied under workspace-write mode') as Error & { code: string }
+            error.code = 'FS_SANDBOX_DENIED'
+            throw error
+          }
+          writes.set(target.key ?? '', content)
+          return { version: 'v2' }
+        },
+      },
+      get: (name: string) => (name === 'sandboxPolicy' ? { resolve: () => policy } : undefined),
+      sandboxPolicy: { resolve: () => policy },
+    } as unknown as Context
+    const written = await writeWorkspaceFileNow({
+      ctx: extraCtx,
+      request: {
+        sessionId: 's1' as never,
+        path: extraPath,
+        content: 'saved-before-turn',
+      },
+      signal,
+      extraRoots: [extra],
+    })
+    expect(written.absolutePath).toBe(extraPath)
+    expect(policies).toEqual([{
+      mode: 'workspace-write',
+      workspaceRoot: workspace,
+      additionalWritableRoots: [extra],
+    }])
+    expect(writes.get(extraPath)).toBe('saved-before-turn')
+  })
+
+  it('still applies a read-only session policy to extra-folder writes', async () => {
+    const extra = join(tmpdir(), 'dsh-file-edit-io-extra')
+    const extraPath = join(extra, 'locked.txt')
+    const policy = { mode: 'read-only', workspaceRoot: workspace }
+    const extraCtx = {
+      agents: { get: (id: string) => (id === 's1' ? agent : undefined) },
+      fs: {
+        resolve: fs.resolve,
+        writeText: async (
+          _target: { key?: string },
+          _content: string,
+          _expected?: unknown,
+          _signal?: AbortSignal,
+          sandboxPolicy?: { mode?: string },
+        ) => {
+          if (sandboxPolicy?.mode === 'read-only') {
+            const error = new Error('file access denied under read-only mode') as Error & { code: string }
+            error.code = 'FS_SANDBOX_DENIED'
+            throw error
+          }
+          writes.set(extraPath, 'should-not-write')
+          return { version: 'v2' }
+        },
+      },
+      get: (name: string) => (name === 'sandboxPolicy' ? { resolve: () => policy } : undefined),
+      sandboxPolicy: { resolve: () => policy },
+    } as unknown as Context
+    await expect(writeWorkspaceFileNow({
+      ctx: extraCtx,
+      request: {
+        sessionId: 's1' as never,
+        path: extraPath,
+        content: 'nope',
+      },
+      signal,
+      extraRoots: [extra],
+    })).rejects.toMatchObject({ code: 'FILE_DENIED' })
+    expect(writes.has(extraPath)).toBe(false)
+  })
 })

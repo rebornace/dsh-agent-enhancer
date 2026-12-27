@@ -23,7 +23,7 @@ English | [简体中文](./browser-control.md)
 | **Linux** | Auto / Chrome | Chrome |
 
 - Every channel uses its own dedicated profile; login state stays in that profile.
-- On Mac, **Safari** drives Playwright **WebKit** (Safari engine), **not** everyday `Safari.app`; require Safari.app on the machine and install the engine with `npx playwright install webkit`.
+- On Mac, **Safari** drives Playwright **WebKit** (Safari engine), **not** everyday `Safari.app`; require Safari.app on the machine and install the engine with `npx playwright install webkit`. The sidebar reports a missing engine before launch; Auto says it will use Chrome when WebKit is absent.
 - Once Auto successfully falls back to a channel, it stays on that channel for the run instead of flapping or restarting between tool calls.
 - A chat request or `Alt+click` can **auto-launch** the dedicated window.
 - **Run in background:** a windowless mode on the same profile for scheduled/unattended tasks; toggling restarts the dedicated browser. Turn it off when scanning a QR code, signing in or watching the page. `browser_screenshot` keeps working headless.

@@ -79,6 +79,18 @@ export function createCheckpointCleaner(options: {
   }
 }
 
+/** Purge session-move backups kept after a workspace move. */
+export function createSessionMoveBackupCleaner(pluginDataRoot: string): SessionCleaner {
+  return {
+    id: 'session-move-backup',
+    label: 'Session move backups',
+    async purge(sessionId, signal) {
+      signal.throwIfAborted()
+      await removeIfPresent(join(pluginDataRoot, 'session-move-backup', sessionId))
+    },
+  }
+}
+
 /** Purge per-session context-exclude files under plugin-data. */
 export function createContextExcludeCleaner(pluginDataRoot: string): SessionCleaner {
   return {

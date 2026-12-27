@@ -300,6 +300,7 @@ export interface BrowserToolsOptions {
   readonly repair?: BrowserRepairHooks
   /** What is wrong (if anything) and the concrete next step. */
   readonly diagnosis?: () => Diagnosis
+  readonly refreshDiagnosis?: () => Promise<void>
   readonly enabled: () => boolean
   readonly onMutation?: (info: {
     readonly sessionId: string
@@ -769,6 +770,7 @@ export function registerBrowserTools(ctx: Context, options: BrowserToolsOptions)
     async (_args, exec) => {
       guardEnabled()
       const sessionId = sessionIdOf(exec)
+      await options.refreshDiagnosis?.()
       const diag = options.diagnosis?.()
       const diagLines = diag === undefined
         ? []

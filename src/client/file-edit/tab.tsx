@@ -1,4 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  IconCheckOutlineRegular,
+  IconCopyOutlineRegular,
+  IconNowrapFillRegular,
+  IconSearchOutlineRegular,
+  IconWrapFillRegular,
+  Tooltip,
+  languageForPath,
+  writeClipboard,
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { AuxiliaryError } from '../../errors.ts'
@@ -78,15 +88,19 @@ export function FileEditTab(props: FileEditTabProps) {
   const sessionId = target?.sessionId
   const path = target?.path ?? ''
   const language = useMemo(() => languageFromPath(path), [path])
+  const languageLabel = useMemo(() => languageForPath(path), [path])
 
   const [text, setText] = useState('')
   const [original, setOriginal] = useState('')
   const [phase, setPhase] = useState<Phase>('loading')
   const [message, setMessage] = useState(() => props.t('fileEditLoading'))
+  const [wrap, setWrap] = useState(true)
+  const [copyStatus, setCopyStatus] = useState<'copy' | 'copied' | 'copyFailed'>('copy')
   const alive = useRef(true)
   const textRef = useRef('')
   const editorRef = useRef<FileMonacoEditorHandle | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const loadGeneration = useRef(0)
   textRef.current = text
   const dirty = text !== original
@@ -98,8 +112,24 @@ export function FileEditTab(props: FileEditTabProps) {
     return () => {
       alive.current = false
       if (saveTimer.current !== null) clearTimeout(saveTimer.current)
+      if (copyTimer.current !== null) clearTimeout(copyTimer.current)
     }
   }, [])
+
+  useEffect(() => {
+    if (copyStatus !== 'copied') return undefined
+    if (copyTimer.current !== null) clearTimeout(copyTimer.current)
+    copyTimer.current = setTimeout(() => {
+      copyTimer.current = null
+      setCopyStatus('copy')
+    }, 1000)
+    return () => {
+      if (copyTimer.current !== null) {
+        clearTimeout(copyTimer.current)
+        copyTimer.current = null
+      }
+    }
+  }, [copyStatus])
 
   const load = useCallback(async (signal: AbortSignal) => {
     const generation = ++loadGeneration.current
@@ -237,51 +267,91 @@ export function FileEditTab(props: FileEditTabProps) {
   return (
     <div className={styles.fileEditRoot}>
       <div className={styles.fileEditBar}>
-        <span className={styles.fileEditPath} title={path}>{path || props.t('fileEditNoPath')}</span>
-        <button
-          type="button"
-          className={dirty ? styles.fileEditBtnPrimary : styles.fileEditBtn}
-          disabled={!dirty || busy}
-          onClick={() => { void save() }}
-          title={props.t('fileEditSaveHint')}
-        >
-          {phase === 'saving'
-            ? props.t('fileEditSaving')
-            : dirty
-              ? props.t('fileEditSaveDirty')
-              : props.t('fileEditSave')}
-        </button>
-        <button
-          type="button"
-          className={styles.fileEditBtn}
-          disabled={!editorReady || phase === 'error'}
-          onClick={() => editorRef.current?.openFind()}
-          title={props.t('fileEditSearchHint')}
-        >
-          {props.t('fileEditSearch')}
-        </button>
-        <button
-          type="button"
-          className={styles.fileEditBtn}
-          disabled={busy}
-          onClick={() => { void load(new AbortController().signal) }}
-          title={props.t('fileEditReloadHint')}
-        >
-          {props.t('fileEditReload')}
-        </button>
-        <button
-          type="button"
-          className={styles.fileEditBtn}
-          disabled={sessionId === undefined || path === ''}
-          onClick={() => {
-            if (sessionId === undefined || path === '') return
-            openFilePreview(props.sidebarRight, sessionId, path)
-          }}
-          title={props.t('fileEditPreviewHint')}
-        >
-          {props.t('fileEditPreview')}
-        </button>
+        <div className={styles.fileEditHeading}>
+          {languageLabel !== undefined
+            ? <span className={styles.fileEditLanguage}>{languageLabel}</span>
+            : null}
+          <span className={styles.fileEditPath} title={path}>{path || props.t('fileEditNoPath')}</span>
+        </div>
+        <div className={styles.fileEditActions}>
+          <button
+            type="button"
+            className={dirty ? styles.fileEditBtnPrimary : styles.fileEditBtn}
+            disabled={!dirty || busy}
+            onClick={() => { void save() }}
+            title={props.t('fileEditSaveHint')}
+          >
+            {phase === 'saving'
+              ? props.t('fileEditSaving')
+              : dirty
+                ? props.t('fileEditSaveDirty')
+                : props.t('fileEditSave')}
+          </button>
+          <button
+            type="button"
+            className={styles.fileEditBtn}
+            disabled={busy}
+            onClick={() => { void load(new AbortController().signal) }}
+            title={props.t('fileEditReloadHint')}
+          >
+            {props.t('fileEditReload')}
+          </button>
+          <button
+            type="button"
+            className={styles.fileEditBtn}
+            disabled={sessionId === undefined || path === ''}
+            onClick={() => {
+              if (sessionId === undefined || path === '') return
+              openFilePreview(props.sidebarRight, sessionId, path)
+            }}
+            title={props.t('fileEditPreviewHint')}
+          >
+            {props.t('fileEditPreview')}
+          </button>
+          <Tooltip label={props.t('fileEditSearchHint')} side="bottom" portal>
+            <button
+              type="button"
+              className={styles.fileEditIconBtn}
+              disabled={!editorReady || phase === 'error'}
+              aria-label={props.t('fileEditSearch')}
+              onClick={() => editorRef.current?.openFind()}
+            >
+              <IconSearchOutlineRegular size={14} />
+            </button>
+          </Tooltip>
+          <Tooltip label={wrap ? props.t('fileEditUnwrap') : props.t('fileEditWrap')} side="bottom" portal>
+            <button
+              type="button"
+              className={styles.fileEditIconBtn}
+              disabled={!editorReady || phase === 'error'}
+              aria-label={wrap ? props.t('fileEditUnwrap') : props.t('fileEditWrap')}
+              aria-pressed={wrap}
+              onClick={() => setWrap(current => !current)}
+            >
+              {wrap ? <IconNowrapFillRegular size={14} /> : <IconWrapFillRegular size={14} />}
+            </button>
+          </Tooltip>
+          <Tooltip label={props.t(copyStatus === 'copy' ? 'fileEditCopy' : copyStatus === 'copied' ? 'fileEditCopied' : 'fileEditCopyFailed')} side="bottom" portal>
+            <button
+              type="button"
+              className={styles.fileEditIconBtn}
+              disabled={!editorReady || phase === 'error'}
+              aria-label={props.t(copyStatus === 'copy' ? 'fileEditCopy' : copyStatus === 'copied' ? 'fileEditCopied' : 'fileEditCopyFailed')}
+              onClick={() => {
+                void writeClipboard(textRef.current).then(ok => {
+                  if (!alive.current) return
+                  setCopyStatus(ok ? 'copied' : 'copyFailed')
+                })
+              }}
+            >
+              {copyStatus === 'copied' ? <IconCheckOutlineRegular size={14} /> : <IconCopyOutlineRegular size={14} />}
+            </button>
+          </Tooltip>
+        </div>
       </div>
+      {copyStatus === 'copyFailed'
+        ? <div className={styles.fileEditNotice} role="status">{props.t('fileEditCopyFailed')}</div>
+        : null}
       <div className={styles.fileEditHost}>
         {editorReady
           ? (
@@ -289,6 +359,7 @@ export function FileEditTab(props: FileEditTabProps) {
               ref={editorRef}
               value={text}
               language={language}
+              wrap={wrap}
               onChange={setText}
               onSave={() => { void save() }}
               readOnly={phase === 'loading'}
