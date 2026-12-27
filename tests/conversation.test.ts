@@ -51,7 +51,6 @@ function snapshot(nodes: readonly ChatConversationViewNode[]): ChatSnapshot {
     locations: { getTurn: () => [], getStep: () => [] },
     navigation: { items: () => [] },
     timeline: { turnOrder: [], turns: new Map() },
-    legacy: { nodes: [], turnTimings: new Map(), turnEnds: new Map(), partial: null, runningCalls: [] },
   }
 }
 

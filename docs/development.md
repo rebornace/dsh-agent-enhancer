@@ -9,7 +9,7 @@
 | 方式 | 步骤 |
 | --- | --- |
 | **应用内（推荐）** | **设置 → 插件** 搜索 `dsh-agent-enhancer` / **智能体增强** → 安装 → 重启 |
-| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.6.5` |
+| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.0` |
 | **开发** | `corepack pnpm install --frozen-lockfile` → `corepack pnpm desktop:link` → 重启；切回线上：`corepack pnpm desktop:npm` |
 
 - 可选市场：[dsh-market](https://github.com/dsh-market/dsh-market)（应用内搜索 `dshmarket`，勿用 `web` profile）。
@@ -17,7 +17,7 @@
 - 不要 `dsh plugin --profile web …` 往桌面端安装；不要对仓库路径使用 `add` / `link:` / `file:`（Windows Junction 会暴露仓库 `node_modules`，插件会一直关闭）。本地开发请用 `desktop:link`（打包快照，修改代码后需重新 link）。
 - 卸载：应用内卸载，或 `dsh plugin --profile desktop remove dsh-agent-enhancer`。开发安装勿直接 `remove`（可能删除源仓库）——先修改 profile 的 `package.json` 去掉依赖，再删除 `node_modules` 里的链接本身。
 
-**兼容性：** DSH `>=0.3.0-rc.1 <0.4.0-0`。
+**兼容性：** DSH `>=0.4.0-rc.1 <0.5.0-0`。
 
 ## 本地开发
 

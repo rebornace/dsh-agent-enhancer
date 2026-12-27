@@ -58,10 +58,10 @@ it('does not request prediction after an accepted disable before the mirror catc
     session: { modelCatalog: async () => ({ ok: true, value: { default: { provider: '', model: '' }, routableProviders: [], groups: [], failures: [] } }) },
     pluginInventory: { list: async () => { throw new Error('inventory unavailable') } },
   } as never)
-  ctx.provide('remote.session', { modelCatalog: async () => ({ ok: true, value: { default: { provider: '', model: '' }, routableProviders: [], groups: [], failures: [] } }) } as never)
-  ctx.provide('remote.agentEnhancer', { call: vi.fn() } as never)
-  ctx.provide('remote.checkpointRollback', { preview: vi.fn(), execute: vi.fn() } as never)
-  ctx.provide('remote.pluginInventory', { list: vi.fn() } as never)
+  ctx.provide('remote:session', { modelCatalog: async () => ({ ok: true, value: { default: { provider: '', model: '' }, routableProviders: [], groups: [], failures: [] } }) } as never)
+  ctx.provide('remote:agentEnhancer', { call: vi.fn() } as never)
+  ctx.provide('remote:checkpointRollback', { preview: vi.fn(), execute: vi.fn() } as never)
+  ctx.provide('remote:pluginInventory', { list: vi.fn() } as never)
   ctx.provide('configForms', { get: () => form, whileServed: () => () => {} } as never)
   ctx.provide('locale', { register: () => () => {}, bind: () => (key: string) => key, getLocale: () => ({ active: 'zh', locales: [], revision: 0 }) } as never)
   ctx.provide('slots', {

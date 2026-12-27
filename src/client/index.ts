@@ -139,7 +139,7 @@ export const inject = [
   // Do not hard-inject remote.settings: that delays this client fiber until the
   // settings controller is up and has been observed to slow Desktop account
   // paint. Persist probes settings softly at save time instead.
-  'remote', 'remote.session', 'remote.pluginInventory', 'configForms', 'locale', 'slots',
+  'remote', 'remote:session', 'remote:pluginInventory', 'configForms', 'locale', 'slots',
   'sidebarRightTabs', 'sidebarRight',
   // Clear-approval composer seat uses official pending-interaction publish.
   'uiSession',
@@ -220,7 +220,8 @@ export function apply(ctx: Context): void {
   }
   const readAgentEnhancerFace = (mountedCtx: Context): object | undefined => {
     try {
-      const injected = Reflect.get(mountedCtx as object, 'remote.agentEnhancer')
+      const injected = Reflect.get(mountedCtx as object, 'remote:agentEnhancer')
+        ?? Reflect.get(mountedCtx as object, 'remote.agentEnhancer')
       if (injected !== null && injected !== undefined && typeof injected === 'object') {
         return injected as object
       }
@@ -1416,7 +1417,7 @@ export function apply(ctx: Context): void {
     const unmount = await ctx.remote.$mount(clientRemoteInfo)
     const agentFiber = await ctx.plugin({
       name: 'agent-enhancer-mounted',
-      inject: ['remote.agentEnhancer'],
+      inject: ['remote:agentEnhancer'],
       apply: (mountedCtx: Context) => {
         adoptAgentRemote(mountedCtx)
         applyAgentMounted(mountedCtx)
@@ -1424,7 +1425,7 @@ export function apply(ctx: Context): void {
     })
     const rollbackFiber = await ctx.plugin({
       name: 'agent-enhancer-rollback-mounted',
-      inject: ['remote.checkpointRollback'],
+      inject: ['remote:checkpointRollback'],
       apply: applyRollbackMounted,
     })
     return async () => {

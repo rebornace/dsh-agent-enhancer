@@ -17,7 +17,7 @@ function asCatalogFn(face: unknown, method: string): CatalogFn | undefined {
 
 /**
  * Cordis remotes throw on nested faces that are not in `inject`
- * (`cannot get property "remote.session" without inject`). Probe softly.
+ * (`cannot get property "remote:session" without inject`). Probe softly.
  */
 function probeRemoteFace(remote: object, name: string): unknown {
   try {

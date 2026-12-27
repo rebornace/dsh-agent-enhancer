@@ -9,7 +9,7 @@ English | [简体中文](./development.md)
 | Method | Steps |
 | --- | --- |
 | **In-app (recommended)** | **Settings → Plugins** → search `dsh-agent-enhancer` / **Agent Enhancer** → install → restart |
-| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.6.5` |
+| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.0` |
 | **Dev** | `corepack pnpm install --frozen-lockfile` → `corepack pnpm desktop:link` → restart; back to npm: `corepack pnpm desktop:npm` |
 
 - Optional market: [dsh-market](https://github.com/dsh-market/dsh-market) (in-app search `dshmarket`; do not use the `web` profile).
@@ -17,7 +17,7 @@ English | [简体中文](./development.md)
 - Do not install into Desktop with `dsh plugin --profile web …`. Do not `add` / `link:` / `file:` a repo path (Windows Junctions expose `node_modules` and leave the plugin off). Use `desktop:link` for local development (pack snapshot; re-link after code changes).
 - Uninstall: in-app remove, or `dsh plugin --profile desktop remove dsh-agent-enhancer`. For a linked dev install, do not `remove` blindly — edit the profile `package.json` to drop the dependency, then delete only the `node_modules` link.
 
-**Compatibility:** DSH `>=0.3.0-rc.1 <0.4.0-0`.
+**Compatibility:** DSH `>=0.4.0-rc.1 <0.5.0-0`.
 
 ## Local development
 

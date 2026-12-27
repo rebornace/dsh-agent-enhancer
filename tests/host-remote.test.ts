@@ -249,7 +249,7 @@ describe('composer configuration and Remote metadata', () => {
       'autoClassifierProvider', 'autoClassifierModel', 'autoClassifierReasoningEffort',
     ])
     expect(inject).toEqual([
-      'llm', 'sessions', 'agents', 'sessionProjections', 'agentDefaultModel',
+      'llm', 'sessions', 'sessionData', 'agents', 'sessionProjections', 'agentDefaultModel',
       'fs', 'tools', 'tokenMeter', 'typert', 'typertGateway', 'commands',
       'workspaceRegistry', 'storageDomain',
     ])

@@ -57,19 +57,47 @@ function mockSeedImport() {
   const dispose = vi.fn(async () => undefined)
   const flush = vi.fn(async () => true)
   const sessionCreate = vi.fn()
-  const create = vi.fn(async (options: {
-    sessionId: string
-    seed: readonly { type: string, data?: { reason?: { kind?: string } } }[]
-    meta: { cwd: string }
-    agentOptions?: { provider?: string }
-  }) => ({
+  const close = vi.fn(async () => undefined)
+  const create = vi.fn(async (
+    sessionId: string,
+    meta?: { cwd?: string },
+    options?: { seed?: readonly { type: string, data?: { reason?: { kind?: string } } }[] },
+  ) => ({
+    header: { id: sessionId },
+    meta,
+    seed: options?.seed ?? [],
+    close,
+  }))
+  const createFromData = vi.fn(async (
+    data: { header?: { id?: string } },
+    _options?: { agentOptions?: { provider?: string, model?: string } },
+  ) => ({
     agent: {
-      id: options.sessionId,
-      session: { id: options.sessionId, append: vi.fn() },
+      id: data.header?.id ?? 'session-missing',
+      session: { id: data.header?.id ?? 'session-missing', append: vi.fn() },
     },
     dispose,
   }))
-  return { dispose, flush, sessionCreate, create }
+  return { dispose, flush, sessionCreate, create, createFromData, close }
+}
+
+function workspaceRegistryMock(
+  cwd: string,
+  extra: Record<string, unknown> = {},
+) {
+  const workspace = {
+    id: extra.id ?? 'ws-1',
+    title: extra.title ?? 'P',
+    defaultEnvironmentId: 'env-1',
+    ...extra,
+  }
+  return {
+    list: () => [workspace],
+    get: () => workspace,
+    environments: {
+      mainDirectory: (id: string) => id === 'env-1' ? cwd : '',
+    },
+  }
 }
 
 describe('appendTranscript consecutive roles', () => {
@@ -196,8 +224,8 @@ describe('buildWebChatImportSeed', () => {
 })
 
 describe('importWebChatHistoryNow', () => {
-  it('publishes history through agents.create seed and does not use sessions.create', async () => {
-    const { create, flush, sessionCreate } = mockSeedImport()
+  it('publishes history through sessionData.create + agents.createFromData', async () => {
+    const { create, createFromData, flush, sessionCreate } = mockSeedImport()
     const transcript = {
       title: '插件灵感',
       partial: true,
@@ -212,7 +240,8 @@ describe('importWebChatHistoryNow', () => {
     }
     const result = await importWebChatHistoryNow({
       sessions: { flush, create: sessionCreate } as never,
-      agents: { create } as never,
+      agents: { createFromData } as never,
+      sessionData: { create } as never,
       workspaceId: 'ws-1',
       cwd: workspaceCwd,
       transcript,
@@ -220,24 +249,27 @@ describe('importWebChatHistoryNow', () => {
     expect(result.sessionId.startsWith('session-')).toBe(true)
     expect(sessionCreate).not.toHaveBeenCalled()
     expect(create).toHaveBeenCalledTimes(1)
-    const options = create.mock.calls[0]![0]
-    expect(options.meta).toEqual({ cwd: resolve(workspaceCwd) })
-    expect(options.seed.some(event => event.type === 'user/message')).toBe(true)
-    expect(options.seed.some(event => event.type === 'assistant/message')).toBe(true)
-    expect(options.seed.some(event => event.type === 'session/title')).toBe(true)
-    expect(options.seed.at(-1)).toMatchObject({
+    expect(createFromData).toHaveBeenCalledTimes(1)
+    const [sessionId, meta, options] = create.mock.calls[0]!
+    expect(sessionId).toBe(result.sessionId)
+    expect(meta).toEqual({ cwd: resolve(workspaceCwd) })
+    const seed = options?.seed ?? []
+    expect(seed.some(event => event.type === 'user/message')).toBe(true)
+    expect(seed.some(event => event.type === 'assistant/message')).toBe(true)
+    expect(seed.some(event => event.type === 'session/title')).toBe(true)
+    expect(seed.at(-1)).toMatchObject({
       type: 'session/title',
       data: { title: '插件灵感' },
     })
-    expect(options.seed.filter(event => event.type === 'turn/start').length)
-      .toBe(options.seed.filter(event => event.type === 'turn/end').length)
+    expect(seed.filter(event => event.type === 'turn/start').length)
+      .toBe(seed.filter(event => event.type === 'turn/end').length)
     expect(flush).toHaveBeenCalledWith(expect.objectContaining({ id: result.sessionId }))
   })
 
   it('appends on the agent session when createSession is available', async () => {
     const append = vi.fn()
     const session = { id: 'sess-cs' as const, append }
-    const create = vi.fn()
+    const createFromData = vi.fn()
     const createSession = vi.fn(async (request: { cwd: string, reusable: (id: string) => boolean }) => ({
       agent: { id: 'sess-cs' as const, session },
       request,
@@ -245,13 +277,13 @@ describe('importWebChatHistoryNow', () => {
     const flush = vi.fn(async () => true)
     const result = await importWebChatHistoryNow({
       sessions: { flush } as never,
-      agents: { createSession, create } as never,
+      agents: { createSession, createFromData } as never,
       workspaceId: 'ws-1',
       cwd: workspaceCwd,
       transcript: baseTranscript([{ role: 'user', text: 'q' }]),
     })
     expect(result.sessionId).toBe('sess-cs')
-    expect(create).not.toHaveBeenCalled()
+    expect(createFromData).not.toHaveBeenCalled()
     const request = createSession.mock.calls[0]?.[0]
     expect(request?.cwd).toBe(resolve(workspaceCwd))
     expect(request?.reusable('blank')).toBe(false)
@@ -261,12 +293,13 @@ describe('importWebChatHistoryNow', () => {
   })
 
   it('treats flush false as failure and disposes the agent', async () => {
-    const { create, dispose, flush } = mockSeedImport()
+    const { create, createFromData, dispose, flush } = mockSeedImport()
     flush.mockResolvedValue(false)
     const attach = vi.fn(async () => undefined)
     await expect(importWebChatHistoryNow({
       sessions: { flush } as never,
-      agents: { create } as never,
+      agents: { createFromData } as never,
+      sessionData: { create } as never,
       workspaceId: 'ws-1',
       cwd: workspaceCwd,
       transcript: baseTranscript([{ role: 'user', text: 'q' }]),
@@ -314,7 +347,7 @@ describe('importWebChatHistoryNow', () => {
   })
 
   it('calls attachToWorkspace after a successful flush', async () => {
-    const { create, flush } = mockSeedImport()
+    const { create, createFromData, flush } = mockSeedImport()
     const order: string[] = []
     flush.mockImplementation(async () => {
       order.push('flush')
@@ -325,7 +358,8 @@ describe('importWebChatHistoryNow', () => {
     })
     const result = await importWebChatHistoryNow({
       sessions: { flush } as never,
-      agents: { create } as never,
+      agents: { createFromData } as never,
+      sessionData: { create } as never,
       workspaceId: 'ws-1',
       cwd: workspaceCwd,
       transcript: baseTranscript([{ role: 'user', text: 'q' }]),
@@ -336,10 +370,11 @@ describe('importWebChatHistoryNow', () => {
   })
 
   it('disposes the agent when attach fails', async () => {
-    const { create, dispose, flush } = mockSeedImport()
+    const { create, createFromData, dispose, flush } = mockSeedImport()
     await expect(importWebChatHistoryNow({
       sessions: { flush } as never,
-      agents: { create } as never,
+      agents: { createFromData } as never,
+      sessionData: { create } as never,
       workspaceId: 'ws-1',
       cwd: workspaceCwd,
       transcript: baseTranscript([{ role: 'user', text: 'q' }]),
@@ -397,12 +432,10 @@ describe('importWebChatHistoryWithContext', () => {
     const ctx = new Context()
     const filePath = join(workspaceCwd, 'not-a-workspace-dir')
     writeFileSync(filePath, 'x')
-    ctx.provide('workspaceRegistry', {
-      list: () => [{ id: 'ws-file', title: 'File', path: filePath }],
-      get: () => ({ id: 'ws-file', title: 'File', path: filePath }),
-    } as never)
+    ctx.provide('workspaceRegistry', workspaceRegistryMock(filePath, { id: 'ws-file', title: 'File' }) as never)
     ctx.provide('sessions', { flush: vi.fn(async () => true) } as never)
-    ctx.provide('agents', { create: vi.fn() } as never)
+    ctx.provide('agents', { createFromData: vi.fn() } as never)
+    ctx.provide('sessionData', { create: vi.fn() } as never)
     await expect(importWebChatHistoryWithContext(ctx, {
       workspaceId: 'ws-file',
       transcript: baseTranscript([{ role: 'user', text: 'q' }]),
@@ -412,10 +445,7 @@ describe('importWebChatHistoryWithContext', () => {
 
   it('fails when the agent registry cannot create a session', async () => {
     const ctx = new Context()
-    ctx.provide('workspaceRegistry', {
-      list: () => [{ id: 'ws-1', title: 'P', path: workspaceCwd }],
-      get: () => ({ id: 'ws-1', title: 'P', path: workspaceCwd }),
-    } as never)
+    ctx.provide('workspaceRegistry', workspaceRegistryMock(workspaceCwd) as never)
     ctx.provide('sessions', { flush: vi.fn(async () => true) } as never)
     await expect(importWebChatHistoryWithContext(ctx, {
       workspaceId: 'ws-1',
@@ -424,24 +454,22 @@ describe('importWebChatHistoryWithContext', () => {
     await ctx.fiber.dispose()
   })
 
-  it('imports through agents.create and attaches the workspace', async () => {
+  it('imports through sessionData.create + agents.createFromData and attaches the workspace', async () => {
     const ctx = new Context()
     const attach = vi.fn(async () => undefined)
-    const create = vi.fn(async (options: {
-      sessionId: string
-      seed: readonly { type: string }[]
-      meta: { cwd: string }
-      agentOptions?: { provider?: string }
-    }) => ({
-      agent: { id: options.sessionId, session: { id: options.sessionId, append: vi.fn() } },
-      dispose: vi.fn(async () => undefined),
-    }))
+    const { create, createFromData } = mockSeedImport()
     ctx.provide('workspaceRegistry', {
-      list: () => [{ id: 'ws-1', title: 'P', path: workspaceCwd }],
-      get: () => ({ id: 'ws-1', title: 'P', path: workspaceCwd, attachSession: attach }),
+      ...workspaceRegistryMock(workspaceCwd),
+      get: () => ({
+        id: 'ws-1',
+        title: 'P',
+        defaultEnvironmentId: 'env-1',
+        attachSession: attach,
+      }),
     } as never)
     ctx.provide('sessions', { flush: vi.fn(async () => true) } as never)
-    ctx.provide('agents', { create } as never)
+    ctx.provide('sessionData', { create } as never)
+    ctx.provide('agents', { createFromData } as never)
     ctx.provide('agentDefaultModel', {
       currentSelection: () => ({ provider: 'deepseek', model: 'chat' }),
     } as never)
@@ -450,10 +478,11 @@ describe('importWebChatHistoryWithContext', () => {
       transcript: baseTranscript([{ role: 'user', text: 'q' }]),
     })
     expect(create).toHaveBeenCalledTimes(1)
-    const options = create.mock.calls[0]![0]
-    expect(options.seed.at(-1)?.type).toBe('session/title')
-    expect(options.meta.cwd).toBe(resolve(workspaceCwd))
-    expect(options.agentOptions?.provider).toBe('deepseek')
+    expect(createFromData).toHaveBeenCalledTimes(1)
+    const [, meta, options] = create.mock.calls[0]!
+    expect(options?.seed?.at(-1)?.type).toBe('session/title')
+    expect(meta).toEqual({ cwd: resolve(workspaceCwd) })
+    expect(createFromData.mock.calls[0]![1]).toMatchObject({ agentOptions: { provider: 'deepseek' } })
     expect(attach).toHaveBeenCalledWith(result.sessionId)
     await ctx.fiber.dispose()
   })
@@ -462,14 +491,11 @@ describe('importWebChatHistoryWithContext', () => {
 describe('listWebChatWorkspacesNow', () => {
   it('reads workspaceRegistry list', () => {
     const ctx = new Context()
-    ctx.provide('workspaceRegistry', {
-      list: () => [{
-        id: 'ws-a',
-        title: 'Proj',
-        path: workspaceCwd,
-        sessionIds: [],
-      }],
-    } as never)
+    ctx.provide('workspaceRegistry', workspaceRegistryMock(workspaceCwd, {
+      id: 'ws-a',
+      title: 'Proj',
+      sessionIds: [],
+    }) as never)
     expect(listWebChatWorkspacesNow(ctx)).toEqual([{
       id: 'ws-a',
       title: 'Proj',
@@ -482,9 +508,16 @@ describe('listWebChatWorkspacesNow', () => {
     ctx.provide('workspaceRegistry', { list: () => [] } as never)
     ctx.provide('storageDomain', {
       get: () => ({
-        table: () => ({
-          entries: () => [['ws-b', { title: 'B', cwd: 'D:/work' }]] as const,
-        }),
+        table: (name: string) => name === 'environments'
+          ? {
+              entries: () => [['env-b', { resources: [{ kind: 'dir', path: 'D:/work' }] }]] as const,
+              get: (id: string) => id === 'env-b'
+                ? { resources: [{ kind: 'dir', path: 'D:/work' }] }
+                : undefined,
+            }
+          : {
+              entries: () => [['ws-b', { title: 'B', defaultEnvironmentId: 'env-b' }]] as const,
+            },
       }),
     } as never)
     expect(listWebChatWorkspacesNow(ctx)).toEqual([{

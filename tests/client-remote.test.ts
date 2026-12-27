@@ -57,8 +57,8 @@ afterEach(async () => {
 })
 
 it('mounts the shared Remote and host config entry and disposes the Remote', async () => {
-  expect(inject).toContain('remote.pluginInventory')
-  expect(inject).toContain('remote.session')
+  expect(inject).toContain('remote:pluginInventory')
+  expect(inject).toContain('remote:session')
   expect(inject).toContain('sidebarRightTabs')
   expect(inject).toContain('sidebarRight')
   const ctx = new Context()
@@ -80,9 +80,9 @@ it('mounts the shared Remote and host config entry and disposes the Remote', asy
   }
   provideSidebar(ctx)
   ctx.provide('remote', remote as never)
-  ctx.provide('remote.session', remote.session as never)
-  ctx.provide('remote.agentEnhancer', remote.agentEnhancer as never)
-  ctx.provide('remote.checkpointRollback', remote.checkpointRollback as never)
+  ctx.provide('remote:session', remote.session as never)
+  ctx.provide('remote:agentEnhancer', remote.agentEnhancer as never)
+  ctx.provide('remote:checkpointRollback', remote.checkpointRollback as never)
   ctx.provide('configForms', { get, whileServed: () => () => {} } as never)
   ctx.provide('locale', { register, bind: () => (key: string) => key, getLocale: () => ({ active: 'zh', locales: [], revision: 0 }) } as never)
   const injectedSlots: string[] = []
@@ -147,7 +147,7 @@ it('mounts settings tab without plugin self-update props', async () => {
     $mount: mount,
     pluginInventory: { list: async () => ({ ok: true, value: { entries: [] } }) },
   } as never)
-  ctx.provide('remote.session', {
+  ctx.provide('remote:session', {
     modelCatalog: async () => ({
       ok: true,
       value: { default: { provider: '', model: '' }, routableProviders: [], groups: [], failures: [] },
@@ -190,10 +190,10 @@ it('mounts settings tab without plugin self-update props', async () => {
       return () => {}
     },
   } as never)
-  ctx.provide('remote.agentEnhancer', {
+  ctx.provide('remote:agentEnhancer', {
     listCatalog: vi.fn(),
   } as never)
-  ctx.provide('remote.checkpointRollback', { preview: vi.fn(), execute: vi.fn() } as never)
+  ctx.provide('remote:checkpointRollback', { preview: vi.fn(), execute: vi.fn() } as never)
 
   await ctx.plugin({ apply })
   await vi.waitFor(() => { expect(settingsProps).toBeDefined() })
@@ -212,15 +212,15 @@ it('invokes the mounted namespace through the declared Cordis injection', async 
   }, {
     get(target, property, receiver) {
       if (property === 'agentEnhancer' && pluginCtx !== undefined) {
-        return Reflect.get(pluginCtx, 'remote.agentEnhancer')
+        return Reflect.get(pluginCtx, 'remote:agentEnhancer')
       }
       return Reflect.get(target, property, receiver)
     },
   })
   provideSidebar(ctx)
   ctx.provide('remote', remote as never)
-  ctx.provide('remote.session', { modelCatalog: async () => ({ ok: false, error: { code: 'unavailable', message: '', details: {} } }) } as never)
-  ctx.provide('remote.pluginInventory', remote.pluginInventory as never)
+  ctx.provide('remote:session', { modelCatalog: async () => ({ ok: false, error: { code: 'unavailable', message: '', details: {} } }) } as never)
+  ctx.provide('remote:pluginInventory', remote.pluginInventory as never)
   ctx.provide('configForms', {
     get: () => ({ getSnapshot: () => ({ value: {} }), subscribe: () => () => {} }),
     whileServed: () => () => {},
@@ -228,7 +228,7 @@ it('invokes the mounted namespace through the declared Cordis injection', async 
   ctx.provide('locale', { register: () => () => {}, bind: () => (key: string) => key, getLocale: () => ({ active: 'zh', locales: [], revision: 0 }) } as never)
   ctx.provide('slots', { inject: vi.fn(() => () => {}) } as never)
   await ctx.plugin({ inject, apply(context) { pluginCtx = context; apply(context) } })
-  ctx.provide('remote.agentEnhancer', { call } as never)
+  ctx.provide('remote:agentEnhancer', { call } as never)
   await vi.waitFor(() => { expect(pluginCtx).toBeDefined() })
 
   const payload = remotePayload()
@@ -325,7 +325,7 @@ it('aborts pending optimization and hides the button on a real form notification
     session: { modelCatalog: async () => ({ ok: true, value: { default: { provider: '', model: '' }, routableProviders: [], groups: [], failures: [] } }) },
     pluginInventory: { list: async () => { throw new Error('inventory unavailable') } },
   } as never)
-  ctx.provide('remote.session', { modelCatalog: async () => ({ ok: true, value: { default: { provider: '', model: '' }, routableProviders: [], groups: [], failures: [] } }) } as never)
+  ctx.provide('remote:session', { modelCatalog: async () => ({ ok: true, value: { default: { provider: '', model: '' }, routableProviders: [], groups: [], failures: [] } }) } as never)
   ctx.provide('configForms', { get: () => form, whileServed: () => () => {} } as never)
   ctx.provide('locale', { register: () => () => {}, bind: () => (key: string) => key, getLocale: () => ({ active: 'zh', locales: [], revision: 0 }) } as never)
   ctx.provide('slots', {
@@ -340,8 +340,8 @@ it('aborts pending optimization and hides the button on a real form notification
     requestSignal = signal
     return new Promise(() => {})
   })
-  ctx.provide('remote.agentEnhancer', { call: vi.fn() } as never)
-  ctx.provide('remote.checkpointRollback', { preview: vi.fn(), execute: vi.fn() } as never)
+  ctx.provide('remote:agentEnhancer', { call: vi.fn() } as never)
+  ctx.provide('remote:checkpointRollback', { preview: vi.fn(), execute: vi.fn() } as never)
   await ctx.plugin({ apply })
   await vi.waitFor(() => {
     expect(registrations.some(entry => entry.name === 'conversation.input.right')).toBe(true)
@@ -402,9 +402,9 @@ it('registers user node replacement only while enabled and cleans up on unload',
   }
   provideSidebar(ctx)
   ctx.provide('remote', remote as never)
-  ctx.provide('remote.session', remote.session as never)
-  ctx.provide('remote.checkpointRollback', checkpointRollback as never)
-  ctx.provide('remote.agentEnhancer', { call: vi.fn() } as never)
+  ctx.provide('remote:session', remote.session as never)
+  ctx.provide('remote:checkpointRollback', checkpointRollback as never)
+  ctx.provide('remote:agentEnhancer', { call: vi.fn() } as never)
   ctx.provide('configForms', { get: () => form, whileServed: () => () => {} } as never)
   ctx.provide('sessions', {
     retainInfo: () => ({
@@ -509,9 +509,9 @@ it('aborts in-flight rollback preview when rollback is disabled or session reten
   const retentionListeners = new Set<() => void>()
   provideSidebar(ctx)
   ctx.provide('remote', remote as never)
-  ctx.provide('remote.session', remote.session as never)
-  ctx.provide('remote.checkpointRollback', checkpointRollback as never)
-  ctx.provide('remote.agentEnhancer', { call: vi.fn() } as never)
+  ctx.provide('remote:session', remote.session as never)
+  ctx.provide('remote:checkpointRollback', checkpointRollback as never)
+  ctx.provide('remote:agentEnhancer', { call: vi.fn() } as never)
   ctx.provide('configForms', { get: () => form, whileServed: () => () => {} } as never)
   ctx.provide('sessions', {
     retainInfo: () => ({

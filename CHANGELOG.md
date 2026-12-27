@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0 - 2026-12-27
+
+适配 DeepSeek Harness Desktop **0.4.0-rc.1** 的里程碑：peer / 开发依赖切到 `>=0.4.0-rc.1 <0.5.0-0`，不再声称兼容 0.3.x。
+
+### Changed
+
+- **宿主对齐 0.4.0-rc.1：** 开发依赖对齐 `0.4.0-rc.1`、cordis `4.3.0`、cordis 插件 `1.3.0`、打包的 schemastery `3.21.0`。
+- **工作区主目录：** Desktop 0.4 的 workspace 记录不再带 `path`，改为 `defaultEnvironmentId`；会话移动与网页聊天导入改为读取 `workspaceRegistry.environments.mainDirectory`。
+- **网页聊天导入：** 带历史的会话改为 `sessionData.create` + `agents.createFromData`；`agents.create({ seed })` 在 0.4 会抛 `AGENT_INVALID_OPTIONS`。
+- **Cordis / LLM：** 客户端 inject 关联键改为 `remote:session` 等形式；checkpoint 的 `MessageSourceMap` 扩增到 `@deepseek-ai/dsh-llm/types`。
+
+### Docs
+
+- README / 开发说明的兼容范围改为 DSH `>=0.4.0-rc.1 <0.5.0-0`。
+
 ## 0.6.5 - 2026-12-19
 
 ### Changed

@@ -7,7 +7,7 @@
 > 除 **浏览器控制** 默认关闭、**远程控制** 需先绑定聊天外，其余能力默认开启。
 
 [![npm](https://img.shields.io/npm/v/dsh-agent-enhancer.svg)](https://www.npmjs.com/package/dsh-agent-enhancer)
-[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.1%20%3C0.4.0-blue)](https://www.npmjs.com/package/dsh-agent-enhancer)
+[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.4.0--rc.1%20%3C0.5.0-blue)](https://www.npmjs.com/package/dsh-agent-enhancer)
 [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
@@ -39,10 +39,10 @@
 | 方式 | 步骤 |
 | --- | --- |
 | **应用内（推荐）** | **设置 → 插件** 搜索 `dsh-agent-enhancer` → 安装 → 重启 |
-| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.6.5` |
+| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.0` |
 | **开发** | `corepack pnpm install --frozen-lockfile` → `corepack pnpm desktop:link` → 重启 |
 
-**兼容：** DSH `>=0.3.0-rc.1 <0.4.0-0`，面向 Desktop / `desktop` profile。完整安装、卸载与本地开发见 [开发与安装](./docs/development.md)。
+**兼容：** DSH `>=0.4.0-rc.1 <0.5.0-0`，面向 Desktop / `desktop` profile。完整安装、卸载与本地开发见 [开发与安装](./docs/development.md)。
 
 ## 隐私
 

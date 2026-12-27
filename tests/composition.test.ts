@@ -288,8 +288,8 @@ it.skip('loads through the official Loader without replacing the composer bar an
   const remote = {
     $on: vi.fn(() => () => {}),
     $mount: vi.fn(async () => {
-      ctx.provide('remote.agentEnhancer', { call: vi.fn() } as never)
-      ctx.provide('remote.checkpointRollback', remote.checkpointRollback as never)
+      ctx.provide('remote:agentEnhancer', { call: vi.fn() } as never)
+      ctx.provide('remote:checkpointRollback', remote.checkpointRollback as never)
       return unmountRemote
     }),
     $host: {},
@@ -311,8 +311,8 @@ it.skip('loads through the official Loader without replacing the composer bar an
   try {
     ctx.provide('sessions', sessions)
     ctx.provide('remote', remote as never)
-    ctx.provide('remote.session', remote.session as never)
-    ctx.provide('remote.pluginInventory', remote.pluginInventory as never)
+    ctx.provide('remote:session', remote.session as never)
+    ctx.provide('remote:pluginInventory', remote.pluginInventory as never)
     ctx.provide('configForms', {
       get: () => form,
       whileServed: () => () => {},

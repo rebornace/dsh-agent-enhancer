@@ -33,7 +33,7 @@ import {
 export type { CheckpointRollbackScope, CheckpointUnavailable } from './availability.ts'
 export { blockingUnavailable, isConversationSoftUnavailable } from './availability.ts'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'checkpoint-rollback': {
       kind: 'checkpoint-rollback'

@@ -319,7 +319,7 @@ describe('composer settings', () => {
     }
     const remote = {
       get session() {
-        throw new Error('cannot get property "remote.session" without inject')
+        throw new Error('cannot get property "remote:session" without inject')
       },
       agentEnhancer: {
         listCatalog: async () => ({ ok: true as const, value: catalog }),

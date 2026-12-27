@@ -130,21 +130,15 @@ describe('session-move host', () => {
       sessionPaths.set(SESSION_ID, options.cachedHeaderCwd)
     }
     const workspaces = options.workspaces.map(row => ({
-      ...row,
+      id: row.id,
+      title: row.title,
+      defaultEnvironmentId: `env-${row.id}`,
       sessionIds: [...row.sessionIds],
       async attachSession(sessionId: SessionId) {
-        // Mirror official WorkspaceEntity.attachSession cwd validation.
-        if (!this.sessionIds.includes(sessionId)) {
-          const header = headers.get(sessionId)
-          if (header === undefined) {
-            throw new Error(`cannot validate session '${sessionId}': no header`)
-          }
-          if (header.cwd !== this.path) {
-            throw new Error(
-              `cannot attach session '${sessionId}' to workspace '${this.path}': `
-                + `its cwd '${header.cwd}' does not resolve, so it cannot be validated`,
-            )
-          }
+        // Mirror official 0.4 WorkspaceEntity.attachSession: index the header,
+        // then account membership. cwd equality is no longer required.
+        if (!this.sessionIds.includes(sessionId) && !headers.has(sessionId)) {
+          throw new Error(`cannot attach session '${sessionId}': no header`)
         }
         if (!this.sessionIds.includes(sessionId)) this.sessionIds.unshift(sessionId)
       },
@@ -175,6 +169,13 @@ describe('session-move host', () => {
           return {
             list: () => workspaces,
             get: (id: string) => workspaces.find(row => row.id === id),
+            environments: {
+              mainDirectory: (envId: string) => {
+                const row = options.workspaces.find(item => `env-${item.id}` === envId)
+                if (row === undefined) throw new Error(`unknown environment ${envId}`)
+                return row.path
+              },
+            },
             headers,
             sessionPaths,
             missingSessionPaths: new Set<string>(),

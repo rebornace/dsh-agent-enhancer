@@ -274,7 +274,7 @@ import { RemoteHub } from './remote/hub.ts'
 import type { AuxiliaryResult } from './types.ts'
 export const name = PLUGIN_ID
 export const inject = [
-  'llm', 'sessions', 'agents', 'sessionProjections', 'agentDefaultModel',
+  'llm', 'sessions', 'sessionData', 'agents', 'sessionProjections', 'agentDefaultModel',
   'fs', 'tools', 'tokenMeter', 'typert', 'typertGateway',
   // Chat `/compact` → compaction.compactNow; commands kept as fallback.
   'commands',

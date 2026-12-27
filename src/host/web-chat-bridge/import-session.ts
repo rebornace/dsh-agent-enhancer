@@ -6,15 +6,18 @@
  * (`dsh-session` `SessionStore` docs). Official blank create is
  * `SessionCommandController.create` → `agents.createSession({ cwd, reusable })`
  * then `workspace.attachSession` (`dsh-api-session-controller` `commands.js`).
- * History-bearing create is `ctx.agents.create({ sessionId, seed, meta: { cwd } })`
- * (same factory as fork, without `isSeeded` — an import is replay history, not a
- * fork cut, so the constructor must not inject fork closers).
+ * History-bearing create is `ctx.sessionData.create(id, { cwd }, { seed })` then
+ * `ctx.agents.createFromData(data)` (same factory as official chat import,
+ * without `isSeeded` — an import is replay history, not a fork cut, so the
+ * constructor must not inject fork closers). `agents.create({ seed })` throws
+ * `AGENT_INVALID_OPTIONS` on Desktop 0.4.
  *
- * `ctx.agents` on Desktop is `AgentRegistry` (`create`, not `createSession`).
- * `createSession` lives on `ApiSessionAgentController`, which is not a context
- * service. This import calls `createSession` when the caller supplies it, then
- * appends on `agent.session`. Otherwise it publishes the transcript as the seed
- * of `agents.create`. Either way the log is the Agent-owned session.
+ * `ctx.agents` on Desktop is `AgentRegistry` (`create` / `createFromData`, not
+ * `createSession`). `createSession` lives on `ApiSessionAgentController`, which
+ * is not a context service. This import calls `createSession` when the caller
+ * supplies it, then appends on `agent.session`. Otherwise it publishes the
+ * transcript as the seed of `sessionData.create` + `agents.createFromData`.
+ * Either way the log is the Agent-owned session.
  *
  * `sessions.flush === false` means no durability listener ran; that is a failure.
  * After the transcript is written, every open turn is closed with
@@ -49,6 +52,12 @@ import {
 } from '@deepseek-ai/dsh-session'
 import type { AuxiliaryErrorCode } from '../../errors.ts'
 import { pickDirectoryNow } from '../extra-folders/pick.ts'
+import {
+  workspaceCwdFromStorage,
+  workspaceMainDirectory,
+  type WorkspaceCwdRecord,
+  type WorkspaceRegistryCwdFace,
+} from '../workspace-cwd.ts'
 import { convertWebChatConversation, WebChatConvertError } from './convert-conversation.ts'
 import { WEB_CHAT_MAX_MESSAGES, WEB_CHAT_MAX_TEXT_BYTES } from './limits.ts'
 import type { WebChatTranscript } from './types.ts'
@@ -126,33 +135,46 @@ export interface WebChatCreateSessionRequest {
   readonly sessionId?: SessionId
 }
 
-/** Default model route forwarded to `agents.create`, matching `createAgent`'s live accessors. */
+/** Default model route forwarded to `agents.createFromData`, matching `createAgent`'s live accessors. */
 export interface WebChatAgentOptions {
   readonly provider?: string
   readonly model?: string
   readonly reasoningEffort?: string
 }
 
+/** Writable Session data returned by `ctx.sessionData.create`. */
+export interface WebChatSessionData {
+  readonly header?: { readonly id?: SessionId }
+  close(): Promise<void>
+}
+
 /**
  * Desktop agent owner. `createSession` is the blank-session controller seam.
- * `create` is `ctx.agents.create` (AgentRegistry), used with a transcript seed.
+ * `createFromData` is `ctx.agents.createFromData`, used with imported history.
  */
 export interface WebChatWorkAgents {
   createSession?(request: WebChatCreateSessionRequest): Promise<{
     readonly agent: WebChatAgentSession
     dispose?: () => Promise<void>
   }>
-  create?(options: {
-    readonly sessionId: SessionId
-    readonly seed: readonly SessionEvent[]
-    readonly meta: { readonly cwd: string }
-    readonly agentOptions?: WebChatAgentOptions
-  }): Promise<WebChatAgentHandle>
+  createFromData?(
+    data: WebChatSessionData,
+    options?: { readonly agentOptions?: WebChatAgentOptions },
+  ): Promise<WebChatAgentHandle>
+}
+
+export interface WebChatSessionDataService {
+  create(
+    id: SessionId,
+    meta?: { readonly cwd?: string },
+    options?: { readonly seed?: readonly SessionEvent[] },
+  ): Promise<WebChatSessionData>
 }
 
 export interface ImportWebChatHistoryNowInput {
   readonly sessions: { flush(session: Session): Promise<boolean> }
   readonly agents: WebChatWorkAgents
+  readonly sessionData?: WebChatSessionDataService
   readonly agentOptions?: WebChatAgentOptions
   readonly workspaceId: string
   readonly cwd: string
@@ -372,7 +394,7 @@ export function appendTranscript(session: Session, transcript: WebChatTranscript
 }
 
 /**
- * Transcript log used as `agents.create({ seed })`.
+ * Transcript log used as `sessionData.create(..., { seed })`.
  * Rich share / history_messages trees use the official fragment→Session mapping;
  * flat DOM / markdown turns keep the legacy text-only path.
  */
@@ -493,20 +515,27 @@ async function openAgentWorkSession(
     return { session, dispose }
   }
 
-  if (typeof agents.create !== 'function') {
+  if (typeof agents.createFromData !== 'function' || typeof input.sessionData?.create !== 'function') {
     throw new WebChatImportError('import-failed', 'Agent registry is unavailable')
   }
   const sessionId = SessionId(`session-${randomUUID()}`)
   const seed = buildWebChatImportSeed(input.transcript)
+  let data: WebChatSessionData
+  try {
+    data = await input.sessionData.create(sessionId, { cwd }, { seed })
+  } catch (error) {
+    throw new WebChatImportError('import-failed', `Session data create failed: ${errorDetail(error)}`)
+  }
   let handle: WebChatAgentHandle
   try {
-    handle = await agents.create({
-      sessionId,
-      seed,
-      meta: { cwd },
-      ...(input.agentOptions === undefined ? {} : { agentOptions: input.agentOptions }),
-    })
+    handle = await agents.createFromData(
+      data,
+      input.agentOptions === undefined ? {} : { agentOptions: input.agentOptions },
+    )
   } catch (error) {
+    // createFromData takes ownership and closes rejected data; close again is
+    // idempotent if a test double did not.
+    try { await data.close() } catch { /* already closed */ }
     throw new WebChatImportError('import-failed', `Agent create failed: ${errorDetail(error)}`)
   }
   const session = handle.agent?.session
@@ -517,7 +546,6 @@ async function openAgentWorkSession(
 }
 
 /**
- * Desktop `attachSession` requires `realpath(session.cwd) === workspace.path`.
  * Workspace registry rows can outlive a deleted folder (`missing-dir`); chat
  * history still lives in the session log, not as files under cwd. Mirror
  * official `createSession` and recreate an empty project root when missing.
@@ -592,25 +620,32 @@ export async function importWebChatHistoryNow(
   return { sessionId: opened.session.id }
 }
 
-type WorkspaceRegistryHost = {
+type WorkspaceRegistryHost = WorkspaceRegistryCwdFace & {
   readonly list: () => readonly {
     readonly id: string
     readonly title?: string
-    readonly path?: string
+    readonly defaultEnvironmentId?: string
     readonly sessionIds?: readonly string[]
     readonly attachSession?: (sessionId: SessionId) => Promise<void>
   }[]
   readonly get?: (id: string) => {
     readonly id: string
     readonly title?: string
-    readonly path?: string
+    readonly defaultEnvironmentId?: string
     readonly attachSession?: (sessionId: SessionId) => Promise<void>
   } | undefined
   readonly create?: (path: string, title?: string) => Promise<{
     readonly id: string
     readonly title?: string
-    readonly path?: string
+    readonly defaultEnvironmentId?: string
   }>
+}
+
+function workspaceCwdOf(
+  registry: WorkspaceRegistryHost | undefined,
+  workspace: (WorkspaceCwdRecord & { readonly id?: string }) | undefined,
+): string | undefined {
+  return workspaceMainDirectory(registry, workspace)
 }
 
 export interface CreateWebChatWorkspaceResult {
@@ -629,17 +664,27 @@ function workspacesFromStorage(ctx: Context): WebChatWorkspaceRow[] {
   const facility = serviceOf(ctx, 'storageDomain') as {
     get?: (name: string) => {
       table?: (name: string) => {
-        entries: () => Iterable<[string, { title?: string, path?: string, cwd?: string }]>
+        entries: () => Iterable<[string, WorkspaceCwdRecord & { title?: string }]>
+        get?: (id: string) => unknown
       }
     } | undefined
   } | undefined
   const domain = facility?.get?.('workspace')
   const table = domain?.table?.('workspaces')
   if (table === undefined) return []
+  const environments = domain?.table?.('environments')
+  const environmentById = new Map<string, unknown>()
+  if (environments?.entries !== undefined) {
+    for (const [envId, env] of environments.entries()) environmentById.set(envId, env)
+  }
   const rows: WebChatWorkspaceRow[] = []
   for (const [id, record] of table.entries()) {
-    const cwd = record?.path ?? record?.cwd
-    if (typeof cwd !== 'string' || cwd.trim() === '') continue
+    const envId = record?.defaultEnvironmentId
+    const environment = typeof envId === 'string'
+      ? (environments?.get?.(envId) ?? environmentById.get(envId))
+      : undefined
+    const cwd = workspaceCwdFromStorage(record, environment)
+    if (cwd === undefined) continue
     rows.push({
       id,
       title: record.title?.trim() || id,
@@ -654,7 +699,7 @@ export function listWebChatWorkspacesNow(ctx: Context): WebChatWorkspaceRow[] {
   if (registry !== undefined) {
     const rows: WebChatWorkspaceRow[] = []
     for (const workspace of registry.list()) {
-      const cwd = workspace.path
+      const cwd = workspaceCwdOf(registry, workspace)
       if (typeof cwd !== 'string' || cwd.trim() === '') continue
       rows.push({
         id: workspace.id,
@@ -700,7 +745,7 @@ export async function createWebChatWorkspaceNow(
   if (registry?.create === undefined) {
     throw new WebChatImportError('import-failed', 'Workspace registry cannot create workspaces')
   }
-  let created: { readonly id: string, readonly title?: string, readonly path?: string }
+  let created: { readonly id: string, readonly title?: string, readonly defaultEnvironmentId?: string }
   try {
     created = await registry.create(absolute)
   } catch (error) {
@@ -718,9 +763,8 @@ export async function createWebChatWorkspaceNow(
     }
     throw new WebChatImportError('import-failed', detail || 'Failed to create workspace')
   }
-  const cwd = typeof created.path === 'string' && created.path.trim() !== ''
-    ? resolve(created.path)
-    : absolute
+  const createdCwd = workspaceCwdOf(registry, created)
+  const cwd = createdCwd !== undefined ? resolve(createdCwd) : absolute
   return {
     cancelled: false,
     workspace: {
@@ -736,7 +780,7 @@ function resolveWorkspace(ctx: Context, workspaceId: string): WebChatWorkspaceRo
   if (registry?.get !== undefined) {
     const workspace = registry.get(workspaceId)
     if (workspace !== undefined) {
-      const cwd = workspace.path
+      const cwd = workspaceCwdOf(registry, workspace)
       if (typeof cwd === 'string' && cwd.trim() !== '') {
         return {
           id: workspace.id,
@@ -806,12 +850,16 @@ export async function importWebChatHistoryWithContext(
   const workspace = resolveWorkspace(ctx, request.workspaceId)
   const sessions = serviceOf(ctx, 'sessions') as { flush?: (session: Session) => Promise<boolean> } | undefined
   const agents = serviceOf(ctx, 'agents') as WebChatWorkAgents | undefined
+  const sessionData = serviceOf(ctx, 'sessionData') as WebChatSessionDataService | undefined
   if (sessions === undefined || typeof sessions.flush !== 'function') {
     throw new WebChatImportError('import-failed', 'Session store is unavailable')
   }
   if (
     agents === undefined
-    || (typeof agents.createSession !== 'function' && typeof agents.create !== 'function')
+    || (
+      typeof agents.createSession !== 'function'
+      && (typeof agents.createFromData !== 'function' || typeof sessionData?.create !== 'function')
+    )
   ) {
     throw new WebChatImportError('import-failed', 'Agent registry is unavailable')
   }
@@ -819,6 +867,7 @@ export async function importWebChatHistoryWithContext(
   return importWebChatHistoryNow({
     sessions: { flush: session => sessions.flush!(session) },
     agents,
+    ...(sessionData === undefined ? {} : { sessionData }),
     ...(agentOptions === undefined ? {} : { agentOptions }),
     workspaceId: workspace.id,
     cwd: workspace.cwd,

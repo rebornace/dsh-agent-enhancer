@@ -7,7 +7,7 @@ English | [简体中文](./README.md)
 > Everything is on by default except **Browser control** (off by default) and **Remote control** (on, but inert until a chat is paired).
 
 [![npm](https://img.shields.io/npm/v/dsh-agent-enhancer.svg)](https://www.npmjs.com/package/dsh-agent-enhancer)
-[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.1%20%3C0.4.0-blue)](https://www.npmjs.com/package/dsh-agent-enhancer)
+[![DSH](https://img.shields.io/badge/DSH-%3E%3D0.4.0--rc.1%20%3C0.5.0-blue)](https://www.npmjs.com/package/dsh-agent-enhancer)
 [![Awesome DSH Plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
@@ -39,10 +39,10 @@ English | [简体中文](./README.md)
 | Method | Steps |
 | --- | --- |
 | **In-app (recommended)** | **Settings → Plugins** → search `dsh-agent-enhancer` → install → restart |
-| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.6.5` |
+| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.0` |
 | **Dev** | `corepack pnpm install --frozen-lockfile` → `corepack pnpm desktop:link` → restart |
 
-**Compatibility:** DSH `>=0.3.0-rc.1 <0.4.0-0`, Desktop / `desktop` profile only. Full install, uninstall and local development details live in [Development & install](./docs/development.en.md).
+**Compatibility:** DSH `>=0.4.0-rc.1 <0.5.0-0`, Desktop / `desktop` profile only. Full install, uninstall and local development details live in [Development & install](./docs/development.en.md).
 
 ## Privacy
 

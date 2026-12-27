@@ -3,7 +3,9 @@ import { chromium } from 'playwright-core'
 import { AGENT_CHROMIUM_ARGS, hideWebdriver } from '../src/host/browser-agent/playwright-driver.ts'
 import { resolveBrowserExecutable } from '../src/host/browser-agent/launch.ts'
 
-const executable = resolveBrowserExecutable('auto')
+// `chromium.launch` is a Chromium CDP launch. Mac Auto resolves Safari.app first,
+// which is not a Chromium binary; pin Chrome/Edge for this Chromium fingerprint check.
+const executable = resolveBrowserExecutable('chrome') ?? resolveBrowserExecutable('edge')
 
 describe('dedicated browser fingerprint', () => {
   it('hides the webdriver flag without a command-line warning', () => {

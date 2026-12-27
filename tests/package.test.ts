@@ -33,11 +33,11 @@ const SHARED_RUNTIME = [
 ] as const
 
 /**
- * Peers accept every 0.3.0 prerelease from rc.1 on; devDeps stay pinned to the
+ * Peers accept every 0.4.0 prerelease from rc.1 on; devDeps stay pinned to the
  * newest candidate we build and test against. Exact-mirroring peers is also
  * fine for packages with their own version line (cordis, react).
  */
-const PEER_RANGE = '>=0.3.0-rc.1 <0.4.0-0'
+const PEER_RANGE = '>=0.4.0-rc.1 <0.5.0-0'
 
 it('shares host runtime packages through peer and dev dependencies', async () => {
   const manifest = JSON.parse(await readFile('package.json', 'utf8')) as {
@@ -60,7 +60,7 @@ it('shares host runtime packages through peer and dev dependencies', async () =>
   }
   // Host Config + RPC codecs are build externals; the profile pack must ship
   // concrete copies (Desktop does not seed these into plugin resolution).
-  expect(manifest.dependencies['@deepseek-ai/schemastery']).toBe('3.20.1')
+  expect(manifest.dependencies['@deepseek-ai/schemastery']).toBe('3.21.0')
   expect(manifest.dependencies.zod).toBeDefined()
   expect(manifest.engines.dsh).toBe(PEER_RANGE)
 })

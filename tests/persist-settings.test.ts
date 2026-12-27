@@ -75,7 +75,7 @@ describe('persistEnhancerSettings', () => {
     const dispose = vi.fn(async () => undefined)
     const ctx = {
       inject: vi.fn((deps: readonly string[], callback: (scope: { remote: unknown }) => void) => {
-        expect(deps).toEqual(['remote.settings'])
+        expect(deps).toEqual(['remote:settings'])
         callback({ remote: { settings: { mutate } } })
         return { dispose }
       }),

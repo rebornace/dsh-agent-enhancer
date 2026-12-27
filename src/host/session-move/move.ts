@@ -13,6 +13,7 @@ import { readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { workspaceMainDirectory, type WorkspaceCwdRecord, type WorkspaceRegistryCwdFace } from '../workspace-cwd.ts'
 import { readSessionLogCwd, readSessionLogHeader, rewriteSessionLogFile } from './header-rewrite.ts'
 import {
   findSessionDirs,
@@ -81,16 +82,15 @@ export interface MoveSessionResult {
   readonly detail: string
 }
 
-type WorkspaceEntity = {
+type WorkspaceEntity = WorkspaceCwdRecord & {
   readonly id: string
   readonly title?: string
-  readonly path?: string
   readonly sessionIds: readonly string[]
   attachSession: (sessionId: SessionId) => Promise<void>
   detachSession: (sessionId: SessionId) => Promise<void>
 }
 
-type WorkspaceRegistryFace = {
+type WorkspaceRegistryFace = WorkspaceRegistryCwdFace & {
   list: () => WorkspaceEntity[]
   get?: (id: string) => WorkspaceEntity | undefined
   /** Private Maps on WorkspaceRegistry — duck-typed so attach sees the rewritten cwd. */
@@ -188,11 +188,10 @@ async function unloadLiveSession(
 
 /**
  * Path written into the session header and used for projectKey.
- * Must be the registry's `record.path`: attachSession does
- * `realpath(header.cwd) === record.path`.
+ * Desktop 0.4 stores it as the default environment's main directory.
  */
-function workspaceCwd(workspace: WorkspaceEntity): string {
-  const path = workspace.path
+function workspaceCwd(registry: WorkspaceRegistryFace, workspace: WorkspaceEntity): string {
+  const path = workspaceMainDirectory(registry, workspace)
   if (typeof path !== 'string' || path.trim() === '') {
     throw new SessionMoveError('UNSUPPORTED', `workspace ${workspace.id} has no path`)
   }
@@ -211,8 +210,7 @@ function workspaceCwd(workspace: WorkspaceEntity): string {
 /**
  * Official WorkspaceRegistry.readSessionHeader returns a cached header and never
  * re-reads disk while the entry exists. After we rewrite cwd on disk we must
- * seed that cache (and sessionPaths) or attachSession still validates the old
- * cwd — which fails when the source folder is gone.
+ * seed that cache so later readers see the rewritten header.
  */
 function seedRegistryHeader(
   registry: WorkspaceRegistryFace,
@@ -298,7 +296,7 @@ export function listSessionMoveTargetsNow(
   for (const workspace of registry.list()) {
     let cwd: string
     try {
-      cwd = workspaceCwd(workspace)
+      cwd = workspaceCwd(registry, workspace)
     } catch {
       continue
     }
@@ -313,7 +311,7 @@ export function listSessionMoveTargetsNow(
   return {
     items,
     sourceWorkspaceId: owner?.id ?? null,
-    sourceCwd: owner !== undefined ? workspaceCwd(owner) : null,
+    sourceCwd: owner !== undefined ? workspaceCwd(registry, owner) : null,
   }
 }
 
@@ -360,7 +358,7 @@ export async function moveSessionNow(options: {
 
   let targetCwd: string
   try {
-    targetCwd = workspaceCwd(target)
+    targetCwd = workspaceCwd(registry, target)
   } catch (error) {
     throw error instanceof SessionMoveError
       ? error
@@ -375,7 +373,7 @@ export async function moveSessionNow(options: {
     throw new SessionMoveError('SAME_WORKSPACE', 'session is already in the target workspace')
   }
 
-  const sourceCwd = source !== undefined ? workspaceCwd(source) : null
+  const sourceCwd = source !== undefined ? workspaceCwd(registry, source) : null
 
   // Membership-only repair: cwd already matches target, ledger just missing.
   const dirs = await findSessionDirs(sessionId)

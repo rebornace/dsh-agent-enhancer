@@ -108,7 +108,7 @@ export async function withSettingsRemote<T>(
       settled = true
       fn()
     }
-    const fiber = ctx.inject(['remote.settings'], scope => {
+    const fiber = ctx.inject(['remote:settings'], scope => {
       void Promise.resolve()
         .then(() => run(scope.remote))
         .then(
