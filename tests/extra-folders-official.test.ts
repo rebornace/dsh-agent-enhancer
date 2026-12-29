@@ -43,6 +43,11 @@ describe('extra folders follow the official workspace environment', () => {
     ctx.provide('agents', {
       get: () => ({ session: { header: { cwd: primary } } }),
     } as never)
+    let resources = [
+      { kind: 'dir' as const, path: primary },
+      { kind: 'dir' as const, path: extra },
+      { kind: 'dir' as const, path: nested },
+    ]
     ctx.provide('workspaceRegistry', {
       list: () => [{
         id: 'ws-a',
@@ -52,16 +57,21 @@ describe('extra folders follow the official workspace environment', () => {
       }],
       environments: {
         mainDirectory: () => primary,
-        get: () => ({
-          resources: [
-            { kind: 'dir', path: primary },
-            { kind: 'dir', path: extra },
-            { kind: 'dir', path: nested },
-          ],
-        }),
+        get: () => ({ resources }),
+        setResources: async (_id: string, next: readonly { kind: 'dir', path: string }[]) => {
+          resources = [...next]
+          return { resources }
+        },
       },
     } as never)
-    return { ctx, store, primary, extra, nested }
+    return {
+      ctx,
+      store,
+      primary,
+      extra,
+      nested,
+      resources: () => resources,
+    }
   }
 
   it('lists official extra workspace folders and ignores the plugin attachment store', async () => {
@@ -89,36 +99,75 @@ describe('extra folders follow the official workspace environment', () => {
     await ctx.fiber.dispose()
   })
 
-  it('refuses plugin add, pick, and remove so folder edits stay on the official workspace', async () => {
-    const { ctx, store, primary, extra } = await fixture()
-    await expect(addExtraFolderNow({
+  it('lists files under the session directory', async () => {
+    const { ctx, store, primary } = await fixture()
+    await writeFile(join(primary, 'README.md'), 'main', 'utf8')
+    const result = await listExtraFolderEntriesNow({
       ctx,
       store,
-      request: { sessionId, path: extra },
+      request: { sessionId, rootPath: primary },
       signal: new AbortController().signal,
-    })).rejects.toEqual(expect.objectContaining({
-      code: 'FILE_DENIED',
-    }) as ExtraFoldersError)
-    await expect(pickExtraFolderNow({
+    })
+    expect(result.entries.map(entry => entry.name).sort()).toEqual(['README.md', 'inside'])
+    await ctx.fiber.dispose()
+  })
+
+  it('adds a picked folder to the official workspace and ignores the plugin store', async () => {
+    const { ctx, store, primary, extra, resources } = await fixture()
+    const chosen = join(root, 'chosen')
+    await mkdir(chosen, { recursive: true })
+    const added = await addExtraFolderNow({
       ctx,
       store,
-      request: { sessionId },
+      request: { sessionId, path: chosen },
       signal: new AbortController().signal,
-    })).rejects.toEqual(expect.objectContaining({
-      code: 'FILE_DENIED',
-    }) as ExtraFoldersError)
-    await expect(removeExtraFolderNow({
-      ctx,
-      store,
-      request: { sessionId, path: extra },
-      signal: new AbortController().signal,
-    })).rejects.toEqual(expect.objectContaining({
-      code: 'FILE_DENIED',
-    }) as ExtraFoldersError)
+    })
+    expect(added.roots.map(row => row.path)).toEqual([extra, chosen])
+    expect(resources().map(row => row.path)).toEqual([primary, extra, join(primary, 'inside'), chosen])
     expect(store.load(primary).roots).toEqual([{
       path: join(root, 'plugin-only'),
       title: 'plugin-only',
     }])
+    await ctx.fiber.dispose()
+  })
+
+  it('picks a folder into the official workspace environment', async () => {
+    const { ctx, store, extra, resources } = await fixture()
+    const chosen = join(root, 'picked')
+    await mkdir(chosen, { recursive: true })
+    const picked = await pickExtraFolderNow({
+      ctx,
+      store,
+      request: { sessionId },
+      signal: new AbortController().signal,
+      pickDirectory: async () => ({ path: chosen }),
+    })
+    expect(picked.added).toBe(true)
+    expect(picked.path).toBe(chosen)
+    expect(picked.roots.map(row => row.path)).toEqual([extra, chosen])
+    expect(resources().at(-1)?.path).toBe(chosen)
+    await ctx.fiber.dispose()
+  })
+
+  it('removes an extra folder from the official workspace and keeps the main directory', async () => {
+    const { ctx, store, primary, extra, resources } = await fixture()
+    const removed = await removeExtraFolderNow({
+      ctx,
+      store,
+      request: { sessionId, path: extra },
+      signal: new AbortController().signal,
+    })
+    expect(removed.roots).toEqual([])
+    expect(resources()[0]?.path).toBe(primary)
+    expect(resources().some(row => row.path === extra)).toBe(false)
+    await expect(removeExtraFolderNow({
+      ctx,
+      store,
+      request: { sessionId, path: primary },
+      signal: new AbortController().signal,
+    })).rejects.toEqual(expect.objectContaining({
+      code: 'FILE_DENIED',
+    }) as ExtraFoldersError)
     await ctx.fiber.dispose()
   })
 })

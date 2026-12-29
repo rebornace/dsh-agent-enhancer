@@ -15,12 +15,12 @@ English | [简体中文](./README.md)
 
 | Capability | What you get |
 | --- | --- |
-| **Writing prompts** | `Alt+R` input history, one-click Optimize, `Tab` Suggest next, quote text in preview / editor / terminal |
+| **Writing prompts** | `Alt+R` input history, one-click Optimize, Suggest next in the input placeholder, quote text in preview / editor / terminal |
 | **Pause next** | Pause / resume on the latest message to hold later model calls and save tokens |
 | **Notifications & approval** | Alerts for finish / approval / error; clear official-style approval card with bilingual summaries and background-session takeover |
 | **Tool keepalive** | Current step and elapsed time above the composer during long tasks |
 | **Checkpoint restore** | Restore conversation and timeline checkpoints, with undo and optional tracked text files |
-| **Workspace** | Monaco file editing, extra folders, skills management, session move and delete |
+| **Workspace** | Monaco file editing, multi-folder workspace browsing, skills management, session move and delete |
 | **Usage & routing** | Token usage / account balance, context meter and one-click compact, Auto model routing |
 | **Browser control** | Dedicated browser, natural-language auto-launch, demonstration flows, batch collection and recipes, background mode |
 | **Remote control** | Check tasks, answer approvals and questions, pause / resume from WeChat / Telegram / Feishu |
@@ -39,7 +39,7 @@ English | [简体中文](./README.md)
 | Method | Steps |
 | --- | --- |
 | **In-app (recommended)** | **Settings → Plugins** → search `dsh-agent-enhancer` → install → restart |
-| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.2` |
+| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.3` |
 | **Dev** | `corepack pnpm install --frozen-lockfile` → `corepack pnpm desktop:link` → restart |
 
 **Compatibility:** DSH `>=0.4.0-rc.1 <0.5.0-0`, Desktop / `desktop` profile only. Full install, uninstall and local development details live in [Development & install](./docs/development.en.md).

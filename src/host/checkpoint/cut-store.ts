@@ -35,7 +35,14 @@ export interface SessionCut {
   readonly draftPrompt: string
   readonly scope: 'conversation' | 'conversation-and-files'
   readonly journalId?: string
-  /** Previous cut for one-level undo; null means undo clears the cut. */
+  /**
+   * Inclusive checkpoint pin where tracked files were restored. Absent on older
+   * cuts; infer it from `scope` and any legacy `previous` chain.
+   */
+  readonly filesFromSeq?: number
+  /** Session seq when those files were restored. Later continuation files stay on undo. */
+  readonly filesRestoredAtSeq?: number
+  /** Legacy nested undo stack. New restores write null; undo clears the cut. */
   readonly previous: SessionCut | null
 }
 
@@ -46,6 +53,8 @@ const cutSchema: z.ZodType<SessionCut> = z.lazy(() => z.object({
   draftPrompt: z.string(),
   scope: z.enum(['conversation', 'conversation-and-files']),
   journalId: z.string().min(1).optional(),
+  filesFromSeq: z.number().int().nonnegative().optional(),
+  filesRestoredAtSeq: z.number().int().nonnegative().optional(),
   previous: cutSchema.nullable(),
 }).strict())
 

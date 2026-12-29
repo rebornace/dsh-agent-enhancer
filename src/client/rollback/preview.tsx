@@ -1,4 +1,4 @@
-import { MenuSurface } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { blockingUnavailable } from '../../host/checkpoint/availability.ts'
 import type { CheckpointRollbackScope, CheckpointUnavailable } from '../../host/checkpoint/availability.ts'
@@ -6,6 +6,7 @@ import type { FileConflict } from '../../host/checkpoint/files.ts'
 import styles from '../styles.module.css'
 import { rollbackFailureMessageKey } from './failure.ts'
 import {
+  isPreviewConversationMessage,
   previewMessageRole,
   truncatePreviewText,
   type PreviewMessageRole,
@@ -78,19 +79,22 @@ export function RollbackPreview({ active, t, onOpenTimeline }: {
   const coveredByEarlier = active.operation !== 'undo'
     && preview.unavailable.includes('covered-by-earlier-restore')
   const tipTurn = preview.tipTurn
-  return <MenuSurface className={styles.rollbackPreview}>
+  const conversation = preview.messages.filter(isPreviewConversationMessage)
+  const hiddenCount = preview.messages.length - conversation.length
+  return <div className={styles.rollbackPreview}>
     <div className={styles.rollbackSummaryRow}>
       <p className={styles.rollbackSummary} aria-label={t('rollbackSummaryLabel')}>
-        {t('rollbackSummary', { messages: preview.messages.length, files: preview.files.length })}
+        {t('rollbackSummary', { messages: conversation.length, files: preview.files.length })}
       </p>
       {onOpenTimeline === undefined || active.operation === 'undo' ? null
-        : <button
+        : <Button
           type="button"
-          className={styles.rollbackTimelineLink}
+          variant="ghost"
+          size="sm"
           onClick={() => { onOpenTimeline(active.turn) }}
         >
           {t('rollbackTimelineOpen')}
-        </button>}
+        </Button>}
     </div>
     {alreadyRestored
       ? <p className={styles.rollbackAlready} role="status">{t('rollbackAlreadyRestored')}</p>
@@ -102,8 +106,8 @@ export function RollbackPreview({ active, t, onOpenTimeline }: {
       : null}
     <section className={styles.rollbackSection} aria-label={t('rollbackMessages')}>
       <h3>{t('rollbackMessages')}</h3>
-      {preview.messages.length === 0 ? <p>{t('rollbackNoMessages')}</p> : <ul className={styles.rollbackList}>
-        {preview.messages.map(message => {
+      {conversation.length === 0 ? <p>{t('rollbackNoMessages')}</p> : <ul className={styles.rollbackList}>
+        {conversation.map(message => {
           const role = previewMessageRole(message.type)
           const text = truncatePreviewText(message.text)
           return <li key={message.seq} className={styles.rollbackMessage}>
@@ -112,6 +116,9 @@ export function RollbackPreview({ active, t, onOpenTimeline }: {
           </li>
         })}
       </ul>}
+      {hiddenCount === 0 ? null : <p className={styles.rollbackHidden}>
+        {t('rollbackPreviewHidden', { count: hiddenCount })}
+      </p>}
     </section>
     <section className={styles.rollbackSection} aria-label={t('rollbackFiles')}>
       <h3>{t('rollbackFiles')}</h3>
@@ -141,7 +148,7 @@ export function RollbackPreview({ active, t, onOpenTimeline }: {
         </span>
       </li>)}</ul>
     </section>}
-  </MenuSurface>
+  </div>
 }
 
 export function rollbackModalCopy(

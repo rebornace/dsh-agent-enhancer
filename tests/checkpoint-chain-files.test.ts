@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chainTrackedFiles, netFileChange } from '../src/host/checkpoint/chain-files.ts'
+import { chainTrackedFiles, netFileChange, retargetTrackedFiles } from '../src/host/checkpoint/chain-files.ts'
 import type { Checkpoint, FileCheckpoint } from '../src/host/checkpoint/types.ts'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 
@@ -78,6 +78,45 @@ describe('chainTrackedFiles', () => {
       file('x', 'create', null, 'a'),
       file('x', 'delete', 'a', null),
     )).toBeNull()
+  })
+
+  it('moves files from the live restore state to the new tip', () => {
+    const current = chainTrackedFiles([
+      checkpoint(1, [file('a.ts', 'modify', 'v0', 'v1')]),
+      checkpoint(2, [file('a.ts', 'modify', 'v1', 'v2')]),
+    ], 1)
+    const later = chainTrackedFiles([
+      checkpoint(2, [file('a.ts', 'modify', 'v1', 'v2')]),
+    ], 2)
+    expect(retargetTrackedFiles(later, current)).toEqual([{
+      path: 'a.ts',
+      expectedText: 'v0',
+      targetText: 'v1',
+      change: 'modify',
+    }])
+
+    const earlier = chainTrackedFiles([
+      checkpoint(1, [file('a.ts', 'modify', 'v0', 'v1')]),
+      checkpoint(2, [file('a.ts', 'modify', 'v1', 'v2')]),
+      checkpoint(3, [file('later.txt', 'create', null, 'new')]),
+    ], 1)
+    const live = chainTrackedFiles([
+      checkpoint(2, [file('a.ts', 'modify', 'v1', 'v2')]),
+    ], 2)
+    expect(retargetTrackedFiles(earlier, live)).toEqual([
+      {
+        path: 'a.ts',
+        expectedText: 'v1',
+        targetText: 'v0',
+        change: 'modify',
+      },
+      {
+        path: 'later.txt',
+        expectedText: 'new',
+        targetText: null,
+        change: 'delete',
+      },
+    ])
   })
 
   it('drops create-then-delete paths so invalid create rows cannot block the chain', () => {

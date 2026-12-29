@@ -69,7 +69,6 @@ export class PromptSession {
       if (this.writer !== writer) return
       this.writer = null
       this.optimization.setEnabled(false)
-      this.prediction.setEnabled(false)
       this.refreshControls()
     }
   }
@@ -78,7 +77,7 @@ export class PromptSession {
     if (this.disposed) return
     this.coordinator.refreshSettings()
     this.optimization.setEnabled(this.writer !== null && this.switches.optimize())
-    this.prediction.setEnabled(this.writer !== null && this.switches.predict())
+    this.prediction.setEnabled(this.switches.predict())
     this.refreshControls()
   }
 
@@ -89,7 +88,7 @@ export class PromptSession {
     this.hasChips = hasChips
     this.coordinator.sync(input)
     this.optimization.setEnabled(this.writer !== null && this.switches.optimize())
-    this.prediction.setEnabled(this.writer !== null && this.switches.predict())
+    this.prediction.setEnabled(this.switches.predict())
     if (this.writer !== null) {
       this.optimization.sync(this.snapshot(input))
       this.prediction.sync(input, context)
@@ -109,7 +108,10 @@ export class PromptSession {
   handleKey(key: PromptKey, context: KeyContext): boolean {
     if (this.disposed) return false
     try {
-      return this.coordinator.handleKey(key, context)
+      const showing = this.coordinator.predictionSnapshot() !== null
+      const handled = this.coordinator.handleKey(key, context)
+      if (handled && key === 'escape' && showing) this.prediction.cancel()
+      return handled
     } catch (error) {
       this.optimization.handleError(error)
       return true

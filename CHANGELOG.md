@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.7.3 - 2026-12-29
+
+对齐 Desktop **0.4.1-alpha.1** 的文件保存，并把建议下一条、工作区多文件夹浏览和检查点恢复收成更接近成熟编码助手的用法。兼容范围仍是 `>=0.4.0-rc.1 <0.5.0-0`。
+
+### Fixed
+
+- **Desktop 0.4.1 保存失败：** 工作区文件写入现在带上 `{ createMode: 0o644 }`。0.4.1 拒绝省略该参数的 `writeText`；0.4.0 仍把没有 `kind` 的第三参数当作普通写入。文件编辑、工作区其他文件夹保存和 `browser_collect` 写回都走这条路径。测试：`src/host/file-edit/io.test.ts`。
+- **建议下一条显示不稳：** 生成的建议改到官方空输入框占位提示里。`Tab` 仍只填入草稿、不发送。输入后再删空、切换会话或重挂输入框，同一回合的建议会重新出现。新回合、Escape、官方菜单或关闭预测会收起它。测试：`tests/prediction-placeholder.test.tsx`、`tests/prompt-session-predict.test.ts`、`tests/predict.test.ts`。
+- **优化图标偶发变小：** 优化按钮在官方小按钮样式后加载时仍保持 16px。测试：`tests/optimize-icon-size.test.ts`。
+- **检查点撤销绕：** 每个会话只保留一个恢复点。再恢复另一轮会替换它；一次撤销结束恢复，恢复之后新做的回合保留。旧构建留下的嵌套 `previous` 也按当前恢复处理，同一次撤销清掉。文件冲突时仍可只撤销对话。测试：`tests/checkpoint-service.test.ts`、`tests/checkpoint-chain-files.test.ts`、`tests/rollback-components.test.tsx`、`tests/rollback-timeline.test.tsx`。
+
+### Changed
+
+- **工作区文件：** 打开文件编辑且工作区有多个文件夹时，**工作区文件** 把每个文件夹列成同一棵树里的并列根目录，会话目录在前；文件预览旁的目录树也一样。搜索仍覆盖会话目录。单独的「附加目录」指南入口不再出现；增删文件夹仍在官方 **编辑工作区**。测试：`tests/workspace-files-extra-roots.test.tsx`、`tests/extra-folders-official.test.ts`。
+- **宿主对齐 0.4.1-alpha.1：** 开发依赖升到 `0.4.1-alpha.1`，Cordis `4.3.1-alpha.1`。会话快照测试夹具改为 `inbox`。peer 范围不变。
+
+### Docs
+
+- README / 功能详解改为占位提示里的建议下一条，以及工作区多文件夹浏览。
+- 开发说明注明当前按 `0.4.1-alpha.1` 构建，保存带 `createMode: 0o644`。
+
 ## 0.7.2 - 2026-12-27
 
 飞书 SDK 改为按需下载，普通安装不再拉取带 postinstall 的 `protobufjs`。

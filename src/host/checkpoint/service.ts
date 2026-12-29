@@ -19,11 +19,13 @@ import {
   synthesizeCheckpoint,
   turnStartForCheckpoint,
 } from './capture.ts'
-import { chainTrackedFiles } from './chain-files.ts'
+import { chainTrackedFiles, retargetTrackedFiles } from './chain-files.ts'
+import type { FileRetarget } from './chain-files.ts'
 import { CheckpointFileError, CheckpointFiles } from './files.ts'
 import type { CheckpointFileOperations, FileConflict, RestoreDirection } from './files.ts'
 import type { CheckpointStore } from './store.ts'
 import type { Checkpoint, CheckpointGap, FileCheckpoint } from './types.ts'
+import { isWithdrawnByCut } from './cut-store.ts'
 import type { SessionCut, SessionCutStore } from './cut-store.ts'
 import { syncCutCache } from './cut-live.ts'
 export type { CheckpointGap }
@@ -69,6 +71,8 @@ export interface CheckpointMessagePreview {
   readonly seq: number
   readonly type: string
   readonly text: string
+  /** `user/message` source.kind — official chat only shows `user` as conversation. */
+  readonly sourceKind?: string
 }
 
 export interface CheckpointFilePreview {
@@ -293,7 +297,35 @@ interface CutUndoSurface {
   readonly operation: 'undo'
   readonly tipTurn: number
   readonly live: SessionCut
-  readonly restoreCut: SessionCut | null
+  /** Undo always clears the live restore. Kept null so callers cannot restack. */
+  readonly restoreCut: null
+}
+
+interface FileRestoreAnchor {
+  readonly fromAtSeq: number
+  readonly restoredAtSeq: number
+}
+
+interface FileRestorePlan {
+  readonly preview: readonly { readonly path: string, readonly change: FileCheckpoint['change'] }[]
+  readonly checkpoints: readonly FileCheckpoint[]
+  readonly direction: RestoreDirection
+  readonly retarget: readonly FileRetarget[] | null
+}
+
+/** Where tracked files currently sit after this cut or a legacy nested restore. */
+function fileAnchorOf(cut: SessionCut | null): FileRestoreAnchor | null {
+  if (cut === null) return null
+  if (cut.filesFromSeq !== undefined) {
+    return {
+      fromAtSeq: cut.filesFromSeq,
+      restoredAtSeq: cut.filesRestoredAtSeq ?? cut.restoredAtSeq,
+    }
+  }
+  if (cut.scope === 'conversation-and-files') {
+    return { fromAtSeq: cut.cutSeq, restoredAtSeq: cut.restoredAtSeq }
+  }
+  return fileAnchorOf(cut.previous)
 }
 
 interface Evaluation {
@@ -508,6 +540,18 @@ function textOf(event: SessionEvent): string {
   }
 }
 
+function previewMessageOf(event: SessionEvent): CheckpointMessagePreview {
+  const sourceKind = event.type === 'user/message' && typeof event.data.source?.kind === 'string'
+    ? event.data.source.kind
+    : undefined
+  return {
+    seq: Number(event.seq),
+    type: event.type,
+    text: textOf(event),
+    ...(sourceKind === undefined ? {} : { sourceKind }),
+  }
+}
+
 function operationOf(request: CheckpointRollbackRequest): CheckpointRollbackOperation {
   return request.operation ?? 'rollback'
 }
@@ -516,8 +560,20 @@ function scopeOf(request: CheckpointRollbackRequest): CheckpointRollbackScope {
   return request.scope ?? 'conversation-and-files'
 }
 
-function directionOf(operation: CheckpointRollbackOperation): RestoreDirection {
-  return operation === 'rollback' ? 'rollback' : 'undo'
+function emptyFilePlan(): FileRestorePlan {
+  return { preview: [], checkpoints: [], direction: 'rollback', retarget: null }
+}
+
+function planFromCheckpoints(
+  checkpoints: readonly FileCheckpoint[],
+  direction: RestoreDirection,
+): FileRestorePlan {
+  return {
+    preview: checkpoints.map(file => ({ path: file.path, change: file.change })),
+    checkpoints,
+    direction,
+    retarget: null,
+  }
 }
 
 /** Turn that owns a log seq (last turn/start at or before that seq). */
@@ -1273,14 +1329,16 @@ export class CheckpointRollbackService {
           const journalId = (this.options.createId ?? randomUUID)()
           const files = this.files(adapter, checkpoint, journalId)
           const surface = current.surface!
-          const filesToRestore = scope === 'conversation'
-            ? []
-            : this.trackedFilesForRestore(
+          const liveCut = await this.readCut(request.sessionId)
+          const filePlan = scope === 'conversation'
+            ? emptyFilePlan()
+            : this.filePlanForRestore(
               await this.options.store.list(request.sessionId),
               adapter,
               surface,
-              await this.readCut(request.sessionId),
+              liveCut,
             )
+          const filesToRestore = filePlan.retarget ?? filePlan.checkpoints
           const draftPrompt = checkpoint.prompt.trim() !== ''
             ? checkpoint.prompt
             : recoverTurnPrompt(adapter.readEvents(), request.turn)
@@ -1306,19 +1364,28 @@ export class CheckpointRollbackService {
           }
           try {
             if (surface.operation === 'rollback') {
-              const previous = await this.readCut(request.sessionId)
+              const previousAnchor = fileAnchorOf(liveCut)
+              const movedFiles = filesToRestore.length > 0
               const next: SessionCut = {
                 hideTurnsFrom: surface.turn,
                 cutSeq: surface.cutSeq,
                 restoredAtSeq: expectedSeq,
                 draftPrompt,
                 scope,
-                ...(filesToRestore.length > 0 ? { journalId } : {}),
-                previous,
+                ...(movedFiles ? { journalId } : {}),
+                ...(movedFiles
+                  ? { filesFromSeq: surface.cutSeq, filesRestoredAtSeq: expectedSeq }
+                  : previousAnchor === null
+                    ? {}
+                    : {
+                      filesFromSeq: previousAnchor.fromAtSeq,
+                      filesRestoredAtSeq: previousAnchor.restoredAtSeq,
+                    }),
+                previous: null,
               }
               await this.writeCut(request.sessionId, next)
             } else {
-              await this.writeCut(request.sessionId, surface.restoreCut)
+              await this.writeCut(request.sessionId, null)
             }
           } catch (error) {
             if (error instanceof CheckpointRollbackError) throw error
@@ -1336,10 +1403,15 @@ export class CheckpointRollbackService {
           if (filesToRestore.length > 0) {
             // Surface already committed. Abort after files moved still compensates
             // disk only — the conversation cut stays (tip already restored).
-            await files.runTransaction(filesToRestore, async () => {
+            const restoreSurface = async () => {
               if (maintenance.signal.aborted) return { appended: false, synchronized: false }
               return { appended: true, synchronized: true }
-            }, directionOf(operation))
+            }
+            if (filePlan.retarget !== null) {
+              await files.runRetargetTransaction(filePlan.retarget, restoreSurface)
+            } else {
+              await files.runTransaction(filePlan.checkpoints, restoreSurface, filePlan.direction)
+            }
           }
           return {
             sessionId: request.sessionId,
@@ -1432,9 +1504,9 @@ export class CheckpointRollbackService {
     ) ?? candidates.find(checkpoint => checkpoint.files.length > 0)
       ?? candidates[0]
       ?? null
-    // Cancelled / raced turns often have no store entry yet — synthesize a soft
-    // conversation checkpoint from the closed turn so restore stays available.
-    if (stored === null && adapter !== null && operation === 'rollback') {
+    // Cancelled / raced turns, and tips evicted by the 20-slot cap, have no store
+    // entry. Synthesize a soft conversation checkpoint so restore and undo stay available.
+    if (stored === null && adapter !== null) {
       stored = synthesizeCheckpoint({
         sessionId: request.sessionId,
         session: {
@@ -1487,16 +1559,21 @@ export class CheckpointRollbackService {
           && !isOwnReplacement(event))) {
           unavailable.push('compacted-surface')
         }
-        const withdrawn = events.filter(event => (
+        const later = events.filter(event => (
           Number(event.seq) > cut.cutSeq
           && surfaceEventTypes.has(event.type)
           && !isProtectedSystemMessage(event)
+        ))
+        // A later tip can sit entirely inside the live cut. Those messages are
+        // already hidden, but restoring that later turn still moves the tip.
+        const withdrawn = later.filter(event => (
+          liveCut === null || !isWithdrawnByCut(liveCut, Number(event.seq))
         ))
         const alreadyRestored = liveCut !== null
           && liveCut.hideTurnsFrom === stored.turn
           && liveCut.cutSeq === cut.cutSeq
           && liveCut.restoredAtSeq === Number(adapter.session.seq)
-        if (withdrawn.length === 0 || alreadyRestored) {
+        if (later.length === 0 || alreadyRestored) {
           unavailable.push('already-restored')
           surface = {
             operation,
@@ -1512,11 +1589,7 @@ export class CheckpointRollbackService {
             cutSeq: cut.cutSeq,
             alreadyRestored: false,
           }
-          messages = withdrawn.map(event => ({
-            seq: Number(event.seq),
-            type: event.type,
-            text: textOf(event),
-          }))
+          messages = withdrawn.map(previewMessageOf)
         }
       } else if (liveCut === null) {
         // No live projection cut — nothing to undo (legacy tip-only sessions stay blocked).
@@ -1537,6 +1610,9 @@ export class CheckpointRollbackService {
             },
             pluginVersion: this.options.pluginVersion,
             turn: tipTurn,
+            // Cut sits on the tip turn/start boundary; pin it so a reused turn
+            // number cannot rebuild an earlier closed turn.
+            atSeq: liveCut.cutSeq,
             events,
             createId: this.options.createId,
             now: this.options.now,
@@ -1571,7 +1647,7 @@ export class CheckpointRollbackService {
             operation,
             tipTurn,
             live: liveCut,
-            restoreCut: liveCut.previous,
+            restoreCut: null,
           }
           // Undo preview shows what the cut currently withdraws.
           messages = events
@@ -1581,21 +1657,20 @@ export class CheckpointRollbackService {
               && surfaceEventTypes.has(event.type)
               && !isProtectedSystemMessage(event)
             ))
-            .map(event => ({
-              seq: Number(event.seq),
-              type: event.type,
-              text: textOf(event),
-            }))
+            .map(previewMessageOf)
         }
       }
     }
-    const trackedFiles = stored === null || adapter === null || surface === null
-      ? []
-      : this.trackedFilesForRestore(checkpoints, adapter, surface, liveCut)
+    const filePlan = stored === null || adapter === null || surface === null
+      ? emptyFilePlan()
+      : this.filePlanForRestore(checkpoints, adapter, surface, liveCut)
     let conflicts: readonly FileConflict[] = []
     if (stored !== null && adapter !== null) {
       try {
-        conflicts = await this.files(adapter, stored, 'preview').verifyCurrent(trackedFiles, directionOf(operation))
+        const files = this.files(adapter, stored, 'preview')
+        conflicts = filePlan.retarget === null
+          ? await files.verifyCurrent(filePlan.checkpoints, filePlan.direction)
+          : await files.verifyRetarget(filePlan.retarget)
       } catch (error) {
         if (error instanceof CheckpointFileError) conflicts = error.conflicts
         else throw error
@@ -1606,7 +1681,9 @@ export class CheckpointRollbackService {
       ? (cutWindow ?? activeRollbackWindow(adapter.readEvents(), adapter.session.surface.nodes))
       : undefined
     const previewTurn = surface?.operation === 'undo' ? surface.tipTurn : request.turn
-    const undoScope = surface?.operation === 'undo' ? surface.live.scope : undefined
+    const undoScope = surface?.operation === 'undo'
+      ? (fileAnchorOf(surface.live) === null ? 'conversation' : 'conversation-and-files')
+      : undefined
     return {
       checkpoint: stored,
       adapter,
@@ -1619,7 +1696,7 @@ export class CheckpointRollbackService {
         ...(undoScope === undefined ? {} : { scope: undoScope }),
         ...(tipWindow === undefined ? {} : { tipTurn: tipWindow.tipTurn }),
         messages,
-        files: trackedFiles.map(file => ({ path: file.path, change: file.change })),
+        files: filePlan.preview,
         conflicts,
         unavailable: [...new Set(unavailable)],
       },
@@ -1628,43 +1705,52 @@ export class CheckpointRollbackService {
 
   /**
    * Tracked text files for this restore/undo.
-   * Rollback with no live cut: target turn → tip.
-   * Rollback while a later cut is live: only the gap down to that tip (already restored).
-   * Undo: reverse only the segment this tip added (down to previous tip, or open-ended).
+   * Rollback with no live file restore: target turn through the current tip,
+   * including turns continued after an earlier restore.
+   * Rollback while files are already restored: move disk from that state to the new tip.
+   * Undo: put back the files this restore episode withdrew, stopping before continuation.
    */
-  private trackedFilesForRestore(
+  private filePlanForRestore(
     checkpoints: readonly Checkpoint[],
     adapter: CheckpointServiceSession,
     surface: CutRollbackSurface | CutUndoSurface,
     liveCut: SessionCut | null,
-  ): readonly FileCheckpoint[] {
+  ): FileRestorePlan {
     const shells = undoShellRanges(adapter.readEvents())
     const real = checkpoints.filter(checkpoint => (
       checkpoint.files.length > 0 || !isUndoShellCheckpoint(checkpoint.atSeq, shells)
     ))
     if (surface.operation === 'undo') {
-      const previous = liveCut?.previous ?? null
-      return chainTrackedFiles(real, {
+      const anchor = fileAnchorOf(surface.live)
+      if (anchor === null) return emptyFilePlan()
+      // Continuation turns start at or after restoredAtSeq, so their checkpoint
+      // atSeq (turnStart.seq - 1) is at least restoredAtSeq - 1. Those files
+      // belong to work after the restore and must stay put on undo.
+      const checkpointsInRange = chainTrackedFiles(real, {
         fromTurn: surface.tipTurn,
-        fromAtSeq: surface.live.cutSeq,
-        ...(previous !== null && previous.hideTurnsFrom > surface.tipTurn
-          ? {
-            untilTurnExclusive: previous.hideTurnsFrom,
-            untilAtSeqExclusive: previous.cutSeq,
-          }
-          : {}),
+        fromAtSeq: anchor.fromAtSeq,
+        untilAtSeqExclusive: Math.max(0, anchor.restoredAtSeq - 1),
       })
+      return planFromCheckpoints(checkpointsInRange, 'undo')
     }
-    return chainTrackedFiles(real, {
+    const target = chainTrackedFiles(real, {
       fromTurn: surface.turn,
       fromAtSeq: surface.cutSeq,
-      ...(liveCut !== null && liveCut.hideTurnsFrom > surface.turn
-        ? {
-          untilTurnExclusive: liveCut.hideTurnsFrom,
-          untilAtSeqExclusive: liveCut.cutSeq,
-        }
-        : {}),
     })
+    const anchor = fileAnchorOf(liveCut)
+    if (anchor === null) return planFromCheckpoints(target, 'rollback')
+    const current = chainTrackedFiles(real, {
+      fromTurn: liveCut?.hideTurnsFrom ?? surface.turn,
+      fromAtSeq: anchor.fromAtSeq,
+      untilAtSeqExclusive: Math.max(0, anchor.restoredAtSeq - 1),
+    })
+    const retarget = retargetTrackedFiles(target, current)
+    return {
+      preview: retarget.map(file => ({ path: file.path, change: file.change })),
+      checkpoints: [],
+      direction: 'rollback',
+      retarget,
+    }
   }
 
   private effectiveScope(
@@ -1672,7 +1758,11 @@ export class CheckpointRollbackService {
     evaluation: Evaluation,
   ): CheckpointRollbackScope {
     if (operationOf(request) === 'undo') {
-      return evaluation.preview.scope ?? 'conversation-and-files'
+      const cutScope = evaluation.preview.scope ?? 'conversation'
+      // A files restore may still be undone as conversation only. Never widen a
+      // conversation-only restore into a file undo from the request.
+      if (cutScope === 'conversation' || request.scope === 'conversation') return 'conversation'
+      return cutScope
     }
     return scopeOf(request)
   }

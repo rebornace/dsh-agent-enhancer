@@ -46,7 +46,7 @@ const translations: Record<string, string> = {
   historyDescription: 'Alt+R to search sent prompts (Ctrl+R in compatible environments); ↑↓ browse stays with the official composer',
   optimizeDescription: 'Optimize the draft or selection, with one-click undo',
   predict: 'Next-prompt prediction',
-  predictDescription: 'One suggestion after a reply; Tab to accept',
+  predictDescription: 'After a reply, show one suggestion in the input; press Tab to accept',
   modelCatalogLoading: 'Loading…',
   modelCatalogError: 'Unavailable',
   modelLabel: 'Model',
@@ -497,6 +497,10 @@ function setup(
       chat = next
       view.rerender(content())
     },
+    remount: () => {
+      view.rerender(<AgentControls session={composer} t={props.t} />)
+      view.rerender(content())
+    },
     editDraft: (draft: string) => {
       input = { ...input, draft, draftRev: input.draftRev + 1 }
       root.innerHTML = `<p>${draft}</p>`
@@ -858,16 +862,19 @@ describe('AgentControls prompt optimization', () => {
 })
 
 describe('AgentOverlay post-reply prediction', () => {
-  it('requests the latest settled turn once and renders one polite gray suggestion', async () => {
-    const { generate } = setup([], async (request): Promise<AuxiliaryResult> => ({
+  it('requests the latest settled turn once and keeps the overlay free of a floating card', async () => {
+    const { generate, coordinator } = setup([], async (request): Promise<AuxiliaryResult> => ({
       requestId: request.requestId, text: '  next prompt  ', route: { provider: 'p', model: 'm' },
     }), { draft: '', chat: settledChatFixture() })
 
-    await screen.findByText('next prompt')
-    const prediction = document.querySelector('[data-agent-enhancer-prediction]')
-    expect(prediction?.getAttribute('aria-live')).toBe('polite')
-    expect(prediction?.textContent).toBe('next promptTab')
-    expect(document.querySelectorAll('[data-agent-enhancer-prediction]')).toHaveLength(1)
+    await waitFor(() => {
+      expect(coordinator.predictionSnapshot()).toBe('next prompt')
+    })
+    expect(document.querySelector('[data-agent-enhancer-prediction]')).toBeNull()
+    expect(document.querySelector('[data-agent-enhancer-overlay] kbd')).toBeNull()
+    const live = document.querySelector('[data-agent-enhancer-prediction-live]')
+    expect(live?.getAttribute('aria-live')).toBe('polite')
+    expect(live?.textContent).toBe('next prompt')
     expect(generate).toHaveBeenCalledTimes(1)
     expect(generate.mock.calls[0]?.[0]).toMatchObject({
       operation: 'predict',
@@ -875,11 +882,29 @@ describe('AgentOverlay post-reply prediction', () => {
     })
   })
 
-  it('adopts only plain Tab into the real draft and never submits', async () => {
-    const { root, generate, persists, submits } = setup([], async (request): Promise<AuxiliaryResult> => ({
+  it('keeps a generated suggestion after the overlay remounts', async () => {
+    const { generate, coordinator, remount } = setup([], async (request): Promise<AuxiliaryResult> => ({
       requestId: request.requestId, text: 'next prompt', route: { provider: 'p', model: 'm' },
     }), { draft: '', chat: settledChatFixture() })
-    await screen.findByText('next prompt')
+    await waitFor(() => {
+      expect(coordinator.predictionSnapshot()).toBe('next prompt')
+    })
+
+    remount()
+    await waitFor(() => {
+      expect(coordinator.predictionSnapshot()).toBe('next prompt')
+    })
+    expect(document.querySelector('[data-agent-enhancer-prediction-live]')?.textContent).toBe('next prompt')
+    expect(generate).toHaveBeenCalledTimes(1)
+  })
+
+  it('adopts only plain Tab into the real draft and never submits', async () => {
+    const { root, generate, persists, submits, coordinator } = setup([], async (request): Promise<AuxiliaryResult> => ({
+      requestId: request.requestId, text: 'next prompt', route: { provider: 'p', model: 'm' },
+    }), { draft: '', chat: settledChatFixture() })
+    await waitFor(() => {
+      expect(coordinator.predictionSnapshot()).toBe('next prompt')
+    })
 
     expect(fireEvent.keyDown(root, { key: 'Tab', code: 'Tab', shiftKey: true })).toBe(true)
     expect(fireEvent.keyDown(root, { key: 'Tab', code: 'Tab', isComposing: true })).toBe(true)
@@ -896,41 +921,53 @@ describe('AgentOverlay post-reply prediction', () => {
     expect(persists()).toBe(1)
     expect(submits()).toBe(0)
     expect(generate).toHaveBeenCalledTimes(1)
-    expect(document.querySelector('[data-agent-enhancer-prediction]')).toBeNull()
+    expect(coordinator.predictionSnapshot()).toBeNull()
+    expect(document.querySelector('[data-agent-enhancer-prediction-live]')).toBeNull()
   })
 
-  it('clears the suggestion on the first native input without generating following characters', async () => {
-    const { root, generate } = setup([], async (request): Promise<AuxiliaryResult> => ({
+  it('hides the suggestion while typing and restores it after the draft is cleared', async () => {
+    const { root, generate, coordinator, editDraft } = setup([], async (request): Promise<AuxiliaryResult> => ({
       requestId: request.requestId, text: 'next prompt', route: { provider: 'p', model: 'm' },
     }), { draft: '', chat: settledChatFixture() })
-    await screen.findByText('next prompt')
+    await waitFor(() => {
+      expect(coordinator.predictionSnapshot()).toBe('next prompt')
+    })
 
-    root.innerHTML = '<p>x</p>'
-    fireEvent.input(root)
+    editDraft('x')
 
     expect(root.textContent).toBe('x')
-    expect(document.querySelector('[data-agent-enhancer-prediction]')).toBeNull()
+    expect(coordinator.predictionSnapshot()).toBeNull()
+    expect(document.querySelector('[data-agent-enhancer-prediction-live]')).toBeNull()
+
+    editDraft('')
+    expect(coordinator.predictionSnapshot()).toBe('next prompt')
+    expect(document.querySelector('[data-agent-enhancer-prediction-live]')?.textContent).toBe('next prompt')
     expect(generate).toHaveBeenCalledTimes(1)
   })
 
   it('clears the suggestion when an official menu opens from the keyboard', async () => {
-    const { root } = setup([], async (request): Promise<AuxiliaryResult> => ({
+    const { root, coordinator } = setup([], async (request): Promise<AuxiliaryResult> => ({
       requestId: request.requestId, text: 'next prompt', route: { provider: 'p', model: 'm' },
     }), { draft: '', chat: settledChatFixture() })
-    await screen.findByText('next prompt')
+    await waitFor(() => {
+      expect(coordinator.predictionSnapshot()).toBe('next prompt')
+    })
     const menu = document.createElement('div')
     menu.setAttribute('role', 'menu')
     document.body.append(menu)
 
     expect(fireEvent.keyDown(root, { key: 'Tab', code: 'Tab' })).toBe(true)
-    expect(document.querySelector('[data-agent-enhancer-prediction]')).toBeNull()
+    expect(coordinator.predictionSnapshot()).toBeNull()
+    expect(document.querySelector('[data-agent-enhancer-prediction-live]')).toBeNull()
   })
 
   it.each(['menu', 'listbox'])('cancels when an unrecognized editor keydown opens an official %s afterward', async role => {
-    const { root } = setup([], async (request): Promise<AuxiliaryResult> => ({
+    const { root, coordinator } = setup([], async (request): Promise<AuxiliaryResult> => ({
       requestId: request.requestId, text: 'next prompt', route: { provider: 'p', model: 'm' },
     }), { draft: '', chat: settledChatFixture() })
-    await screen.findByText('next prompt')
+    await waitFor(() => {
+      expect(coordinator.predictionSnapshot()).toBe('next prompt')
+    })
     const menu = document.createElement('div')
     menu.setAttribute('role', role)
     root.addEventListener('keydown', event => {
@@ -940,26 +977,32 @@ describe('AgentOverlay post-reply prediction', () => {
     expect(fireEvent.keyDown(root, { key: 'm', code: 'KeyM' })).toBe(true)
     expect(screen.getByRole(role)).toBe(menu)
     await waitFor(() => {
-      expect(document.querySelector('[data-agent-enhancer-prediction]')).toBeNull()
+      expect(coordinator.predictionSnapshot()).toBeNull()
     })
+    expect(document.querySelector('[data-agent-enhancer-prediction-live]')).toBeNull()
   })
 
   it('clears gray text, suppresses later turns while disabled, and resumes after re-enable', async () => {
-    const { generate, switches, refreshInput, refreshChat } = setup([], async (request): Promise<AuxiliaryResult> => ({
+    const { generate, switches, refreshInput, refreshChat, coordinator } = setup([], async (request): Promise<AuxiliaryResult> => ({
       requestId: request.requestId, text: 'next prompt', route: { provider: 'p', model: 'm' },
     }), { draft: '', chat: settledChatFixture() })
-    await screen.findByText('next prompt')
+    await waitFor(() => {
+      expect(coordinator.predictionSnapshot()).toBe('next prompt')
+    })
 
     switches.predict = false
     refreshInput()
-    expect(document.querySelector('[data-agent-enhancer-prediction]')).toBeNull()
+    expect(coordinator.predictionSnapshot()).toBeNull()
+    expect(document.querySelector('[data-agent-enhancer-prediction-live]')).toBeNull()
     refreshChat(settledChatFixture(2))
     await Promise.resolve()
     expect(generate).toHaveBeenCalledTimes(1)
 
     switches.predict = true
     refreshInput()
-    await screen.findByText('next prompt')
+    await waitFor(() => {
+      expect(coordinator.predictionSnapshot()).toBe('next prompt')
+    })
     expect(generate).toHaveBeenCalledTimes(2)
   })
 })
@@ -1102,7 +1145,7 @@ describe('PluginSettings', () => {
     expect(screen.getByText('Toggle input helpers as needed')).toBeTruthy()
     expect(screen.getByText('Alt+R to search sent prompts (Ctrl+R in compatible environments); ↑↓ browse stays with the official composer')).toBeTruthy()
     expect(screen.getByText('Optimize the draft or selection, with one-click undo')).toBeTruthy()
-    expect(screen.getByText('One suggestion after a reply; Tab to accept')).toBeTruthy()
+    expect(screen.getByText('After a reply, show one suggestion in the input; press Tab to accept')).toBeTruthy()
     expect(screen.getByText('Select text in chat, file preview, editor, or terminal to insert a quote chip (no model call)')).toBeTruthy()
     expect(screen.getByText(translations.softPauseDescription!)).toBeTruthy()
     expect(screen.getByText(translations.runAlertsDescription!)).toBeTruthy()

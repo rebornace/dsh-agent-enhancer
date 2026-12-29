@@ -249,6 +249,108 @@ describe('CheckpointTimelinePanel', () => {
     expect(container.querySelector('[data-change="modify"]')).toBeTruthy()
   })
 
+  it('ignores a stale checkpoint list after a newer load starts', async () => {
+    let releaseFirst: ((value: {
+      sessionId: SessionId
+      activity: { turns: number, steps: number, checkpoints: number, liveCheckpoints: number }
+      turns: readonly never[]
+    }) => void) | undefined
+    const summaries = vi.fn((_request: unknown, signal?: AbortSignal) => {
+      if (summaries.mock.calls.length === 1) {
+        return new Promise<{
+          sessionId: SessionId
+          activity: { turns: number, steps: number, checkpoints: number, liveCheckpoints: number }
+          turns: readonly never[]
+        }>((resolve, reject) => {
+          releaseFirst = resolve
+          signal?.addEventListener('abort', () => {
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+          })
+        })
+      }
+      return Promise.resolve({
+        sessionId,
+        activity: { turns: 1, steps: 1, checkpoints: 1, liveCheckpoints: 1 },
+        turns: [{
+          turn: 4,
+          coverage: 'complete' as const,
+          fileCount: 0,
+          createdAt: Date.now(),
+          atSeq: 12,
+          prompt: 'fresh turn',
+          promptPreview: 'fresh turn',
+          files: [],
+          gaps: [],
+          rolledBack: false,
+          tip: false,
+        }],
+      })
+    })
+    const remote: RollbackRemote = { preview: vi.fn(), execute: vi.fn(), summaries }
+    const { rerender } = render(<CheckpointTimelinePanel
+      sessionId={sessionId}
+      remote={remote}
+      t={translate}
+      locale="en"
+    />)
+    expect(await screen.findByRole('status')).toBeTruthy()
+    const nextSession = 'session-2' as SessionId
+    rerender(<CheckpointTimelinePanel
+      sessionId={nextSession}
+      remote={remote}
+      t={translate}
+      locale="en"
+    />)
+    expect(await screen.findByRole('button', { name: /Turn 4/i })).toBeTruthy()
+    releaseFirst?.({
+      sessionId,
+      activity: { turns: 1, steps: 1, checkpoints: 1, liveCheckpoints: 1 },
+      turns: [],
+    })
+    expect(screen.queryByRole('button', { name: /Turn 4/i })).toBeTruthy()
+    expect(screen.queryByText(/No checkpoints to show/i)).toBeNull()
+  })
+
+  it('reloads checkpoint rows when the visible chat turn count changes', async () => {
+    let turns = 1
+    const summaries = vi.fn(async () => ({
+      sessionId,
+      activity: { turns, steps: turns, checkpoints: turns, liveCheckpoints: turns },
+      turns: [{
+        turn: turns,
+        coverage: 'complete' as const,
+        fileCount: 0,
+        createdAt: Date.now(),
+        atSeq: turns,
+        prompt: `prompt ${turns}`,
+        promptPreview: `prompt ${turns}`,
+        files: [],
+        gaps: [],
+        rolledBack: false,
+        tip: false,
+      }],
+    }))
+    let chatTurns = 1
+    const listeners = new Set<() => void>()
+    render(<CheckpointTimelinePanel
+      sessionId={sessionId}
+      remote={{ preview: vi.fn(), execute: vi.fn(), summaries }}
+      t={translate}
+      locale="en"
+      readChatActivity={() => ({ turns: chatTurns, steps: chatTurns })}
+      subscribeChatActivity={listener => {
+        listeners.add(listener)
+        return () => { listeners.delete(listener) }
+      }}
+    />)
+    expect(await screen.findByRole('button', { name: /Turn 1/i })).toBeTruthy()
+    turns = 2
+    chatTurns = 2
+    for (const listener of listeners) listener()
+    expect(await screen.findByRole('button', { name: /Turn 2/i })).toBeTruthy()
+    expect(summaries.mock.calls.length).toBeGreaterThan(1)
+  })
+
   it('shows empty and error states', async () => {
     const empty: RollbackRemote = {
       preview: vi.fn(),

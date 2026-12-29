@@ -368,7 +368,7 @@ it('aborts pending optimization and hides the button on a real form notification
   expect(screen.queryByRole('button')).toBeNull()
 })
 
-it('registers user node replacement only while enabled and cleans up on unload', async () => {
+it('registers user message actions only while enabled and cleans up on unload', async () => {
   const ctx = new Context()
   contexts.push(ctx)
   const listeners = new Set<() => void>()
@@ -427,7 +427,7 @@ it('registers user node replacement only while enabled and cleans up on unload',
   await vi.waitFor(() => {
     expect(registrations.some(entry => entry.name === 'conversation.input.right')).toBe(true)
   })
-  expect(registrations.filter(entry => entry.name === 'conversation.chat.node' && entry.key === 'user')).toHaveLength(0)
+  expect(registrations.filter(entry => entry.name === 'conversation.chat.user-actions' && entry.id === 'agent-enhancer-user-actions')).toHaveLength(0)
   expect(registrations.filter(entry => entry.name === 'conversation.chat.turnTail')).toHaveLength(0)
   expect(registrations.filter(entry => entry.id === 'agent-enhancer-rollback')).toHaveLength(0)
 
@@ -436,7 +436,7 @@ it('registers user node replacement only while enabled and cleans up on unload',
     for (const listener of listeners) listener()
   })
   await vi.waitFor(() => {
-    expect(registrations.filter(entry => entry.name === 'conversation.chat.node' && entry.key === 'user')).toHaveLength(1)
+    expect(registrations.filter(entry => entry.name === 'conversation.chat.user-actions' && entry.id === 'agent-enhancer-user-actions')).toHaveLength(1)
   })
   expect(registrations.find(entry => entry.registrant === 'agent-enhancer-user')).toBeDefined()
   expect(registrations.find(entry => entry.id === 'agent-enhancer-rollback')).toMatchObject({
@@ -447,7 +447,7 @@ it('registers user node replacement only while enabled and cleans up on unload',
     value = { rollbackEnabled: false, softPauseEnabled: false }
     for (const listener of listeners) listener()
   })
-  expect(registrations.filter(entry => entry.name === 'conversation.chat.node' && entry.key === 'user')).toHaveLength(0)
+  expect(registrations.filter(entry => entry.name === 'conversation.chat.user-actions' && entry.id === 'agent-enhancer-user-actions')).toHaveLength(0)
   expect(registrations.filter(entry => entry.id === 'agent-enhancer-rollback')).toHaveLength(0)
 
   act(() => {
@@ -455,7 +455,7 @@ it('registers user node replacement only while enabled and cleans up on unload',
     for (const listener of listeners) listener()
   })
   await vi.waitFor(() => {
-    expect(registrations.filter(entry => entry.name === 'conversation.chat.node' && entry.key === 'user')).toHaveLength(1)
+    expect(registrations.filter(entry => entry.name === 'conversation.chat.user-actions' && entry.id === 'agent-enhancer-user-actions')).toHaveLength(1)
   })
   expect(registrations.filter(entry => entry.id === 'agent-enhancer-rollback')).toHaveLength(0)
 
@@ -464,11 +464,11 @@ it('registers user node replacement only while enabled and cleans up on unload',
     for (const listener of listeners) listener()
   })
   await vi.waitFor(() => {
-    expect(registrations.filter(entry => entry.name === 'conversation.chat.node' && entry.key === 'user')).toHaveLength(1)
+    expect(registrations.filter(entry => entry.name === 'conversation.chat.user-actions' && entry.id === 'agent-enhancer-user-actions')).toHaveLength(1)
   })
 
   await fiber.dispose()
-  expect(registrations.filter(entry => entry.name === 'conversation.chat.node' && entry.key === 'user')).toHaveLength(0)
+  expect(registrations.filter(entry => entry.name === 'conversation.chat.user-actions' && entry.id === 'agent-enhancer-user-actions')).toHaveLength(0)
   expect(registrations.filter(entry => entry.id === 'agent-enhancer-rollback')).toHaveLength(0)
 })
 
@@ -487,6 +487,7 @@ it('aborts in-flight rollback preview when rollback is disabled or session reten
   interface Entry {
     readonly name: string
     readonly key?: string
+    readonly id?: string
     readonly registrant?: string
   }
   const registrations: Entry[] = []
@@ -527,7 +528,7 @@ it('aborts in-flight rollback preview when rollback is disabled or session reten
     inject: (_key: string, registerEntry: () => () => void) => registerEntry(),
     register: (options: Entry, component?: (props: { sessionId: SessionId }) => ReturnType<typeof createElement>) => {
       registrations.push(options)
-      if (options.name === 'conversation.chat.node' && options.key === 'user') {
+      if (options.name === 'conversation.chat.user-actions' && options.id === 'agent-enhancer-user-actions') {
         userNodeSlot = component
       }
       return () => {
@@ -552,7 +553,7 @@ it('aborts in-flight rollback preview when rollback is disabled or session reten
     for (const listener of listeners) listener()
   })
   await vi.waitFor(() => {
-    expect(registrations.filter(entry => entry.name === 'conversation.chat.node' && entry.key === 'user')).toHaveLength(1)
+    expect(registrations.filter(entry => entry.name === 'conversation.chat.user-actions' && entry.id === 'agent-enhancer-user-actions')).toHaveLength(1)
     expect(userNodeSlot).toBeDefined()
   })
 
@@ -570,7 +571,7 @@ it('aborts in-flight rollback preview when rollback is disabled or session reten
     for (const listener of listeners) listener()
   })
   await vi.waitFor(() => {
-    expect(registrations.filter(entry => entry.name === 'conversation.chat.node' && entry.key === 'user')).toHaveLength(1)
+    expect(registrations.filter(entry => entry.name === 'conversation.chat.user-actions' && entry.id === 'agent-enhancer-user-actions')).toHaveLength(1)
   })
   act(() => { rollback().open(2) })
   expect(previewSignals).toHaveLength(2)

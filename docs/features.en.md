@@ -10,7 +10,7 @@ Every capability lives inside the official DeepSeek Harness Desktop chat and set
 
 - `Alt+R` searches input history (`↑↓` browsing stays official).
 - **Optimize** on the right rewrites the current input and can be undone.
-- After a reply, `Tab` accepts **Suggest next**.
+- After a reply, **Suggest next** appears in the input placeholder; `Tab` accepts it. Clearing the draft after typing shows the same suggestion again.
 - Select text in preview, editor or terminal and choose **Quote text**; chat text uses the official quote.
 - **Limits:** quote does not call a model; streaming replies and HTML / PDF / Excel previews are not quote sources yet. Covers preview, editor and terminal; the official chat quote stays in place.
 
@@ -52,8 +52,8 @@ On by default.
 
 ## Checkpoint restore
 
-- In a message bubble or the timeline choose **Restore to here** (optionally include tracked text files) → preview → confirm. Timeline dates follow the recorded turn start, including conversation-only rows filled in later.
-- Use **+** or `/` and choose **Undo restore**.
+- In a message bubble or the timeline choose **Restore to here** (optionally include tracked text files) → preview → confirm. A session has one restore point; restoring another turn replaces it, including a turn the current restore already withdrew. The preview lists the user and assistant conversation that will be withdrawn, plus tracked files; runtime injections, empty replies, tool rows and system rows are counted, not dumped. Timeline dates follow the recorded turn start, including conversation-only rows filled in later.
+- Use **+** or `/` and choose **Undo restore**. One undo ends the restore and brings the conversation back. Turns and files created after the restore stay. If tracked files conflict, undo can still bring back the conversation only.
 - **Limits:** covers conversation and tracked text files only; never processes, terminals, untracked files or binaries.
 
 Previews:
@@ -65,7 +65,7 @@ Previews:
 
 ## Workspace, file editing, skills & sessions
 
-- **File editing:** **Edit** in preview (Monaco: line numbers, find in file, copy, wrap, and the same language name as official preview); the guide capsule offers **Extra folders**. Extra folders browse and save the official workspace folders other than the session directory, still under the current session permission, including on a blank session that has not started its first turn; add or remove folders in **Edit workspace**.
+- **File editing:** **Edit** in preview (Monaco: line numbers, find in file, copy, wrap, and the same language name as official preview). With file editing on, a workspace that has more than one folder lists every folder as a sibling root in **Workspace files**, session directory first, including the tree beside a file preview. Search covers the session directory. Add or remove folders in **Edit workspace**. Saves stay under the current session permission, including on a blank session that has not started its first turn.
 - **Skills:** a top-level left-nav entry under Plugins (list / Add dialog / detail, matching the official Plugins page). Install from GitHub or Zip into `~/.agents/skills`, `~/.dsh/skills` or the project directory; invoke with `/`.
 - **MCP connectors:** not part of this plugin — use Desktop **Plugins → Connectors**.
 - **Move to workspace:** session ⋯ → **Move to workspace** accepts sessions that are not running (unload from memory first if needed). Busy or stuck sessions must be closed first. A true move keeps history and Session ID, switches the session onto the target workspace environment, and later tools run in the new workspace folder and its extra folders.
@@ -75,7 +75,6 @@ Previews:
 
 <a href="./images/skills-mcp-left-nav.png"><img src="./images/thumbs/skills-mcp-left-nav.png" alt="Skills" width="56" height="56" /></a>
 <a href="./images/file-edit-toolbar.png"><img src="./images/thumbs/file-edit-toolbar.png" alt="Edit" width="56" height="56" /></a>
-<a href="./images/extra-folders.png"><img src="./images/thumbs/extra-folders.png" alt="Extra folders" width="56" height="56" /></a>
 <a href="./images/session-move.png"><img src="./images/thumbs/session-move.png" alt="Move to workspace" width="56" height="56" /></a>
 <a href="./images/session-delete.png"><img src="./images/thumbs/session-delete.png" alt="Delete session" width="56" height="56" /></a>
 
@@ -117,7 +116,7 @@ The **Agent Enhancer** settings page contains:
 
 Feature toggles:
 
-- On by default: `history`, `optimize`, `predict`, `quote`, `rollback`, `softPause`, `runAlerts`, `toolAlive`, `clearApproval`, `contextInspect`, `usage`, `sessionDelete`, `sessionMove`, `fileEdit` (includes Extra folders), `instructionsSkills`, `webChatBridge`.
+- On by default: `history`, `optimize`, `predict`, `quote`, `rollback`, `softPause`, `runAlerts`, `toolAlive`, `clearApproval`, `contextInspect`, `usage`, `sessionDelete`, `sessionMove`, `fileEdit` (includes the workspace’s other folders), `instructionsSkills`, `webChatBridge`.
 - Off by default: `browserAgent` (Mac: `auto` / `chrome` / `safari`; Windows: `auto` / `chrome` / `edge`; Linux: `auto` / `chrome`).
 - On by default but inert until paired: `remoteControl` (one-shot 6-digit bind codes valid for 10 minutes; controls existing sessions only).
 
@@ -132,6 +131,6 @@ Feature toggles:
   - Run notifications use the system notification center; if that fails, a toast appears after you return.
   - Context usage and token usage are estimates / summaries, not invoices.
   - Checkpoint restore never covers processes, terminals, untracked files or binaries.
-  - Extra folders only browse official workspace folders; add or remove them in Edit workspace. Writable scope for those folders is the official workspace environment. MCP connectors are managed by the official Plugins page.
+  - The folders listed in Workspace files come from the official workspace environment, and writable scope follows that environment. MCP connectors are managed by the official Plugins page.
   - Move to workspace unloads an idle session before rewriting the log, and the sidebar title stays; deleted sessions cannot be recovered.
   - Detailed browser and remote limits live in their dedicated guides.

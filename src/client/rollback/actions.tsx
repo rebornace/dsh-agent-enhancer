@@ -57,8 +57,7 @@ export function RollbackMessageActions(props: RollbackMessageActionsProps) {
         type="button"
         className={styles.userMessageAction}
         aria-label={entryTooltip}
-        title={entryTooltip}
-        disabled={actionDisabled}
+        aria-disabled={actionDisabled || undefined}
         data-unavailable={actionDisabled || undefined}
         data-coverage={primary === 'restore' && affordance !== 'unknown' ? affordance : undefined}
         data-action={primary}
@@ -79,7 +78,6 @@ export function RollbackMessageActions(props: RollbackMessageActionsProps) {
         type="button"
         className={styles.userMessageAction}
         aria-label={timelineLabel}
-        title={timelineLabel}
         onClick={() => { props.onOpenTimeline?.(turn.turn) }}
       >
         <TimelineIcon />

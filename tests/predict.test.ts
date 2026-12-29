@@ -207,8 +207,6 @@ describe('PredictionController', () => {
   })
 
   it.each([
-    ['typed input', { draft: 'typed', draftRev: 2 }, [exchange]],
-    ['a draft revision', { draftRev: 2 }, [exchange]],
     ['turn start', { running: true }, [exchange]],
     ['a new turn', { running: true }, [{ ...exchange, turn: 2 }]],
     ['a session switch', { sessionId: session('b'), draft: 'typed' }, [exchange]],
@@ -230,6 +228,27 @@ describe('PredictionController', () => {
     expect(h.coordinator.predictionSnapshot()).toBeNull()
   })
 
+  it('keeps an in-flight request across a draft edit and shows it on the cleared draft', async () => {
+    const pending = deferred<AuxiliaryResult>()
+    let signal!: AbortSignal
+    const h = harness({ generate: (_request, requestSignal) => {
+      signal = requestSignal
+      return pending.promise
+    } })
+    h.sync()
+    h.setInput({ ...h.input(), draft: 'typed', draftRev: 2 })
+    h.sync()
+
+    expect(signal.aborted).toBe(false)
+    pending.resolve({ requestId: h.generate.mock.calls[0]![0].requestId, text: 'next prompt', route: { provider: 'p', model: 'm' } })
+    await flush()
+    expect(h.coordinator.predictionSnapshot()).toBeNull()
+
+    h.setInput({ ...h.input(), draft: '', draftRev: 3 })
+    h.sync()
+    expect(h.coordinator.predictionSnapshot()).toBe('next prompt')
+  })
+
   it.each(['module', 'menu', 'dispose'] as const)('aborts and drops a late result on %s', async close => {
     const pending = deferred<AuxiliaryResult>()
     let signal!: AbortSignal
@@ -249,7 +268,7 @@ describe('PredictionController', () => {
     expect(h.coordinator.predictionSnapshot()).toBeNull()
   })
 
-  it('clears a visible suggestion on input, menu cancellation, and module disable', async () => {
+  it('hides a suggestion while the draft is non-empty and restores it after the draft is cleared', async () => {
     const h = harness()
     h.sync()
     await flush()
@@ -260,13 +279,43 @@ describe('PredictionController', () => {
     expect(h.coordinator.predictionSnapshot()).toBeNull()
 
     h.setInput({ ...h.input(), draft: '', draftRev: 3 })
-    h.setContext([{ ...exchange, turn: 2 }])
     h.sync()
+    expect(h.coordinator.predictionSnapshot()).toBe('next prompt')
+    expect(h.generate).toHaveBeenCalledTimes(1)
+    expect(h.coordinator.handleKey('tab', key)).toBe(true)
+    expect(h.drafts).toEqual([{ text: 'next prompt', caret: 11 }])
+  })
+
+  it('shows a suggestion that finished while the draft was non-empty once the draft is cleared', async () => {
+    const pending = deferred<AuxiliaryResult>()
+    const h = harness({ generate: () => pending.promise })
+    h.sync()
+    h.setInput({ ...h.input(), draft: 'x', draftRev: 2 })
+    h.sync()
+
+    pending.resolve({ requestId: h.generate.mock.calls[0]![0].requestId, text: 'next prompt', route: { provider: 'p', model: 'm' } })
     await flush()
-    h.controller.cancel()
     expect(h.coordinator.predictionSnapshot()).toBeNull()
 
-    h.setContext([{ ...exchange, turn: 3 }])
+    h.setInput({ ...h.input(), draft: '', draftRev: 3 })
+    h.sync()
+    expect(h.coordinator.predictionSnapshot()).toBe('next prompt')
+    expect(h.generate).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears a visible suggestion on menu cancellation and module disable', async () => {
+    const h = harness()
+    h.sync()
+    await flush()
+    expect(h.coordinator.predictionSnapshot()).toBe('next prompt')
+
+    h.controller.cancel()
+    expect(h.coordinator.predictionSnapshot()).toBeNull()
+    h.setInput({ ...h.input(), draft: '', draftRev: 2 })
+    h.sync()
+    expect(h.coordinator.predictionSnapshot()).toBeNull()
+
+    h.setContext([{ ...exchange, turn: 2 }])
     h.sync()
     await flush()
     h.controller.setEnabled(false)

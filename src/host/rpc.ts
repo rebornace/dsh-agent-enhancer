@@ -2514,6 +2514,7 @@ const checkpointMessageSchema = z.strictObject({
   seq: z.number().int().nonnegative(),
   type: z.string(),
   text: z.string(),
+  sourceKind: z.string().optional(),
 })
 const checkpointFileSchema = z.strictObject({
   path: z.string(),

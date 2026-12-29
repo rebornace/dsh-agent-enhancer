@@ -8,7 +8,9 @@ import {
   normalizeRootPath,
 } from './paths.ts'
 import type { ExtraFoldersStore } from './store.ts'
+import { pickDirectoryNow } from './pick.ts'
 import {
+  EXTRA_FOLDERS_MAX_ROOTS,
   ExtraFoldersError,
   type AddExtraFolderRequest,
   type ExtraFolderEntry,
@@ -22,7 +24,15 @@ import {
   type RemoveExtraFolderRequest,
 } from './types.ts'
 
-const OFFICIAL_FOLDER_EDIT = 'Add or remove folders in Edit workspace; extra folders follow the official workspace directories'
+interface EnvironmentResource {
+  readonly kind: 'dir'
+  readonly path: string
+}
+
+interface OfficialWorkspace {
+  readonly defaultEnvironmentId: string
+  readonly resources: readonly EnvironmentResource[]
+}
 
 interface SessionHeader {
   readonly cwd?: string
@@ -92,17 +102,73 @@ function directoryPathsOf(environment: unknown): string[] {
   return paths
 }
 
+function registryOf(ctx: Context): {
+  list?: () => ReadonlyArray<{
+    readonly defaultEnvironmentId?: string
+    readonly sessionIds?: readonly string[]
+  }>
+  environments?: {
+    get?: (id: string) => unknown
+    setResources?: (id: string, resources: readonly EnvironmentResource[]) => Promise<unknown>
+  }
+} | undefined {
+  return serviceOf(ctx, 'workspaceRegistry') as ReturnType<typeof registryOf>
+}
+
+function environmentResources(environment: unknown): EnvironmentResource[] {
+  if (environment === null || typeof environment !== 'object') return []
+  const resources = (environment as { resources?: unknown }).resources
+  if (!Array.isArray(resources)) return []
+  const rows: EnvironmentResource[] = []
+  for (const resource of resources) {
+    if (resource === null || typeof resource !== 'object') continue
+    const row = resource as { kind?: unknown, path?: unknown }
+    if (row.kind !== undefined && row.kind !== 'dir') continue
+    if (typeof row.path !== 'string' || row.path.trim() === '') continue
+    rows.push({ kind: 'dir', path: row.path })
+  }
+  return rows
+}
+
+function officialWorkspace(ctx: Context, sessionId: SessionId): OfficialWorkspace {
+  const registry = registryOf(ctx)
+  if (registry === undefined || typeof registry.list !== 'function') {
+    throw new ExtraFoldersError('FILE_EDIT_FAILED', 'Workspace folders are unavailable')
+  }
+  const workspace = registry.list().find(row => row.sessionIds?.includes(sessionId) === true)
+  const environmentId = workspace?.defaultEnvironmentId
+  if (typeof environmentId !== 'string' || environmentId.trim() === '') {
+    throw new ExtraFoldersError('SESSION_CHANGED', 'Session workspace is unavailable')
+  }
+  const resources = environmentResources(registry.environments?.get?.(environmentId))
+  if (resources.length === 0) {
+    throw new ExtraFoldersError('FILE_EDIT_FAILED', 'Workspace folders are unavailable')
+  }
+  return { defaultEnvironmentId: environmentId, resources }
+}
+
+async function writeOfficialResources(
+  ctx: Context,
+  environmentId: string,
+  resources: readonly EnvironmentResource[],
+): Promise<void> {
+  const setResources = registryOf(ctx)?.environments?.setResources
+  if (typeof setResources !== 'function') {
+    throw new ExtraFoldersError('FILE_EDIT_FAILED', 'Workspace folders are unavailable')
+  }
+  try {
+    await setResources(environmentId, resources)
+  } catch (error) {
+    throw new ExtraFoldersError(
+      'FILE_DENIED',
+      error instanceof Error ? error.message : 'Cannot update workspace folders',
+    )
+  }
+}
+
 /** Official workspace folders other than the session directory and folders inside it. */
 export function officialExtraRoots(ctx: Context, sessionId: SessionId, primaryCwd: string): readonly string[] {
-  const registry = serviceOf(ctx, 'workspaceRegistry') as {
-    list?: () => ReadonlyArray<{
-      readonly defaultEnvironmentId?: string
-      readonly sessionIds?: readonly string[]
-    }>
-    environments?: {
-      get?: (id: string) => unknown
-    }
-  } | undefined
+  const registry = registryOf(ctx)
   if (registry === undefined || typeof registry.list !== 'function') return []
   const workspace = registry.list().find(row => row.sessionIds?.includes(sessionId) === true)
   const environmentId = workspace?.defaultEnvironmentId
@@ -124,8 +190,41 @@ function extraRootsOf(ctx: Context, sessionId: SessionId, primaryCwd: string): E
   }))
 }
 
-function refusePluginFolderEdit(): never {
-  throw new ExtraFoldersError('FILE_DENIED', OFFICIAL_FOLDER_EDIT)
+async function attachOfficialRoot(options: {
+  readonly ctx: Context
+  readonly sessionId: SessionId
+  readonly primaryCwd: string
+  readonly absolute: string
+  readonly title?: string
+}): Promise<ListExtraFoldersResult> {
+  const absolute = options.absolute
+  await assertDirectory(absolute)
+  if (samePath(absolute, options.primaryCwd) || isInsideRoot(options.primaryCwd, absolute)) {
+    throw new ExtraFoldersError(
+      'FILE_DENIED',
+      'Folder is already inside the session workspace root',
+    )
+  }
+  const workspace = officialWorkspace(options.ctx, options.sessionId)
+  if (workspace.resources.some(resource => samePath(resource.path, absolute))) {
+    throw new ExtraFoldersError('FILE_DENIED', 'Folder is already attached')
+  }
+  const extras = officialExtraRoots(options.ctx, options.sessionId, options.primaryCwd)
+  if (extras.length >= EXTRA_FOLDERS_MAX_ROOTS) {
+    throw new ExtraFoldersError(
+      'FILE_DENIED',
+      `At most ${EXTRA_FOLDERS_MAX_ROOTS} extra folders are allowed`,
+    )
+  }
+  await writeOfficialResources(options.ctx, workspace.defaultEnvironmentId, [
+    ...workspace.resources,
+    { kind: 'dir', path: absolute },
+  ])
+  return {
+    primaryCwd: options.primaryCwd,
+    primaryTitle: titleOf(options.primaryCwd),
+    roots: extraRootsOf(options.ctx, options.sessionId, options.primaryCwd),
+  }
 }
 
 async function assertDirectory(absolutePath: string): Promise<void> {
@@ -172,18 +271,62 @@ export async function addExtraFolderNow(options: {
   readonly signal: AbortSignal
 }): Promise<ListExtraFoldersResult> {
   options.signal.throwIfAborted()
-  refusePluginFolderEdit()
+  const agent = agentOf(options.ctx, options.request.sessionId)
+  const primaryCwd = sessionCwd(agent.session)
+  let absolute: string
+  try {
+    absolute = normalizeRootPath(options.request.path)
+  } catch (error) {
+    throw new ExtraFoldersError(
+      'FILE_DENIED',
+      error instanceof Error ? error.message : 'Invalid path',
+    )
+  }
+  return attachOfficialRoot({
+    ctx: options.ctx,
+    sessionId: options.request.sessionId,
+    primaryCwd,
+    absolute,
+    title: options.request.title,
+  })
 }
 
-/** Folder membership is owned by the official workspace editor. */
+/** Open the OS folder dialog and add the picked folder to the official workspace. */
 export async function pickExtraFolderNow(options: {
   readonly ctx: Context
   readonly store: ExtraFoldersStore
   readonly request: PickExtraFolderRequest
   readonly signal: AbortSignal
+  readonly pickDirectory?: (signal: AbortSignal) => Promise<{ readonly path: string | null }>
 }): Promise<PickExtraFolderResult> {
   options.signal.throwIfAborted()
-  refusePluginFolderEdit()
+  const agent = agentOf(options.ctx, options.request.sessionId)
+  const primaryCwd = sessionCwd(agent.session)
+  const current = extraRootsOf(options.ctx, options.request.sessionId, primaryCwd)
+  const picked = await (options.pickDirectory ?? pickDirectoryNow)(options.signal)
+  if (picked.path === null) {
+    return {
+      path: null,
+      primaryCwd,
+      primaryTitle: titleOf(primaryCwd),
+      roots: current,
+      added: false,
+    }
+  }
+  const absolute = normalizeRootPath(picked.path)
+  const saved = await attachOfficialRoot({
+    ctx: options.ctx,
+    sessionId: options.request.sessionId,
+    primaryCwd,
+    absolute,
+  })
+  return {
+    path: absolute,
+    primaryCwd: saved.primaryCwd,
+    primaryTitle: saved.primaryTitle,
+    roots: saved.roots,
+    added: true,
+  }
 }
 
 export async function removeExtraFolderNow(options: {
@@ -193,7 +336,33 @@ export async function removeExtraFolderNow(options: {
   readonly signal: AbortSignal
 }): Promise<ListExtraFoldersResult> {
   options.signal.throwIfAborted()
-  refusePluginFolderEdit()
+  const agent = agentOf(options.ctx, options.request.sessionId)
+  const primaryCwd = sessionCwd(agent.session)
+  let absolute: string
+  try {
+    absolute = normalizeRootPath(options.request.path)
+  } catch (error) {
+    throw new ExtraFoldersError(
+      'FILE_DENIED',
+      error instanceof Error ? error.message : 'Invalid path',
+    )
+  }
+  if (samePath(absolute, primaryCwd)) {
+    throw new ExtraFoldersError('FILE_DENIED', 'The session directory stays in the workspace')
+  }
+  const workspace = officialWorkspace(options.ctx, options.request.sessionId)
+  const next = workspace.resources.filter((resource, index) => (
+    index === 0 || !samePath(resource.path, absolute)
+  ))
+  if (next.length === workspace.resources.length) {
+    throw new ExtraFoldersError('FILE_NOT_FOUND', 'Attached folder not found')
+  }
+  await writeOfficialResources(options.ctx, workspace.defaultEnvironmentId, next)
+  return {
+    primaryCwd,
+    primaryTitle: titleOf(primaryCwd),
+    roots: extraRootsOf(options.ctx, options.request.sessionId, primaryCwd),
+  }
 }
 
 function relativeUnderRoot(rootPath: string, relativePath: string | undefined): string {

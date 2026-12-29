@@ -2,12 +2,21 @@
   position: relative;
 }
 
-.toolbarIcon {
+/* Beat the official small Button padding (0 10px). That rule has the same
+   single-class weight, so whichever stylesheet loads last wins; when it wins,
+   the 28px button leaves 8px for the icon and the spark shrinks. */
+button.toolbarIcon {
   box-sizing: border-box;
   flex-shrink: 0;
   width: 28px;
   height: 28px;
   padding: 0;
+}
+
+button.toolbarIcon > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
 }
 
 .toolbarStatus {
@@ -367,26 +376,16 @@
   padding-top: 12px;
 }
 
-.prediction {
+.predictionLive {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(100% + 8px);
-  box-sizing: border-box;
-  width: auto;
-  max-width: none;
-  padding: 8px 12px;
-  color: var(--dsw-alias-label-secondary);
-  font: var(--dsw-font-s-14);
-  white-space: pre-wrap;
-  pointer-events: none;
-  user-select: none;
-  background: var(--dsw-alias-bg-layer-2);
-  border-radius: var(--dsw-radius-sm);
-}
-
-.prediction kbd {
-  margin-left: 8px;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+  white-space: nowrap;
 }
 
 .historyDialog {
@@ -464,8 +463,8 @@
    Double class beats primitives Modal `.dialog { width: min(380px) }` load-order races
    so the three Chinese footer labels keep one line. */
 .rollbackDialog.rollbackDialog {
-  width: min(720px, calc(100vw - 48px));
-  max-width: min(720px, calc(100vw - 48px));
+  width: min(560px, calc(100vw - 48px));
+  max-width: min(560px, calc(100vw - 48px));
   max-height: 100%;
   min-height: 0;
 }
@@ -486,19 +485,17 @@
   width: 100%;
 }
 
-.rollbackFooterButton {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
 .rollbackPreview {
   display: grid;
-  gap: 20px;
-  box-sizing: border-box;
-  max-width: 72ch;
-  padding: 16px;
+  gap: 16px;
+  min-width: 0;
   color: var(--dsw-alias-label-primary);
   font: var(--dsw-font-s-14);
+}
+
+.rollbackHidden {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
 }
 
 .rollbackSummaryRow {
@@ -521,24 +518,8 @@
   color: var(--dsw-alias-label-primary);
   font: inherit;
   line-height: 1.45;
-  background: var(--dsw-alias-interactive-bg-hover, color-mix(in srgb, var(--dsw-alias-label-secondary) 12%, transparent));
-  border-radius: 6px;
-}
-
-.rollbackTimelineLink {
-  margin: 0;
-  padding: 0;
-  color: var(--dsw-alias-label-secondary);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
-
-.rollbackTimelineLink:hover {
-  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+  border-radius: var(--dsw-radius-sm);
 }
 
 .timelineRightPane {
@@ -547,9 +528,10 @@
   min-height: 0;
   height: 100%;
   overflow: auto;
-  padding: 12px 14px 20px;
+  padding: 8px 8px 16px;
   color: var(--dsw-alias-label-primary);
-  font: var(--dsw-font-s-14);
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: 1.5;
 }
 
 .timelinePanel {
@@ -642,7 +624,7 @@
 }
 
 .timelineStatOut[data-active] {
-  color: color-mix(in srgb, #9a3412 55%, var(--dsw-alias-label-primary, #0f172a));
+  color: var(--dsw-alias-state-warn-label);
 }
 
 .timelineLead,
@@ -703,26 +685,27 @@
 
 .timelineList {
   display: grid;
-  gap: 2px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .timelineItem {
-  --timeline-accent: color-mix(in srgb, #0f766e 55%, var(--dsw-alias-label-tertiary, #94a3b8));
   min-width: 0;
   overflow: hidden;
-  border-radius: var(--dsw-radius-sm);
+  border-radius: var(--dsw-radius-md);
   background: transparent;
-  box-shadow: inset 3px 0 0 var(--timeline-accent);
-  transition: opacity 120ms ease, background-color 120ms ease;
+}
+
+@media (hover: hover) {
+  .timelineItem:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
 }
 
 .timelineItem[data-context-excluded] {
-  --timeline-accent: color-mix(in srgb, #9a3412 50%, var(--dsw-alias-label-tertiary, #94a3b8));
   opacity: 0.72;
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, #fff) 35%, transparent);
 }
 
 .timelineItem[data-context-excluded] .timelinePromptPreview {
@@ -754,32 +737,17 @@
 .timelineTipBadge,
 .timelineRolledBackBadge {
   margin-left: 6px;
-  padding: 1px 7px;
-  font-size: 0.82em;
-  font-weight: 700;
-  line-height: 1.35;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
   white-space: nowrap;
-  border-radius: 999px;
 }
 
-.timelineTipBadge {
-  color: color-mix(in srgb, #0f766e 70%, var(--dsw-alias-label-primary, #0f172a));
-  background: color-mix(in srgb, #14b8a6 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #0f766e 28%, transparent);
-}
-
-.timelineRolledBackBadge {
-  color: color-mix(in srgb, #be123c 70%, var(--dsw-alias-label-primary, #0f172a));
-  background: color-mix(in srgb, #fb7185 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #e11d48 28%, transparent);
-}
-
-.timelineItem[data-tip] {
-  --timeline-accent: color-mix(in srgb, #0f766e 70%, var(--dsw-alias-label-tertiary, #94a3b8));
-}
-
-.timelineItem[data-selected] {
-  background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.06)) 55%, transparent);
+.timelineItem[data-selected],
+.timelineItem[data-tip],
+.timelineItem[data-expanded] {
+  background: var(--dsw-alias-interactive-bg-active);
 }
 
 .timelineRow {
@@ -789,17 +757,13 @@
   align-items: baseline;
   width: 100%;
   margin: 0;
-  padding: 8px 4px 8px 10px;
+  padding: 5px 10px;
   color: inherit;
   text-align: start;
   background: transparent;
   border: 0;
+  border-radius: var(--dsw-radius-md);
   cursor: pointer;
-}
-
-.timelineRow:hover,
-.timelineItem[data-expanded] .timelineRow {
-  background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.06)) 70%, transparent);
 }
 
 .timelineSwitch {
@@ -810,52 +774,21 @@
 
 .timelineTurn {
   flex: none;
-  font-weight: 650;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.timelineRolledBack {
-  padding: 1px 7px;
-  color: color-mix(in srgb, #be123c 70%, var(--dsw-alias-label-primary, #0f172a));
-  font-size: 0.82em;
-  font-weight: 700;
-  line-height: 1.35;
-  white-space: nowrap;
-  border-radius: 999px;
-  background: color-mix(in srgb, #fb7185 16%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #e11d48 28%, transparent);
-}
-
-.timelineCoverage {
-  max-width: 100%;
-  padding: 2px 8px;
-  overflow: hidden;
-  color: inherit;
-  font-size: 0.88em;
-  font-weight: 600;
-  line-height: 1.35;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--timeline-accent) 18%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--timeline-accent) 35%, transparent);
-}
-
-.timelineCoverage[data-coverage='files'] {
-  color: color-mix(in srgb, #0f766e 70%, var(--dsw-alias-label-primary, #0f172a));
-}
-
-.timelineCoverage[data-coverage='partial'] {
-  color: color-mix(in srgb, #b45309 72%, var(--dsw-alias-label-primary, #0f172a));
-}
-
-.timelineCoverage[data-coverage='conversation'] {
-  color: color-mix(in srgb, #334155 65%, var(--dsw-alias-label-primary, #0f172a));
-}
-
+.timelineRolledBack,
+.timelineCoverage,
+.timelineCoverage[data-coverage='files'],
+.timelineCoverage[data-coverage='partial'],
+.timelineCoverage[data-coverage='conversation'],
 .timelineCoverage[data-coverage='unknown'] {
   color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
 }
 
 .timelineMeta,
@@ -867,6 +800,7 @@
 
 .timelinePromptPreview {
   display: -webkit-box;
+  min-width: 0;
   margin: 0;
   overflow: hidden;
   color: var(--dsw-alias-label-primary, inherit);
@@ -878,11 +812,9 @@
 
 .timelineDetail {
   display: grid;
-  gap: 10px;
-  margin: 0 0 0 3px;
-  padding: 8px 12px 12px 10px;
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, #fff) 72%, transparent);
-  border-top: 1px solid color-mix(in srgb, var(--dsw-alias-label-tertiary, #94a3b8) 22%, transparent);
+  gap: 8px;
+  margin: 0;
+  padding: 4px 10px 10px;
 }
 
 .timelineDetailMeta {
@@ -895,15 +827,27 @@
 
 .timelineDetailNote {
   margin: 0;
-  color: color-mix(in srgb, #9a3412 55%, var(--dsw-alias-label-primary, #0f172a));
-  font-size: 0.88em;
-  font-weight: 600;
+  color: var(--dsw-alias-state-warn-label);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .timelineActions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  padding-right: 6px;
+}
+
+@media (hover: hover) {
+  .timelineItem:not([data-tip]):not([data-expanded]) .timelineActions {
+    opacity: 0;
+  }
+
+  .timelineItem:hover .timelineActions,
+  .timelineItem:focus-within .timelineActions {
+    opacity: 1;
+  }
 }
 
 .contextExcludedBadge {
@@ -935,8 +879,12 @@
 }
 
 .timelineRow > .timelinePromptEmpty {
+  min-width: 0;
+  overflow: hidden;
   font-size: 0.92em;
   line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -959,48 +907,24 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px 12px;
   align-items: baseline;
-  padding: 4px 8px;
+  padding: 4px 0;
   overflow-wrap: anywhere;
-  border-radius: var(--dsw-radius-sm);
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, transparent) 40%, transparent);
 }
 
-.timelineFiles li[data-change='create'] {
-  box-shadow: inset 2px 0 0 color-mix(in srgb, #0f766e 70%, transparent);
-}
-
-.timelineFiles li[data-change='modify'] {
-  box-shadow: inset 2px 0 0 color-mix(in srgb, #0369a1 70%, transparent);
-}
-
-.timelineFiles li[data-change='delete'] {
-  box-shadow: inset 2px 0 0 color-mix(in srgb, #be123c 70%, transparent);
-}
-
-.timelineFileChange {
-  font-size: 0.88em;
-  font-weight: 600;
-}
-
-.timelineFileChange[data-change='create'] {
-  color: color-mix(in srgb, #0f766e 75%, var(--dsw-alias-label-primary, #0f172a));
-}
-
-.timelineFileChange[data-change='modify'] {
-  color: color-mix(in srgb, #0369a1 75%, var(--dsw-alias-label-primary, #0f172a));
-}
-
+.timelineFileChange,
+.timelineFileChange[data-change='create'],
+.timelineFileChange[data-change='modify'],
 .timelineFileChange[data-change='delete'] {
-  color: color-mix(in srgb, #be123c 75%, var(--dsw-alias-label-primary, #0f172a));
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .timelineGaps li {
-  padding: 4px 8px;
-  color: color-mix(in srgb, #b45309 70%, var(--dsw-alias-label-primary, #0f172a));
-  font-size: 0.92em;
-  border-radius: var(--dsw-radius-sm);
-  background: color-mix(in srgb, #f59e0b 12%, transparent);
-  box-shadow: inset 2px 0 0 color-mix(in srgb, #d97706 65%, transparent);
+  padding: 2px 0;
+  color: var(--dsw-alias-state-warn-label);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .rollbackSection {
@@ -1021,7 +945,7 @@
 
 .rollbackList {
   display: grid;
-  gap: 8px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1035,7 +959,13 @@
 .rollbackMessage,
 .rollbackFile {
   display: grid;
-  gap: 4px;
+  gap: 2px;
+  padding: 6px 0;
+}
+
+.rollbackMessage + .rollbackMessage,
+.rollbackFile + .rollbackFile {
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .rollbackFile {
@@ -1045,8 +975,9 @@
 }
 
 .rollbackMeta {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 0.92em;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: 18px;
 }
 
 .rollbackConflict {
@@ -4151,7 +4082,7 @@
 }
 
 .extraFoldersLevel .extraFoldersLevel {
-  padding-left: 18px;
+  padding-left: calc(16px + 6px);
 }
 
 .extraFoldersItem {
@@ -4242,6 +4173,15 @@
 
 .extraFoldersTitleIcon {
   flex: none;
+}
+
+/* Multi-root explorer: sibling folder roots in the official files column. */
+.workspaceExtraRoots {
+  padding: 0;
+}
+
+:global([data-files-body][data-workspace-files-official-hidden]) {
+  display: none;
 }
 
 /* Instructions & skills — peer of Extra folders / FilesBody row chrome */

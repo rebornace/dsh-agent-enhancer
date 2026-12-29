@@ -33,7 +33,7 @@ const SHARED_RUNTIME = [
 ] as const
 
 /**
- * Peers accept every 0.4.0 prerelease from rc.1 on; devDeps stay pinned to the
+ * Peers accept every 0.4 prerelease from 0.4.0-rc.1 on; devDeps stay pinned to the
  * newest candidate we build and test against. Exact-mirroring peers is also
  * fine for packages with their own version line (cordis, react).
  */

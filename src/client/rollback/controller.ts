@@ -81,6 +81,7 @@ export class RollbackController {
     const previous = this.lastKnownRunning
     this.lastKnownRunning = running
     if (!this.options.enabled() || previous === undefined || previous === running) return
+    if (previous === true && running === false) this.refreshCoverage()
     const active = this.operation
     if (active === null || active.status === 'executing' || active.status === 'loading') return
     this.open(active.turn, active.operation, {
@@ -158,8 +159,9 @@ export class RollbackController {
   ): Promise<void> {
     const active = this.operation
     if (this.disposed || active?.status !== 'ready' || active.preview === undefined) return
+    const cutScope = scopeLabel(active.preview.scope)
     const effectiveScope = active.operation === 'undo'
-      ? scopeLabel(active.preview.scope)
+      ? (cutScope === 'conversation' || scope === 'conversation' ? 'conversation' : cutScope)
       : scope
     if (confirmBlocked(
       active.preview.unavailable,
@@ -225,7 +227,7 @@ export class RollbackController {
     this.listeners.clear()
   }
 
-  private refreshCoverage(): void {
+  refreshCoverage(): void {
     const summaries = this.options.remote.summaries
     if (summaries === undefined || this.disposed || !this.options.enabled()) return
     this.coverageController?.abort()

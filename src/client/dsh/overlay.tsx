@@ -77,6 +77,8 @@ export function AgentOverlay(props: AgentOverlayProps) {
       setSearch(coordinator.searchSnapshot())
       setPrediction(coordinator.predictionSnapshot())
     })
+    setSearch(coordinator.searchSnapshot())
+    setPrediction(coordinator.predictionSnapshot())
     // Register once: load always reads latestRef + ledger. Re-registering on every
     // chat tick cleared the cache and resetTransient(), so history vanished on reuse.
     const unregisterHistory = coordinator.registerHistory({
@@ -134,7 +136,6 @@ export function AgentOverlay(props: AgentOverlayProps) {
       }
     }
     const onInput = () => {
-      props.session.cancelPrediction()
       sync()
     }
     const onOfficialMenuPointer = (event: Event) => {
@@ -217,8 +218,8 @@ export function AgentOverlay(props: AgentOverlayProps) {
   return <div ref={containerRef} data-agent-enhancer-overlay="">
     {props.hints === undefined ? null : <CoexistenceHints store={props.hints} t={props.t} />}
     {prediction === null ? null : (
-      <div className={styles.prediction} data-agent-enhancer-prediction aria-live="polite">
-        <span>{prediction}</span><kbd>Tab</kbd>
+      <div className={styles.predictionLive} data-agent-enhancer-prediction-live="" aria-live="polite">
+        {prediction}
       </div>
     )}
     {search !== null && <MenuSurface

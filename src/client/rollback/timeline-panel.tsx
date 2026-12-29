@@ -73,7 +73,9 @@ export function CheckpointTimelinePanel(props: CheckpointTimelinePanelProps) {
     () => props.readChatActivity?.() ?? undefined,
   )
 
+  const loadAbort = useRef<AbortController | null>(null)
   const load = useCallback((options: { quiet?: boolean } = {}) => {
+    loadAbort.current?.abort()
     const summaries = props.remote.summaries
     if (summaries === undefined) {
       setState({ status: 'error' })
@@ -81,19 +83,24 @@ export function CheckpointTimelinePanel(props: CheckpointTimelinePanelProps) {
     }
     if (!options.quiet) setState({ status: 'loading' })
     const controller = new AbortController()
+    loadAbort.current = controller
     void summaries({ sessionId: props.sessionId }, controller.signal).then(result => {
+      if (controller.signal.aborted) return
       setState({
         status: 'ready',
         turns: result.turns,
         activity: mergeChatActivity(result.activity, props.readChatActivity?.()),
       })
     }, () => {
+      if (controller.signal.aborted) return
       if (!options.quiet) setState({ status: 'error' })
     })
-    return () => { controller.abort() }
   }, [props.remote.summaries, props.sessionId, props.readChatActivity])
 
-  useEffect(() => load(), [load])
+  useEffect(() => {
+    load()
+    return () => { loadAbort.current?.abort() }
+  }, [load])
 
   useEffect(() => {
     if (props.subscribeChatActivity === undefined) return
@@ -110,6 +117,14 @@ export function CheckpointTimelinePanel(props: CheckpointTimelinePanelProps) {
       return { ...previous, activity }
     })
   }, [chatActivity])
+
+  const listedTurns = state.status === 'ready' ? state.activity.turns : undefined
+  useEffect(() => {
+    if (chatActivity === undefined || listedTurns === undefined) return
+    if (chatActivity.turns === listedTurns) return
+    props.rollback?.refreshCoverage?.()
+    load({ quiet: true })
+  }, [chatActivity, listedTurns, load, props.rollback])
 
   useEffect(() => {
     if (props.rollback === undefined) return
@@ -144,7 +159,7 @@ export function CheckpointTimelinePanel(props: CheckpointTimelinePanelProps) {
   if (state.status === 'error') {
     return <div className={styles.timelineStatus}>
       <p role="alert">{props.t('rollbackTimelineFailed')}</p>
-      <Button type="button" onClick={() => { load() }}>{props.t('rollbackRetry')}</Button>
+      <Button type="button" variant="outline" size="sm" onClick={() => { load() }}>{props.t('rollbackRetry')}</Button>
     </div>
   }
   if (state.turns.length === 0) {
@@ -218,6 +233,8 @@ export function CheckpointTimelinePanel(props: CheckpointTimelinePanelProps) {
                 {isTip
                   ? <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     disabled={busy || props.rollback === undefined}
                     onClick={() => { openRestore(summary, 'undo') }}
                   >
@@ -225,6 +242,8 @@ export function CheckpointTimelinePanel(props: CheckpointTimelinePanelProps) {
                   </Button>
                   : <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     disabled={busy || props.rollback === undefined}
                     onClick={() => { openRestore(summary, 'rollback') }}
                   >

@@ -166,6 +166,88 @@ describe('writeWorkspaceFileNow', () => {
     expect(writes.get(extraPath)).toBe('saved-before-turn')
   })
 
+  it('creates a shared workspace file with mode 0o644 on a 0.4.1 filesystem', async () => {
+    const calls: unknown[] = []
+    const host = {
+      agents: { get: (id: string) => (id === 's1' ? agent : undefined) },
+      fs: {
+        resolve: fs.resolve,
+        writeText: async (
+          target: { key?: string },
+          content: string,
+          options?: unknown,
+        ) => {
+          calls.push(options)
+          const createMode = options !== null && typeof options === 'object'
+            ? Reflect.get(options, 'createMode')
+            : undefined
+          if (createMode !== 0o644) {
+            const error = new Error(
+              'cannot write "notes.txt": set createMode to an integer from 0o000 through 0o777 and put the write guard in options.expected',
+            ) as Error & { code: string }
+            error.code = 'FS_INVALID_ARGUMENT'
+            throw error
+          }
+          writes.set(target.key ?? '', content)
+          return { version: 'v2' }
+        },
+      },
+    } as unknown as Context
+    const written = await writeWorkspaceFileNow({
+      ctx: host,
+      request: {
+        sessionId: 's1' as never,
+        path: 'notes.txt',
+        content: 'saved-041',
+      },
+      signal,
+    })
+    expect(written.bytes).toBe('saved-041'.length)
+    expect(calls).toEqual([{ createMode: 0o644 }])
+    expect(writes.get(resolve(workspace, 'notes.txt'))).toBe('saved-041')
+  })
+
+  it('still saves on a 0.4.0 filesystem that treats the third argument as a write guard', async () => {
+    const calls: unknown[] = []
+    const host = {
+      agents: { get: (id: string) => (id === 's1' ? agent : undefined) },
+      fs: {
+        resolve: fs.resolve,
+        writeText: async (
+          target: { key?: string },
+          content: string,
+          expected?: unknown,
+        ) => {
+          calls.push(expected)
+          const kind = expected !== null && typeof expected === 'object'
+            ? Reflect.get(expected, 'kind')
+            : undefined
+          // 0.4.0 writeTarget only guards createIfAbsent / replaceIfVersion.
+          // An options object with no intent kind is an unconditional write.
+          if (expected !== undefined && kind !== undefined && kind !== 'createIfAbsent' && kind !== 'replaceIfVersion') {
+            const error = new Error('invalid write intent') as Error & { code: string }
+            error.code = 'FS_INVALID_ARGUMENT'
+            throw error
+          }
+          writes.set(target.key ?? '', content)
+          return { version: 'v2' }
+        },
+      },
+    } as unknown as Context
+    const written = await writeWorkspaceFileNow({
+      ctx: host,
+      request: {
+        sessionId: 's1' as never,
+        path: 'legacy.txt',
+        content: 'saved-040',
+      },
+      signal,
+    })
+    expect(written.bytes).toBe('saved-040'.length)
+    expect(calls).toEqual([{ createMode: 0o644 }])
+    expect(writes.get(resolve(workspace, 'legacy.txt'))).toBe('saved-040')
+  })
+
   it('still applies a read-only session policy to extra-folder writes', async () => {
     const extra = join(tmpdir(), 'dsh-file-edit-io-extra')
     const extraPath = join(extra, 'locked.txt')

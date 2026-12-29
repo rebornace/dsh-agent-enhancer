@@ -1,14 +1,15 @@
 # Design tokens defined by the Desktop theme.
 #
-# Source: @deepseek-ai/dsh-client-ui-theme inside the Desktop app bundle
-# (resources/app.asar), read on 2026-11-19 against host 0.2.2-rc.5. Names only:
-# values are theme-dependent, so they are deliberately not recorded here.
+# Source: @deepseek-ai/dsh-client-ui-theme 0.4.1-alpha.1, read on 2026-12-29.
+# Names only: values are theme-dependent, so they are deliberately not recorded here.
 #
 # Client CSS may only reference these. A var() naming anything else is silently
 # dropped by the browser, which is how the browser approval card ended up
 # transparent (it painted var(--dsw-alias-bg-elevated), a token the theme never
 # defined). Refresh this file when the Desktop host moves: list every
 # "--dsw-*:" definition in that theme module and sort it.
+--dsw-alias-appearance-selected-border
+--dsw-alias-appearance-selected-fill
 --dsw-alias-bg-base
 --dsw-alias-bg-document-preview
 --dsw-alias-bg-document-selection
@@ -23,6 +24,7 @@
 --dsw-alias-bg-module-platform
 --dsw-alias-bg-multi-select
 --dsw-alias-bg-overlay
+--dsw-alias-bg-presentation-stage
 --dsw-alias-bg-skeleton
 --dsw-alias-border-inverted
 --dsw-alias-border-inverted2
@@ -111,6 +113,7 @@
 --dsw-alias-markdown-code-segment-unselected
 --dsw-alias-markdown-inline-code
 --dsw-alias-markdown-placeholder
+--dsw-alias-markdown-quote-bar
 --dsw-alias-markdown-tag
 --dsw-alias-menu-group-header-fill
 --dsw-alias-menu-icon
@@ -147,8 +150,8 @@
 --dsw-alias-trajectory-accent
 --dsw-alias-turn-trigger-bg
 --dsw-alias-turn-trigger-bg-hover
+--dsw-corner-radius-scale
 --dsw-corner-shape
---dsw-desktop-window-tint
 --dsw-elevation-panel
 --dsw-elevation-prominent
 --dsw-elevation-soft

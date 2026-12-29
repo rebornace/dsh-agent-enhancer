@@ -20,6 +20,11 @@ import { PromptSession } from './prompt/session.ts'
 import type { ModuleSwitches } from './prompt/types.ts'
 import { AgentControls } from './dsh/controls.tsx'
 import { AgentOverlay } from './dsh/overlay.tsx'
+import { PredictionPlaceholder } from './dsh/prediction-placeholder.tsx'
+import {
+  PredictionPlaceholderStore,
+  selectPredictionPlaceholder,
+} from './prompt/prediction-placeholder.ts'
 import { OverlapHintStore } from './dsh/plugin-hints.ts'
 import {
   catalogLoadersFromRemote,
@@ -90,7 +95,7 @@ import { installRollbackTranscriptFilter } from './rollback/transcript-filter.ts
 import { installRollbackTurnOutlineFilter } from './rollback/turn-outline-filter.ts'
 import { installRollbackSessionStatsFilter } from './rollback/session-stats-filter.ts'
 import { RollbackUndoTipStore } from './rollback/undo-tip.ts'
-import { RollbackUserNode } from './rollback/user-node.tsx'
+import { CheckpointUserActions } from './rollback/user-actions.tsx'
 import {
   CHECKPOINT_TIMELINE_TAB_ID,
   CHECKPOINT_TIMELINE_TAB_KIND,
@@ -101,7 +106,6 @@ import {
   CheckpointTimelineTabTitle,
   type CheckpointTimelineTabProps,
 } from './rollback/timeline-tab.tsx'
-import type { ChatNodeViewProps } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
@@ -117,7 +121,7 @@ import { FileEditDocumentAction } from './file-edit/action.tsx'
 import { FILE_EDIT_TAB_ID, FILE_EDIT_TAB_KIND } from './file-edit/kind.ts'
 import { FileEditTab, FileEditTabTitle } from './file-edit/tab.tsx'
 import './file-edit/slot-types.ts'
-import { ExtraFoldersGuideIcon } from './extra-folders/guide-icon.tsx'
+import { WorkspaceFilesExtraRoots } from './extra-folders/files-roots.tsx'
 import {
   EXTRA_FOLDERS_TAB_ID,
   EXTRA_FOLDERS_TAB_KIND,
@@ -762,19 +766,30 @@ export function apply(ctx: Context): void {
       }, signal)
     }
     const sessions = new Map<SessionId, PromptSession>()
+    const predictionStops = new Map<SessionId, () => void>()
+    const predictionPlaceholders = new PredictionPlaceholderStore()
     mountedCtx.effect(() => form.subscribe(() => {
       for (const session of sessions.values()) session.refreshSettings()
     }))
     mountedCtx.effect(() => () => {
-      for (const sessionId of sessions.keys()) disposePromptLedger(sessionId)
+      for (const sessionId of sessions.keys()) {
+        predictionStops.get(sessionId)?.()
+        predictionPlaceholders.publish(sessionId, null)
+        disposePromptLedger(sessionId)
+      }
       for (const session of sessions.values()) session.dispose()
       sessions.clear()
+      predictionStops.clear()
     })
     const sessionFor = (sessionId: SessionId) => {
       let session = sessions.get(sessionId)
       if (session === undefined) {
         session = new PromptSession(switches, generate, generate)
         sessions.set(sessionId, session)
+        const created = session
+        predictionStops.set(sessionId, created.coordinator.subscribe(() => {
+          predictionPlaceholders.publish(sessionId, created.coordinator.predictionSnapshot())
+        }))
       }
       return session
     }
@@ -788,6 +803,24 @@ export function apply(ctx: Context): void {
       locale: 'agent-enhancer',
       inject: sessionId => ({ session: sessionFor(sessionId), hints }),
     }, AgentOverlay))
+    // Chain select re-runs only when the slot mutates, so a suggestion show/hide
+    // re-registers this entry and lets the official placeholder outlet elect again.
+    mountedCtx.slots.inject('conversation.input.placeholder', () => {
+      let disposeEntry = (): void => {}
+      const mount = () => {
+        disposeEntry()
+        disposeEntry = mountedCtx.slots.register({
+          name: 'conversation.input.placeholder',
+          select: owner => selectPredictionPlaceholder(predictionPlaceholders, owner),
+        }, PredictionPlaceholder)
+      }
+      mount()
+      const unsubscribe = predictionPlaceholders.subscribe(mount)
+      return () => {
+        unsubscribe()
+        disposeEntry()
+      }
+    })
 
     const tContext = mountedCtx.locale.bind('agent-enhancer')
     const quoteEnabled = () => resolveSettings(form.getSnapshot().value).quoteEnabled
@@ -1057,20 +1090,13 @@ export function apply(ctx: Context): void {
           label: () => tContext('fileEdit'),
           locale: 'agent-enhancer',
         }, FileEditAction)))
+        // Keep the old tab type so a restored 附加目录 tab still renders. The guide
+        // capsule is gone: a multi-folder workspace lists every folder under 工作区文件.
         disposers.push(mountedCtx.sidebarRightTabs.register({
           id: EXTRA_FOLDERS_TAB_ID,
           kind: EXTRA_FOLDERS_TAB_KIND,
           priority: 'extension',
           title: () => tContext('extraFoldersTitle'),
-          // Peer of 工作区文件 / 终端 / 浏览器 — use shipped EntryBox (do not
-          // override sidebar.right.tab.guide.entry, or the capsule style drifts).
-          guide: [{
-            id: 'extra-folders',
-            order: 35,
-            title: () => tContext('extraFolders'),
-            description: () => tContext('extraFoldersGuideDescription'),
-            icon: ExtraFoldersGuideIcon,
-          }],
         }))
         disposers.push(mountedCtx.slots.inject('sidebar.right.pane.tab', () => mountedCtx.slots.register({
           name: 'sidebar.right.pane.tab',
@@ -1082,6 +1108,30 @@ export function apply(ctx: Context): void {
           key: EXTRA_FOLDERS_TAB_ID,
           locale: 'agent-enhancer',
         }, ExtraFoldersRightTitle)))
+        disposers.push(mountedCtx.slots.inject('shell.overlay', () => mountedCtx.slots.register({
+          name: 'shell.overlay',
+          id: 'agent-enhancer-workspace-files-roots',
+          order: 148,
+          locale: 'agent-enhancer',
+        }, () => createElement(WorkspaceFilesExtraRoots, {
+          remote: () => agentEnhancerRemote,
+          sidebarRight: mountedCtx.sidebarRight,
+          t: tContext,
+          getSessionId: () => {
+            const id = approvalActiveSessionId(mountedCtx)
+            return id === undefined ? undefined : id as SessionId
+          },
+          subscribeSession: (listener) => {
+            try {
+              const sessions = mountedCtx.get('sessions') as {
+                list?: { subscribe?: (listener: () => void) => () => void }
+              } | undefined
+              return sessions?.list?.subscribe?.(listener) ?? (() => {})
+            } catch {
+              return () => {}
+            }
+          },
+        }))))
       }
       const unsubscribe = form.subscribe(synchronize)
       synchronize()
@@ -1184,7 +1234,6 @@ export function apply(ctx: Context): void {
       }
     }
     const tEnhancer = mountedCtx.locale.bind('agent-enhancer')
-    const tChat = mountedCtx.locale.bind('chat')
     const rollbackEnabled = () => resolveSettings(form.getSnapshot().value).rollbackEnabled
     const softPauseEnabled = () => resolveSettings(form.getSnapshot().value).softPauseEnabled
     const softPauseSessions = new Map<SessionId, SoftPauseController>()
@@ -1295,14 +1344,13 @@ export function apply(ctx: Context): void {
         t: tEnhancer,
       },
     )
-    const enhancerUserNode = (props: ChatNodeViewProps<'user'>) => createElement(
-      RollbackUserNode,
+    const enhancerUserActions = (props: PropsRuntime<'conversation.chat.user-actions'>) => createElement(
+      CheckpointUserActions,
       {
         ...props,
         rollback: rollbackEnabled() ? rollbackFor(props.sessionId) : undefined,
         softPause: softPauseEnabled() ? softPauseFor(props.sessionId) : undefined,
         tEnhancer,
-        tChat,
         onOpenTimeline: rollbackEnabled()
           ? turn => { openTimeline(props.sessionId, turn) }
           : undefined,
@@ -1348,10 +1396,13 @@ export function apply(ctx: Context): void {
         }
         if (rb || sp) {
           if (userNodeDisposers.length === 0) {
-            userNodeDisposers.push(mountedCtx.slots.inject('conversation.chat.node', () => mountedCtx.slots.register({
-              name: 'conversation.chat.node', key: 'user', priority: -120,
+            userNodeDisposers.push(mountedCtx.slots.inject('conversation.chat.user-actions', () => mountedCtx.slots.register({
+              name: 'conversation.chat.user-actions',
+              id: 'agent-enhancer-user-actions',
+              order: 20,
+              locale: 'agent-enhancer',
               registrant: 'agent-enhancer-user',
-            }, enhancerUserNode as never)))
+            }, enhancerUserActions as never)))
           }
         } else {
           disableUserNode()

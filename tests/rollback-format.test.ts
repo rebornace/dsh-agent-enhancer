@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   coverageAffordance,
+  isPreviewConversationMessage,
   previewMessageRole,
   truncatePreviewText,
 } from '../src/client/rollback/format.ts'
@@ -19,6 +20,24 @@ describe('rollback preview format', () => {
     expect(previewMessageRole('system/message')).toBe('system')
     expect(previewMessageRole('developer/message')).toBe('system')
     expect(previewMessageRole('turn/start')).toBe('other')
+  })
+
+  it('keeps human conversation and drops runtime injections and empty replies', () => {
+    expect(isPreviewConversationMessage({ type: 'user/message', text: 'hello', sourceKind: 'user' })).toBe(true)
+    expect(isPreviewConversationMessage({ type: 'user/message', text: 'legacy prompt' })).toBe(true)
+    expect(isPreviewConversationMessage({
+      type: 'user/message',
+      text: 'Time sampled while preparing turn 35',
+      sourceKind: 'plugin',
+    })).toBe(false)
+    expect(isPreviewConversationMessage({
+      type: 'user/message',
+      text: 'Rolled back',
+      sourceKind: 'checkpoint-rollback',
+    })).toBe(false)
+    expect(isPreviewConversationMessage({ type: 'assistant/message', text: 'done' })).toBe(true)
+    expect(isPreviewConversationMessage({ type: 'assistant/message', text: '   ' })).toBe(false)
+    expect(isPreviewConversationMessage({ type: 'tool/result', text: 'payload' })).toBe(false)
   })
 
   it('classifies coverage affordances for restore buttons', () => {

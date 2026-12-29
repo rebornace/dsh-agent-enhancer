@@ -81,7 +81,7 @@ it('aligns composer overlays with the input width', async () => {
   dom.window.document.head.append(style)
   const rules = Array.from(style.sheet?.cssRules ?? [])
 
-  for (const className of ['historyDialog', 'prediction', 'hints']) {
+  for (const className of ['historyDialog', 'hints']) {
     const rule = rules.find(candidate => candidate instanceof dom.window.CSSStyleRule &&
       candidate.selectorText === `.${className}`)
     expect(rule, className).toBeDefined()
@@ -92,6 +92,21 @@ it('aligns composer overlays with the input width', async () => {
     expect(declaration.getPropertyValue('max-width'), className).toBe('none')
     expect(declaration.getPropertyValue('box-sizing'), className).toBe('border-box')
   }
+})
+
+it('keeps an empty checkpoint prompt on one timeline row', async () => {
+  const dom = new JSDOM('<head></head>')
+  const style = dom.window.document.createElement('style')
+  style.textContent = await readFile('src/client/styles.module.css', 'utf8')
+  dom.window.document.head.append(style)
+  const rules = Array.from(style.sheet?.cssRules ?? [])
+  const empty = rules.find(candidate => candidate instanceof dom.window.CSSStyleRule &&
+    candidate.selectorText === '.timelineRow > .timelinePromptEmpty') as CSSStyleRule | undefined
+  expect(empty).toBeDefined()
+  expect(empty!.style.getPropertyValue('min-width')).toBe('0px')
+  expect(empty!.style.getPropertyValue('overflow')).toBe('hidden')
+  expect(empty!.style.getPropertyValue('white-space')).toBe('nowrap')
+  expect(empty!.style.getPropertyValue('text-overflow')).toBe('ellipsis')
 })
 
 it('keeps user message bubbles right-aligned like the native user row', async () => {

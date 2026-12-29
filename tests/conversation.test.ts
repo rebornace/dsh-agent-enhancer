@@ -84,7 +84,14 @@ function tail(key: string, turn: number, status: 'running' | 'settled' | 'interr
 function session(running: boolean): SessionSnapshot {
   return {
     sessionId: 's1' as SessionId,
-    pendingSubmissions: [],
+    inbox: {
+      queue: [],
+      admitting: [],
+      steering: [],
+      latestLocalChat: null,
+      steeringId: null,
+      hasUnsettled: false,
+    },
     running,
     subagent: null,
     removed: false,

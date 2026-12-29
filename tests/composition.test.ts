@@ -23,9 +23,11 @@ import { expect, it, vi } from 'vitest'
 import type { EnhancerSettings } from '../src/config.ts'
 import { DEFAULT_SETTINGS, resolveSettings } from '../src/config.ts'
 
-function enhancerUserNodeEntries(ctx: Context) {
-  return ctx.slots.entries('conversation.chat.node').filter(entry => entry.options.key === 'user'
-    && entry.registrant === 'agent-enhancer-user')
+function enhancerUserActionEntries(ctx: Context) {
+  return ctx.slots.entries('conversation.chat.user-actions').filter(entry => (
+    entry.options.id === 'agent-enhancer-user-actions'
+    && entry.registrant === 'agent-enhancer-user'
+  ))
 }
 
 const staticModules: Record<string, unknown> = {
@@ -156,7 +158,14 @@ function fixtureSessions(
 } {
   const snapshot: SessionSnapshot = {
     sessionId: SESSION_ID,
-    pendingSubmissions: [],
+    inbox: {
+      queue: [],
+      admitting: [],
+      steering: [],
+      latestLocalChat: null,
+      steeringId: null,
+      hasUnsettled: false,
+    },
     running: false,
     subagent: null,
     removed: false,
@@ -427,6 +436,7 @@ it.skip('loads through the official Loader without replacing the composer bar an
     expect(container.querySelector('[data-composer-input]')).not.toBeNull()
     expect(ctx.slots.entries('conversation.input.right')).toHaveLength(0)
     expect(ctx.slots.entries('conversation.input.overlay')).toHaveLength(0)
+    expect(ctx.slots.entries('conversation.input.placeholder')).toHaveLength(0)
 
     const baselineSettingsListeners = settings.listeners.size
     const enhancer = pathToFileURL(join(process.cwd(), 'lib/client.js')).href
@@ -442,23 +452,26 @@ it.skip('loads through the official Loader without replacing the composer bar an
         order: entry.options.order,
       }))).toEqual([{ id: 'agent-enhancer', order: 120 }])
     }
+    expect(ctx.slots.entries('conversation.input.placeholder')).toHaveLength(1)
+    expect(container.querySelector('[data-composer-placeholder]')?.textContent)
+      .toContain('发消息或创建任务')
     expect(ctx.slots.entries('conversation.composer.bar')[0]).toBe(officialBar)
     expect(ctx.slots.entries('settings.section').map(entry => entry.options.id)).toContain('agent-enhancer')
     expect(ctx.slots.entries('conversation.chat.turnTail')).toHaveLength(0)
-    expect(enhancerUserNodeEntries(ctx)).toHaveLength(0)
+    expect(enhancerUserActionEntries(ctx)).toHaveLength(0)
     act(() => { settings.accept({ rollbackEnabled: true }) })
     await vi.waitFor(() => {
-      expect(enhancerUserNodeEntries(ctx)).toHaveLength(1)
+      expect(enhancerUserActionEntries(ctx)).toHaveLength(1)
     })
     act(() => { settings.accept({ rollbackEnabled: false }) })
-    expect(enhancerUserNodeEntries(ctx)).toHaveLength(0)
+    expect(enhancerUserActionEntries(ctx)).toHaveLength(0)
     act(() => { settings.accept({ softPauseEnabled: true }) })
     await vi.waitFor(() => {
-      expect(enhancerUserNodeEntries(ctx)).toHaveLength(1)
+      expect(enhancerUserActionEntries(ctx)).toHaveLength(1)
     })
     act(() => { settings.accept({ softPauseEnabled: false, rollbackEnabled: true }) })
     await vi.waitFor(() => {
-      expect(enhancerUserNodeEntries(ctx)).toHaveLength(1)
+      expect(enhancerUserActionEntries(ctx)).toHaveLength(1)
     })
     expect(settings.listeners.size).toBeGreaterThan(baselineSettingsListeners)
     expect(document.querySelector('style[data-dsh-agent-enhancer]')).not.toBeNull()
@@ -509,6 +522,7 @@ it.skip('loads through the official Loader without replacing the composer bar an
     })
     expect(ctx.slots.entries('conversation.input.right')).toHaveLength(0)
     expect(ctx.slots.entries('conversation.input.overlay')).toHaveLength(0)
+    expect(ctx.slots.entries('conversation.input.placeholder')).toHaveLength(0)
     expect(ctx.slots.entries('conversation.chat.turnTail')).toHaveLength(0)
     expect(ctx.slots.entries('settings.section').map(entry => entry.options.id)).not.toContain('agent-enhancer')
     expect(ctx.slots.entries('conversation.composer.bar')[0]).toBe(officialBar)

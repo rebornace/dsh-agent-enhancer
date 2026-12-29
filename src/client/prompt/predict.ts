@@ -28,8 +28,13 @@ interface PendingPrediction {
   readonly requestId: string
   readonly sessionId: SessionId
   readonly turn: number
-  readonly draftRev: number
   readonly abort: AbortController
+}
+
+interface HeldPrediction {
+  readonly text: string
+  readonly sessionId: SessionId
+  readonly turn: number
 }
 
 let requestSequence = 0
@@ -38,11 +43,12 @@ export class PredictionController {
   private readonly gate = new PredictionGate()
   private current: { readonly input: PromptInput; readonly turn: number } | null = null
   private pending: PendingPrediction | null = null
+  private held: HeldPrediction | null = null
   private enabled = true
   private disposed = false
 
   constructor(
-    private readonly coordinator: Pick<Coordinator, 'showPrediction' | 'dismissPrediction'>,
+    private readonly coordinator: Pick<Coordinator, 'showPrediction' | 'dismissPrediction' | 'predictionSnapshot'>,
     private readonly generate: GeneratePrediction,
   ) {}
 
@@ -51,9 +57,20 @@ export class PredictionController {
     const previous = this.current
     const turn = context.at(-1)?.turn ?? 0
     this.current = { input: { ...input, selection: { ...input.selection } }, turn }
-    if (previous !== null && previous.turn !== turn) this.coordinator.dismissPrediction()
-    if (this.pending !== null && !this.matches(this.pending)) this.cancel()
+    if (previous !== null && (previous.turn !== turn || previous.input.sessionId !== input.sessionId)) {
+      this.held = null
+      this.coordinator.dismissPrediction()
+    }
+    if (this.pending !== null && !this.sameTurn(this.pending)) this.abortPending()
     if (!this.enabled || String(input.sessionId).trim() === '') return
+    if (input.running) {
+      this.held = null
+      this.coordinator.dismissPrediction()
+      return
+    }
+
+    if (input.draft !== '') this.coordinator.dismissPrediction()
+    else this.restore(input, turn)
 
     const request: PredictionRequest = { sessionId: input.sessionId, turn, draftRev: input.draftRev, context }
     if (!this.gate.shouldStart(request, input.running, input.draft)) return
@@ -62,7 +79,6 @@ export class PredictionController {
       requestId: `predict-${++requestSequence}`,
       sessionId: input.sessionId,
       turn,
-      draftRev: input.draftRev,
       abort: new AbortController(),
     }
     this.pending = pending
@@ -76,9 +92,8 @@ export class PredictionController {
   }
 
   cancel(): void {
-    const pending = this.pending
-    this.pending = null
-    pending?.abort.abort()
+    this.held = null
+    this.abortPending()
     this.coordinator.dismissPrediction()
   }
 
@@ -88,10 +103,25 @@ export class PredictionController {
     this.cancel()
   }
 
-  private matches(pending: PendingPrediction): boolean {
+  private restore(input: PromptInput, turn: number): void {
+    const held = this.held
+    if (held === null || held.sessionId !== input.sessionId || held.turn !== turn) return
+    if (this.coordinator.predictionSnapshot() === held.text) return
+    this.coordinator.showPrediction({
+      text: held.text,
+      guard: { sessionId: input.sessionId, draftRev: input.draftRev },
+    })
+  }
+
+  private sameTurn(pending: PendingPrediction): boolean {
     return this.current !== null && this.current.input.sessionId === pending.sessionId &&
-      this.current.turn === pending.turn && this.current.input.draftRev === pending.draftRev &&
-      this.current.input.draft === '' && !this.current.input.running
+      this.current.turn === pending.turn && !this.current.input.running
+  }
+
+  private abortPending(): void {
+    const pending = this.pending
+    this.pending = null
+    pending?.abort.abort()
   }
 
   private async start(pending: PendingPrediction, context: readonly RecentExchange[]): Promise<void> {
@@ -104,13 +134,13 @@ export class PredictionController {
       }, pending.abort.signal)
       if (this.pending !== pending || this.disposed) return
       this.pending = null
-      if (!this.enabled || !this.matches(pending) || result === null || result.requestId !== pending.requestId) return
+      if (!this.enabled || !this.sameTurn(pending) || result === null || result.requestId !== pending.requestId) return
       const text = result.text.trim()
       if (text === '') return
-      this.coordinator.showPrediction({
-        text,
-        guard: { sessionId: pending.sessionId, draftRev: pending.draftRev },
-      })
+      this.held = { text, sessionId: pending.sessionId, turn: pending.turn }
+      const current = this.current
+      if (current === null || current.input.draft !== '') return
+      this.restore(current.input, current.turn)
     } catch {
       if (this.pending === pending) this.pending = null
     }

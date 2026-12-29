@@ -4,6 +4,7 @@ import { basename, isAbsolute, join, resolve, sep, win32 } from 'node:path'
 import { TextDecoder } from 'node:util'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { CHECKPOINT_SCHEMA_VERSION } from './types.ts'
+import type { FileRetarget } from './chain-files.ts'
 import type { CheckpointJournal, FileCheckpoint } from './types.ts'
 
 export const MAX_FILE_BYTES = 2 * 1024 * 1024
@@ -114,6 +115,13 @@ interface Inspection {
   readonly conflict: FileConflict | null
 }
 
+interface RetargetInspection {
+  readonly file: FileRetarget
+  readonly absolutePath: string
+  readonly snapshot: FileSnapshot | null
+  readonly conflict: FileConflict | null
+}
+
 interface StoredFileJournal {
   readonly schemaVersion: typeof CHECKPOINT_SCHEMA_VERSION
   readonly id: string
@@ -162,6 +170,14 @@ function absolutePath(workspaceRoot: string, path: string): string {
 
 export function snapshotHash(snapshot: CurrentSnapshot): string {
   return snapshot.exists ? digest(snapshot.text!) : ABSENT_FILE_HASH
+}
+
+function textHash(text: string | null): string {
+  return text === null ? ABSENT_FILE_HASH : digest(text)
+}
+
+function invalidText(text: string | null): boolean {
+  return text !== null && (Buffer.byteLength(text, 'utf8') > MAX_FILE_BYTES || text.includes('\0'))
 }
 
 async function removeIfPresent(path: string): Promise<void> {
@@ -330,13 +346,32 @@ export class CheckpointFiles {
     return inspections.flatMap(inspection => inspection.conflict ? [inspection.conflict] : [])
   }
 
+  async verifyRetarget(files: readonly FileRetarget[]): Promise<FileConflict[]> {
+    const inspections = await this.inspectRetarget(files)
+    return inspections.flatMap(inspection => inspection.conflict ? [inspection.conflict] : [])
+  }
+
   async runTransaction(
     files: readonly FileCheckpoint[],
     restoreSurface: () => Promise<SurfaceRestoreResult>,
     direction: RestoreDirection = 'rollback',
   ): Promise<RestoreJournal> {
+    return this.runJournaled(restoreSurface, () => this.restoreFiles(files, direction))
+  }
+
+  async runRetargetTransaction(
+    files: readonly FileRetarget[],
+    restoreSurface: () => Promise<SurfaceRestoreResult>,
+  ): Promise<RestoreJournal> {
+    return this.runJournaled(restoreSurface, () => this.restoreRetarget(files))
+  }
+
+  private async runJournaled(
+    restoreSurface: () => Promise<SurfaceRestoreResult>,
+    restore: () => Promise<DurableRestoreJournal>,
+  ): Promise<RestoreJournal> {
     return serialize(this.transactionKey(), async () => {
-      const journal = await this.restoreFiles(files, direction)
+      const journal = await restore()
       let result: SurfaceRestoreResult
       try {
         result = await restoreSurface()
@@ -422,6 +457,51 @@ export class CheckpointFiles {
           await (this.options.operations?.remove ?? removeIfPresent)(inspection.absolutePath)
         } else {
           await (this.options.operations?.write ?? writeAtomic)(inspection.absolutePath, targetText)
+        }
+        await journal.recordRestore(inspection.file.path)
+      }
+      await journal.complete('files-restored')
+      return journal
+    } catch {
+      await journal.compensate()
+      throw new CheckpointFileError('FILE_RESTORE_FAILED')
+    }
+  }
+
+  private async restoreRetarget(files: readonly FileRetarget[]): Promise<DurableRestoreJournal> {
+    let inspections: RetargetInspection[]
+    try {
+      inspections = await this.inspectRetarget(files)
+    } catch (error) {
+      if (error instanceof CheckpointFileError) throw error
+      throw new CheckpointFileError('FILE_RESTORE_FAILED')
+    }
+    const conflicts = inspections.flatMap(inspection => inspection.conflict ? [inspection.conflict] : [])
+    if (conflicts.length > 0) throw new CheckpointFileError('FILE_CONFLICT', conflicts)
+    const snapshots = inspections.map(inspection => inspection.snapshot!)
+    const journal = new DurableRestoreJournal(
+      this.options,
+      snapshots,
+      (this.options.createId ?? randomUUID)(),
+      'prepared',
+      [],
+      snapshot => this.validateCompensationSnapshot(snapshot),
+    )
+    try {
+      await journal.prepare()
+    } catch {
+      throw new CheckpointFileError('FILE_RESTORE_FAILED')
+    }
+    try {
+      for (const inspection of inspections) {
+        const current = await readSnapshot(this.options.workspaceRoot, inspection.file.path)
+        if (snapshotHash(current) !== textHash(inspection.file.expectedText)) {
+          throw new CheckpointFileError('FILE_RESTORE_FAILED')
+        }
+        if (inspection.file.targetText === null) {
+          await (this.options.operations?.remove ?? removeIfPresent)(inspection.absolutePath)
+        } else {
+          await (this.options.operations?.write ?? writeAtomic)(inspection.absolutePath, inspection.file.targetText)
         }
         await journal.recordRestore(inspection.file.path)
       }
@@ -526,6 +606,49 @@ export class CheckpointFiles {
             conflict = { path: file.path, reason: 'hash-mismatch', expectedHash: expected, actualHash }
           } else {
             snapshot = { ...current, afterHash: file.afterHash, beforeHash: file.beforeHash }
+          }
+        } catch (error) {
+          if (error instanceof InspectionFailure) conflict = { path: file.path, reason: error.reason }
+          else throw error
+        }
+      }
+      inspections.push({ file, absolutePath: target, snapshot, conflict })
+    }
+    return inspections
+  }
+
+  private async inspectRetarget(files: readonly FileRetarget[]): Promise<RetargetInspection[]> {
+    const inspections: RetargetInspection[] = []
+    const seen = new Set<string>()
+    const root = resolve(this.options.workspaceRoot)
+    for (const file of files) {
+      const target = absolutePath(this.options.workspaceRoot, file.path)
+      let conflict: FileConflict | null = null
+      if (unsafePath(file.path) || seen.has(pathKey(file.path))
+        || (target !== root && !target.startsWith(`${root}${sep}`))) {
+        conflict = { path: file.path, reason: 'unsafe-path' }
+      }
+      seen.add(pathKey(file.path))
+      if (conflict === null && invalidText(file.expectedText)) {
+        conflict = { path: file.path, reason: 'invalid-before-image' }
+      }
+      if (conflict === null && invalidText(file.targetText)) {
+        conflict = { path: file.path, reason: 'invalid-after-image' }
+      }
+      let snapshot: FileSnapshot | null = null
+      if (conflict === null) {
+        try {
+          const current = await readSnapshot(this.options.workspaceRoot, file.path)
+          const actualHash = current.exists ? digest(current.text!) : null
+          const expected = textHash(file.expectedText)
+          if (snapshotHash(current) !== expected) {
+            conflict = { path: file.path, reason: 'hash-mismatch', expectedHash: expected, actualHash }
+          } else {
+            snapshot = {
+              ...current,
+              afterHash: expected,
+              beforeHash: textHash(file.targetText),
+            }
           }
         } catch (error) {
           if (error instanceof InspectionFailure) conflict = { path: file.path, reason: error.reason }

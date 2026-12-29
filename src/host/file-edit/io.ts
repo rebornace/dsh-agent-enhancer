@@ -42,7 +42,7 @@ interface FileSystemLike {
   writeText(
     target: FsTarget,
     content: string,
-    expected?: unknown,
+    options?: unknown,
     signal?: AbortSignal,
     sandboxPolicy?: unknown,
   ): Promise<{ readonly version?: string }>
@@ -291,7 +291,10 @@ export async function writeWorkspaceFileNow(options: {
     // turn has not registered those roots yet, so add them for this write.
     const policy = policyWithExtraRoots(pickPolicy(agent, options.ctx), extraRoots)
     // Skip replaceIfVersion: Desktop remotes have historically mangled mtimeNs in versions.
-    await fs.writeText(target, content, undefined, options.signal, policy)
+    // 0.4.1 requires createMode on shared files. 0.4.0 treats the third argument as a
+    // write intent and ignores an object whose kind is neither createIfAbsent nor
+    // replaceIfVersion, so the same call stays an unconditional write there.
+    await fs.writeText(target, content, { createMode: 0o644 }, options.signal, policy)
     return {
       path: options.request.path,
       absolutePath,

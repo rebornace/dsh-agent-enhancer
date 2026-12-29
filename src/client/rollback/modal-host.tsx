@@ -130,32 +130,44 @@ export function RollbackModalHost(props: RollbackModalHostProps) {
     title={modal.title}
     description={modal.description}
     closeLabel={props.t('rollbackClose')}
+    tone="warning"
     className={styles.rollbackDialog}
     contentClassName={styles.rollbackContent}
     onClose={requestClose}
     footer={<div className={styles.rollbackFooter}>
-      <Button type="button" className={styles.rollbackFooterButton} disabled={executing}
+      <Button type="button" variant="ghost" disabled={executing}
         onClick={requestClose}>{props.t('rollbackCancel')}</Button>
-      {errored ? <Button type="button" className={styles.rollbackFooterButton} data-modal-autofocus onClick={runRetry}>
+      {errored ? <Button type="button" variant="primary" data-modal-autofocus onClick={runRetry}>
         {props.t('rollbackRetry')}
-      </Button> : active.operation === 'undo' ? <Button type="button" className={styles.rollbackFooterButton} data-modal-autofocus
-        disabled={!ready || undoBlocked || executing}
-        onClick={() => { runConfirm(undoScope) }}>
-        {executing ? modal.executing : modal.confirm}
-      </Button> : executing ? <Button type="button" className={styles.rollbackFooterButton} disabled>
+      </Button> : active.operation === 'undo' ? (undoScope === 'conversation' || executing
+        ? <Button type="button" variant="primary" data-modal-autofocus
+          disabled={!ready || undoBlocked || executing}
+          onClick={() => { runConfirm(undoScope) }}>
+          {executing ? modal.executing : modal.confirm}
+        </Button>
+        : <>
+          <Button type="button" variant="outline" data-modal-autofocus disabled={!ready || conversationBlocked}
+            onClick={() => { runConfirm('conversation') }}>
+            {modal.confirmConversation}
+          </Button>
+          <Button type="button" variant="primary" disabled={!ready || filesBlocked}
+            onClick={() => { runConfirm('conversation-and-files') }}>
+            {modal.confirm}
+          </Button>
+        </>) : executing ? <Button type="button" variant="primary" disabled>
         {active.scope === 'conversation' ? modal.executingConversation : modal.executing}
-      </Button> : coveredByEarlier ? <Button type="button" className={styles.rollbackFooterButton} data-modal-autofocus disabled={!ready}
+      </Button> : coveredByEarlier ? <Button type="button" variant="primary" data-modal-autofocus disabled={!ready}
         onClick={runUndoInstead}>{props.t('rollbackUndoAction')}</Button>
         : <>
         {alreadyRestored
-          ? <Button type="button" className={styles.rollbackFooterButton} disabled={!ready}
+          ? <Button type="button" variant="outline" disabled={!ready}
             onClick={runUndoInstead}>{props.t('rollbackUndoAction')}</Button>
           : null}
-        <Button type="button" className={styles.rollbackFooterButton} data-modal-autofocus disabled={!ready || conversationBlocked}
+        <Button type="button" variant="outline" data-modal-autofocus disabled={!ready || conversationBlocked}
           onClick={() => { runConfirm('conversation') }}>
           {modal.confirmConversation}
         </Button>
-        <Button type="button" className={styles.rollbackFooterButton} disabled={!ready || filesBlocked}
+        <Button type="button" variant="primary" disabled={!ready || filesBlocked}
           onClick={() => { runConfirm('conversation-and-files') }}>
           {modal.confirm}
         </Button>

@@ -292,9 +292,9 @@ describe('CheckpointRollbackService preview', () => {
       sessionId,
       turn: 2,
       messages: [
-        { seq: 6, type: 'user/message', text: 'second prompt' },
+        { seq: 6, type: 'user/message', text: 'second prompt', sourceKind: 'user' },
         { seq: 7, type: 'assistant/message', text: 'second answer' },
-        { seq: 10, type: 'user/message', text: 'third prompt' },
+        { seq: 10, type: 'user/message', text: 'third prompt', sourceKind: 'user' },
         { seq: 11, type: 'assistant/message', text: 'third answer' },
       ],
       files: [{ path: 'file.txt', change: 'modify' }],
@@ -760,10 +760,18 @@ describe('CheckpointRollbackService execute', () => {
     await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('original')
     const cut = await h.cuts.get(sessionId)
     // turn 1 starts at seq 1 (after system@0) → cutSeq 0 on a detached 0.3 log.
-    expect(cut).toMatchObject({ hideTurnsFrom: 1, cutSeq: 0 })
-    expect(cut?.previous).toMatchObject({ hideTurnsFrom: 2 })
+    expect(cut).toMatchObject({ hideTurnsFrom: 1, cutSeq: 0, previous: null })
     expect(deriveMessagesWithCut(h.session, cut).map(message => message.id)).toEqual(['system'])
     await expect(h.store.recoverJournal()).resolves.toEqual([])
+
+    await h.service.execute({ sessionId, turn: 1, operation: 'undo' })
+    await expect(h.cuts.get(sessionId)).resolves.toBeNull()
+    await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('after')
+    expect(h.session.deriveMessages().map(message => message.content
+      .flatMap(block => block.type === 'text' ? [block.text] : []).join(''))).toEqual([
+      'system', 'first prompt', 'first answer', 'second prompt', 'second answer',
+      'third prompt', 'third answer',
+    ])
   })
 
   it('cancels an in-flight restore on close and compensates before surface append', async () => {
@@ -866,6 +874,73 @@ describe('CheckpointRollbackService undo', () => {
     ])
   })
 
+  it('undoes a files restore after continuation creates a new tracked file', async () => {
+    const h = harness()
+    await seedCheckpoint(h)
+    await h.service.execute({ sessionId, turn: 2 })
+    await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('before')
+    const cut = await h.cuts.get(sessionId)
+    expect(cut).not.toBeNull()
+
+    appendTurn(h.session, 4, 'new prompt', 'new answer')
+    const turn4Start = h.session.snapshotEvents().find(event => (
+      event.type === 'turn/start' && event.data.turn === 4
+    ))
+    expect(turn4Start).toBeDefined()
+    expect(h.session.deriveMessages().map(message => message.content
+      .flatMap(block => block.type === 'text' ? [block.text] : []).join(''))).toEqual([
+      'system', 'first prompt', 'first answer', 'new prompt', 'new answer',
+    ])
+    await writeFile(join(workspaceRoot, 'later.txt'), 'created later', 'utf8')
+    await h.store.save(checkpoint({
+      id: 'checkpoint-4',
+      turn: 4,
+      atSeq: Number(turn4Start!.seq) - 1,
+      prompt: 'new prompt',
+      files: [fileCheckpoint('later.txt', 'create', null, 'created later')],
+      createdAt: 140,
+    }))
+
+    const preview = await h.service.preview({ sessionId, turn: 2, operation: 'undo' })
+    expect(preview.files.map(file => file.path)).toEqual(['file.txt'])
+    expect(preview.conflicts).toEqual([])
+    await expect(h.service.execute({ sessionId, turn: 2, operation: 'undo' })).resolves.toEqual({
+      sessionId,
+      turn: 2,
+      draft: '',
+    })
+    await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('after')
+    await expect(readFile(join(workspaceRoot, 'later.txt'), 'utf8')).resolves.toBe('created later')
+    await expect(h.cuts.get(sessionId)).resolves.toBeNull()
+  })
+
+  it('undoes only the conversation when a files restore later hits a file conflict', async () => {
+    const h = harness()
+    await seedCheckpoint(h)
+    await h.service.execute({ sessionId, turn: 2 })
+    await writeFile(join(workspaceRoot, 'file.txt'), 'new file state', 'utf8')
+
+    await expect(h.service.execute({ sessionId, turn: 2, operation: 'undo' }))
+      .rejects.toMatchObject({ code: 'ROLLBACK_CONFLICT' })
+    await expect(h.service.execute({
+      sessionId,
+      turn: 2,
+      operation: 'undo',
+      scope: 'conversation',
+    })).resolves.toEqual({
+      sessionId,
+      turn: 2,
+      draft: '',
+    })
+    await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('new file state')
+    await expect(h.cuts.get(sessionId)).resolves.toBeNull()
+    expect(h.session.deriveMessages().map(message => message.content
+      .flatMap(block => block.type === 'text' ? [block.text] : []).join(''))).toEqual([
+      'system', 'first prompt', 'first answer', 'second prompt', 'second answer',
+      'third prompt', 'third answer',
+    ])
+  })
+
   it('undoes the live cut even when opened from a later rolled-back card', async () => {
     const h = harness()
     await seedCheckpoint(h)
@@ -889,6 +964,48 @@ describe('CheckpointRollbackService undo', () => {
       .flatMap(block => block.type === 'text' ? [block.text] : []).join(''))).toEqual([
       'system', 'first prompt', 'first answer', 'second prompt', 'second answer',
       'third prompt', 'third answer',
+    ])
+  })
+
+  it('undoes a restored turn after the 20-slot store evicted its conversation checkpoint', async () => {
+    const session = makeSession()
+    appendSystem(session)
+    for (let turn = 1; turn <= 22; turn += 1) {
+      appendTurn(session, turn, `prompt ${turn}`, `answer ${turn}`)
+    }
+    const h = harness({ session, seedTurns: false })
+    const summaries = await h.service.summaries({ sessionId })
+    expect(summaries.turns).toHaveLength(22)
+    await expect(h.store.list(sessionId)).resolves.toHaveLength(20)
+    expect((await h.store.list(sessionId)).some(row => row.turn === 2)).toBe(false)
+
+    const turn2 = session.snapshotEvents().find(event => event.type === 'turn/start' && event.data.turn === 2)
+    expect(turn2).toBeDefined()
+    const atSeq = Number(turn2!.seq) - 1
+    await expect(h.service.execute({ sessionId, turn: 2, atSeq, scope: 'conversation' })).resolves.toEqual({
+      sessionId,
+      turn: 2,
+      draft: 'prompt 2',
+    })
+    // Opening the timeline backfills again and drops the early tip from the cap.
+    await h.service.summaries({ sessionId })
+    expect((await h.store.list(sessionId)).some(row => row.turn === 2)).toBe(false)
+
+    const preview = await h.service.preview({ sessionId, turn: 2, atSeq, operation: 'undo' })
+    expect(preview.unavailable).not.toContain('checkpoint-not-found')
+    expect(preview.unavailable).toEqual([])
+    expect(preview.messages.some(message => message.text === 'prompt 2')).toBe(true)
+    expect(preview.messages.some(message => message.text === 'prompt 22')).toBe(true)
+    await expect(h.service.execute({ sessionId, turn: 2, atSeq, operation: 'undo' })).resolves.toEqual({
+      sessionId,
+      turn: 2,
+      draft: '',
+    })
+    await expect(h.cuts.get(sessionId)).resolves.toBeNull()
+    expect(h.session.deriveMessages().map(message => message.content
+      .flatMap(block => block.type === 'text' ? [block.text] : []).join(''))).toEqual([
+      'system',
+      ...Array.from({ length: 22 }, (_, index) => [`prompt ${index + 1}`, `answer ${index + 1}`]).flat(),
     ])
   })
 
@@ -1027,7 +1144,7 @@ describe('CheckpointRollbackService undo', () => {
     ])
   })
 
-  it('supports consecutive cuts, undo of only the latest cut, and a fresh restore after undo', async () => {
+  it('replaces the live restore point and undoes it in one step', async () => {
     const h = harness()
     await seedCheckpoint(h)
     await h.service.execute({ sessionId, turn: 2 })
@@ -1037,18 +1154,48 @@ describe('CheckpointRollbackService undo', () => {
     }))
     await h.service.execute({ sessionId, turn: 1 })
     await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('original')
-    expect(await h.cuts.get(sessionId)).toMatchObject({ hideTurnsFrom: 1 })
+    expect(await h.cuts.get(sessionId)).toMatchObject({ hideTurnsFrom: 1, previous: null })
 
-    // Undo pops previous cut (turn 2), not the full transcript.
-    await expect(h.service.preview({ sessionId, turn: 2, operation: 'undo' })).resolves.toMatchObject({
+    await expect(h.service.preview({ sessionId, turn: 1, operation: 'undo' })).resolves.toMatchObject({
       turn: 1,
       tipTurn: 1,
       operation: 'undo',
       unavailable: [],
     })
-    await h.service.execute({ sessionId, turn: 2, operation: 'undo' })
+    await h.service.execute({ sessionId, turn: 1, operation: 'undo' })
+    await expect(h.cuts.get(sessionId)).resolves.toBeNull()
+    await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('after')
+    expect(h.session.deriveMessages().map(message => message.content
+      .flatMap(block => block.type === 'text' ? [block.text] : []).join(''))).toEqual([
+      'system', 'first prompt', 'first answer', 'second prompt', 'second answer',
+      'third prompt', 'third answer',
+    ])
+
+    await h.service.execute({ sessionId, turn: 2 })
     await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('before')
-    expect(await h.cuts.get(sessionId)).toMatchObject({ hideTurnsFrom: 2 })
+    expect(h.session.deriveMessages().map(message => message.content
+      .flatMap(block => block.type === 'text' ? [block.text] : []).join(''))).toEqual([
+      'system', 'first prompt', 'first answer',
+    ])
+  })
+
+  it('restores a later turn while an earlier cut is live', async () => {
+    const h = harness()
+    await seedCheckpoint(h)
+    await h.store.save(checkpoint({
+      id: 'checkpoint-1', turn: 1, atSeq: 1, prompt: 'first prompt', createdAt: 90,
+      files: [fileCheckpoint('file.txt', 'modify', 'original', 'before')],
+    }))
+    await h.service.execute({ sessionId, turn: 1 })
+    await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('original')
+
+    await expect(h.service.preview({ sessionId, turn: 2 })).resolves.toMatchObject({
+      unavailable: [],
+      conflicts: [],
+    })
+    await h.service.execute({ sessionId, turn: 2 })
+    await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('before')
+    expect(await h.cuts.get(sessionId)).toMatchObject({ hideTurnsFrom: 2, previous: null })
     expect(h.session.deriveMessages().map(message => message.content
       .flatMap(block => block.type === 'text' ? [block.text] : []).join(''))).toEqual([
       'system', 'first prompt', 'first answer',
@@ -1056,11 +1203,82 @@ describe('CheckpointRollbackService undo', () => {
 
     await h.service.execute({ sessionId, turn: 2, operation: 'undo' })
     await expect(h.cuts.get(sessionId)).resolves.toBeNull()
-    await h.service.execute({ sessionId, turn: 2 })
-    await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('before')
+    await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('after')
+  })
+
+  it('clears a nested restore stack with one undo', async () => {
+    const h = harness()
+    await seedCheckpoint(h)
+    await h.store.save(checkpoint({
+      id: 'checkpoint-1', turn: 1, atSeq: 1, prompt: 'first prompt', createdAt: 90,
+      files: [fileCheckpoint('file.txt', 'modify', 'original', 'before')],
+    }))
+    // Write the legacy stack before the service caches a cut. A direct store
+    // write after execute would leave the live tip-2 cache in place.
+    await writeFile(join(workspaceRoot, 'file.txt'), 'original', 'utf8')
+    const restoredAtSeq = Number(h.session.seq)
+    await h.cuts.set(sessionId, {
+      hideTurnsFrom: 1,
+      cutSeq: 0,
+      restoredAtSeq,
+      draftPrompt: 'first prompt',
+      scope: 'conversation-and-files',
+      previous: {
+        hideTurnsFrom: 2,
+        cutSeq: 4,
+        restoredAtSeq,
+        draftPrompt: 'second prompt',
+        scope: 'conversation-and-files',
+        previous: null,
+      },
+    })
+
+    await h.service.execute({ sessionId, turn: 1, operation: 'undo' })
+    await expect(h.cuts.get(sessionId)).resolves.toBeNull()
+    await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('after')
     expect(h.session.deriveMessages().map(message => message.content
       .flatMap(block => block.type === 'text' ? [block.text] : []).join(''))).toEqual([
-      'system', 'first prompt', 'first answer',
+      'system', 'first prompt', 'first answer', 'second prompt', 'second answer',
+      'third prompt', 'third answer',
+    ])
+  })
+
+  it('restores an earlier turn after continuation and withdraws that continuation', async () => {
+    const h = harness()
+    await seedCheckpoint(h)
+    await h.store.save(checkpoint({
+      id: 'checkpoint-1', turn: 1, atSeq: 1, prompt: 'first prompt', createdAt: 90,
+      files: [fileCheckpoint('file.txt', 'modify', 'original', 'before')],
+    }))
+    await h.service.execute({ sessionId, turn: 2 })
+    appendTurn(h.session, 4, 'new prompt', 'new answer')
+    const turn4Start = h.session.snapshotEvents().find(event => (
+      event.type === 'turn/start' && event.data.turn === 4
+    ))
+    expect(turn4Start).toBeDefined()
+    await writeFile(join(workspaceRoot, 'later.txt'), 'created later', 'utf8')
+    await h.store.save(checkpoint({
+      id: 'checkpoint-4',
+      turn: 4,
+      atSeq: Number(turn4Start!.seq) - 1,
+      prompt: 'new prompt',
+      files: [fileCheckpoint('later.txt', 'create', null, 'created later')],
+      createdAt: 140,
+    }))
+
+    await h.service.execute({ sessionId, turn: 1 })
+    await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('original')
+    await expect(readFile(join(workspaceRoot, 'later.txt'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(h.session.deriveMessages().map(message => message.content
+      .flatMap(block => block.type === 'text' ? [block.text] : []).join(''))).toEqual(['system'])
+
+    await h.service.execute({ sessionId, turn: 1, operation: 'undo' })
+    await expect(readFile(join(workspaceRoot, 'file.txt'), 'utf8')).resolves.toBe('after')
+    await expect(readFile(join(workspaceRoot, 'later.txt'), 'utf8')).resolves.toBe('created later')
+    expect(h.session.deriveMessages().map(message => message.content
+      .flatMap(block => block.type === 'text' ? [block.text] : []).join(''))).toEqual([
+      'system', 'first prompt', 'first answer', 'second prompt', 'second answer',
+      'third prompt', 'third answer', 'new prompt', 'new answer',
     ])
   })
 

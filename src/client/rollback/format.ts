@@ -17,6 +17,24 @@ export function previewMessageRole(type: string): PreviewMessageRole {
   return 'other'
 }
 
+/**
+ * Visible conversation rows for the restore preview.
+ * Official chat hides runtime injections (`source.kind !== 'user'`), restore
+ * markers, and empty tool-call assistant steps — the preview matches that surface.
+ * Rows without `sourceKind` stay visible so older host payloads still list prompts.
+ */
+export function isPreviewConversationMessage(message: {
+  readonly type: string
+  readonly text: string
+  readonly sourceKind?: string
+}): boolean {
+  if (message.text.trim().length === 0) return false
+  const role = previewMessageRole(message.type)
+  if (role === 'assistant') return true
+  if (role !== 'user') return false
+  return message.sourceKind === undefined || message.sourceKind === 'user'
+}
+
 export type CoverageAffordance = 'files' | 'partial' | 'conversation' | 'unknown'
 
 /** Classify a stored turn summary for restore-button tooltips. */

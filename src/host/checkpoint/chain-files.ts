@@ -19,6 +19,14 @@ export function netFileChange(
   return 'modify'
 }
 
+/** One tracked path moved from the live disk state to the next restore tip. */
+export interface FileRetarget {
+  readonly path: string
+  readonly expectedText: string | null
+  readonly targetText: string | null
+  readonly change: FileCheckpoint['change']
+}
+
 export interface ChainTrackedFilesRange {
   /** Inclusive lower bound by turn number (legacy / tests). */
   readonly fromTurn: number
@@ -92,4 +100,45 @@ export function chainTrackedFiles(
     })
   }
   return chained
+}
+
+function retargetChange(
+  expectedText: string | null,
+  targetText: string | null,
+): FileCheckpoint['change'] {
+  if (targetText === null) return 'delete'
+  if (expectedText === null) return 'create'
+  return 'modify'
+}
+
+/**
+ * Move tracked files from the current restore state to a new tip.
+ *
+ * `current` is the chain already rolled back by the live cut. `target` is the
+ * chain the new restore should leave on disk. Paths already at the target stay
+ * out of the result. A later tip re-applies files the earlier cut withdrew; an
+ * earlier tip also rewinds continuation files created after the live restore.
+ */
+export function retargetTrackedFiles(
+  target: readonly FileCheckpoint[],
+  current: readonly FileCheckpoint[],
+): readonly FileRetarget[] {
+  const currentByPath = new Map(current.map(file => [file.path, file]))
+  const targetByPath = new Map(target.map(file => [file.path, file]))
+  const paths = [...new Set([...targetByPath.keys(), ...currentByPath.keys()])].sort()
+  const moved: FileRetarget[] = []
+  for (const path of paths) {
+    const next = targetByPath.get(path)
+    const live = currentByPath.get(path)
+    const expectedText = live !== undefined ? live.beforeText : next!.afterText
+    const targetText = next !== undefined ? next.beforeText : live!.afterText
+    if (expectedText === targetText) continue
+    moved.push({
+      path,
+      expectedText,
+      targetText,
+      change: retargetChange(expectedText, targetText),
+    })
+  }
+  return moved
 }

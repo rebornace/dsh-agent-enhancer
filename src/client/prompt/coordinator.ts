@@ -111,7 +111,9 @@ export class Coordinator {
     this.historyActions = actions
     this.historyCache.clear()
     this.historyPending.clear()
-    this.resetTransient()
+    // Overlay remounts re-register history. A shown suggestion belongs to the
+    // empty draft, not to this history binding, and the same turn is not requested again.
+    if (this.mode.kind !== 'prediction') this.resetTransient()
     return () => {
       if (this.historyActions !== actions) return
       this.generation += 1
@@ -325,7 +327,7 @@ export class Coordinator {
   }
 
   private acceptPrediction(): boolean {
-    if (this.mode.kind !== 'prediction' || !this.current(this.mode.guard) || !this.switches.predict()) return false
+    if (this.mode.kind !== 'prediction' || !this.current(this.mode.guard) || !this.switches.predict() || this.input?.draft !== '') return false
     const text = this.mode.text
     this.generation += 1
     this.mode = { kind: 'editing' }

@@ -10,8 +10,9 @@ import type {
   CheckpointRollbackResult,
 } from '../src/host/checkpoint/service.ts'
 import { RollbackModalHost } from '../src/client/rollback/modal-host.tsx'
-import { RollbackUserNode } from '../src/client/rollback/user-node.tsx'
-import type { RollbackUserNodeProps } from '../src/client/rollback/user-node.tsx'
+import { CheckpointUserActions } from '../src/client/rollback/user-actions.tsx'
+import type { CheckpointUserActionsProps } from '../src/client/rollback/user-actions.tsx'
+import type { MessageId } from '@deepseek-ai/dsh-llm/types'
 import { agentLocales } from '../src/client/locales.ts'
 import { RollbackController } from '../src/client/rollback/controller.ts'
 import type { RollbackRemote } from '../src/client/rollback/controller.ts'
@@ -157,7 +158,7 @@ describe('RollbackModalHost', () => {
     h.open()
 
     const dialog = await screen.findByRole('dialog', { name: 'Restore before turn 2' })
-    expect(dialog.textContent).toContain('Restore conversation only, or conversation plus tracked text files')
+    expect(dialog.textContent).toContain('This stops the conversation before this turn and replaces the current restore point')
     expect(dialog.textContent).toContain('2 messages · 1 files')
     expect(dialog.textContent).toContain('User')
     expect(dialog.textContent).toContain('Assistant')
@@ -180,6 +181,44 @@ describe('RollbackModalHost', () => {
     expect(h.actions.setDraft).not.toHaveBeenCalled()
     expect(h.actions.persistDraft).not.toHaveBeenCalled()
     expect(h.actions.submit).not.toHaveBeenCalled()
+  })
+
+  it('hides tool and system rows from the restore preview', async () => {
+    const remote = remoteWith(async () => preview({
+      messages: [
+        { seq: 3, type: 'user/message', text: 'second prompt' },
+        { seq: 4, type: 'developer/message', text: 'Runtime Context secret' },
+        { seq: 5, type: 'tool/result', text: 'tool payload' },
+        { seq: 6, type: 'assistant/message', text: 'second response' },
+      ],
+    }))
+    setup({ remote }).open()
+    const dialog = await screen.findByRole('dialog', { name: 'Restore before turn 2' })
+    expect(dialog.textContent).toContain('2 messages · 1 files')
+    expect(dialog.textContent).toContain('second prompt')
+    expect(dialog.textContent).toContain('second response')
+    expect(dialog.textContent).not.toContain('Runtime Context secret')
+    expect(dialog.textContent).not.toContain('tool payload')
+    expect(dialog.textContent).toContain('2 other records will be withdrawn with them')
+  })
+
+  it('hides runtime injections and empty assistant steps from the restore preview', async () => {
+    const remote = remoteWith(async () => preview({
+      messages: [
+        { seq: 3, type: 'user/message', text: 'second prompt', sourceKind: 'user' },
+        { seq: 4, type: 'user/message', text: 'Time sampled while preparing turn 2', sourceKind: 'plugin' },
+        { seq: 5, type: 'assistant/message', text: '' },
+        { seq: 6, type: 'assistant/message', text: 'second response' },
+      ],
+    }))
+    setup({ remote }).open()
+    const dialog = await screen.findByRole('dialog', { name: 'Restore before turn 2' })
+    expect(dialog.textContent).toContain('2 messages · 1 files')
+    expect(dialog.textContent).toContain('second prompt')
+    expect(dialog.textContent).toContain('second response')
+    expect(dialog.textContent).not.toContain('Time sampled while preparing turn 2')
+    expect(dialog.textContent).not.toContain('(no text)')
+    expect(dialog.textContent).toContain('2 other records will be withdrawn with them')
   })
 
   it('allows both confirms when soft capture gaps exist but no tracked files need restore', async () => {
@@ -407,7 +446,7 @@ describe('RollbackModalHost', () => {
     const h = setup({ remote, operation: 'undo' })
     h.open()
     const dialog = await screen.findByRole('dialog', { name: 'Undo restore before turn 2' })
-    expect(dialog.textContent).toContain('Clear the restore projection')
+    expect(dialog.textContent).toContain('End this restore')
     fireEvent.click(screen.getByRole('button', { name: 'Undo restore and bring back preview' }))
     await waitFor(() => { expect(h.actions.setDraft).toHaveBeenCalledWith('') })
     expect(remote.preview).toHaveBeenCalledWith({ sessionId, turn: 2, operation: 'undo' }, expect.any(AbortSignal))
@@ -416,6 +455,32 @@ describe('RollbackModalHost', () => {
       turn: 2,
       operation: 'undo',
       scope: 'conversation-and-files',
+    }, expect.any(AbortSignal))
+  })
+
+  it('lets a files restore undo conversation only when tracked files conflict', async () => {
+    const remote = remoteWith(
+      async request => preview({
+        ...preview(),
+        operation: request.operation,
+        scope: 'conversation-and-files',
+        conflicts: [{ path: 'src/app.ts', reason: 'hash-mismatch', expectedHash: 'after', actualHash: 'changed' }],
+      }),
+      async request => ({ sessionId, turn: request.turn, draft: '' }),
+    )
+    const h = setup({ remote, operation: 'undo' })
+    h.open()
+    await screen.findByRole('dialog', { name: 'Undo restore before turn 2' })
+    expect(screen.getByRole('button', { name: 'Undo restore and bring back preview' })).toHaveProperty('disabled', true)
+    const conversationOnly = screen.getByRole('button', { name: 'Undo restore and bring back conversation' })
+    expect(conversationOnly).toHaveProperty('disabled', false)
+    fireEvent.click(conversationOnly)
+    await waitFor(() => { expect(h.actions.setDraft).toHaveBeenCalledWith('') })
+    expect(remote.execute).toHaveBeenCalledWith({
+      sessionId,
+      turn: 2,
+      operation: 'undo',
+      scope: 'conversation',
     }, expect.any(AbortSignal))
   })
 
@@ -568,47 +633,49 @@ describe('RollbackModalHost', () => {
   })
 })
 
-function userNodeView(options: {
+function userActionsView(options: {
   marker?: boolean
   nodeKey?: string
-  chatOrder?: string[]
-  turn?: TurnLocation
   enabled?: boolean
 } = {}) {
   const remote = remoteWith()
   const rollback = controller(remote, () => options.enabled ?? true)
-  const turn = options.turn ?? turnFixture()
+  const turn = turnFixture()
   const nodeKey = options.nodeKey ?? 'user-node-2'
-  const chatOrder = options.chatOrder ?? [nodeKey]
+  const messageId = (options.marker ? 'dsh-agent-enhancer:rollback:2:journal-1' : 'user-2') as MessageId
+  const node = {
+    key: nodeKey,
+    kind: 'user',
+    location: { kind: 'turn', turn },
+    data: {
+      messageId,
+      content: [{ type: 'text', text: 'hello' }],
+      source: options.marker ? { kind: 'checkpoint-rollback', form: 'notice', summary: 'Rolled back' } : { kind: 'user' },
+      ...(options.marker ? { id: messageId } : {}),
+    },
+  }
+  const chat = {
+    order: [nodeKey],
+    nodes: { get: (key: string) => key === nodeKey ? node : undefined },
+  }
   return {
-    view: render(<RollbackUserNode {...{
+    view: render(<CheckpointUserActions {...{
       sessionId,
+      messageId,
       rollback,
-      node: {
-        key: nodeKey,
-        location: { kind: 'turn', turn },
-        data: {
-          content: [{ type: 'text', text: 'hello' }],
-          source: options.marker ? { kind: 'checkpoint-rollback', form: 'notice', summary: 'Rolled back' } : { kind: 'user' },
-          ...(options.marker ? { id: 'dsh-agent-enhancer:rollback:2:journal-1' } : {}),
-        },
-      },
-      renderFactorySlot: vi.fn(() => null),
-      loadImage: vi.fn(),
+      softPause: undefined,
       tEnhancer: translate,
-      tChat: (key: string) => key,
-      useChat: (selector: (state: { order: readonly string[] }) => unknown) => selector({ order: chatOrder }),
+      useChat: (selector: (state: typeof chat) => unknown) => selector(chat),
       useSession: (selector: (state: { running: boolean }) => unknown) => selector({ running: false }),
       useAccess: () => true,
-      inputActions: { setDraft: vi.fn(), persistDraft: vi.fn() },
-    } as unknown as RollbackUserNodeProps} />),
+    } as unknown as CheckpointUserActionsProps} />),
     rollback,
   }
 }
 
-describe('RollbackUserNode', () => {
+describe('CheckpointUserActions', () => {
   it('keeps the restore icon on ordinary turns and does not put undo on marker rows', async () => {
-    const ordinary = userNodeView()
+    const ordinary = userActionsView()
     const actions = {
       setDraft: vi.fn(),
       persistDraft: vi.fn(),
@@ -619,10 +686,9 @@ describe('RollbackUserNode', () => {
     expect(await screen.findByRole('dialog', { name: 'Restore before turn 2' })).toBeTruthy()
     ordinary.view.unmount()
 
-    const markerTip = userNodeView({
+    const markerTip = userActionsView({
       marker: true,
       nodeKey: 'marker-tip',
-      chatOrder: ['marker-tip'],
     })
     expect(screen.queryByRole('button', { name: 'Restore to here' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Undo restore' })).toBeNull()

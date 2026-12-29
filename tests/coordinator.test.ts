@@ -114,6 +114,16 @@ describe('Coordinator prediction and optimization guards', () => {
     expect(coordinator.showPrediction({ text: 'another', guard: guard(input) })).toBe(false)
   })
 
+  it('keeps a visible prediction when history is registered again', () => {
+    const { coordinator, input } = setup({ history: () => [] })
+    expect(coordinator.showPrediction({ text: '下一句', guard: guard(input) })).toBe(true)
+
+    coordinator.registerHistory({ load: () => [] })
+
+    expect(coordinator.predictionSnapshot()).toBe('下一句')
+    expect(coordinator.handleKey('tab', key())).toBe(true)
+  })
+
   it('accepts Tab into the draft without submitting', () => {
     const { coordinator, writer, input } = setup()
     coordinator.showPrediction({ text: '下一句', guard: guard(input) })
