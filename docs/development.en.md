@@ -17,7 +17,22 @@ English | [简体中文](./development.md)
 - Do not install into Desktop with `dsh plugin --profile web …`. Do not `add` / `link:` / `file:` a repo path (Windows Junctions expose `node_modules` and leave the plugin off). Use `desktop:link` for local development (pack snapshot; re-link after code changes).
 - Uninstall: in-app remove, or `dsh plugin --profile desktop remove dsh-agent-enhancer`. For a linked dev install, do not `remove` blindly — edit the profile `package.json` to drop the dependency, then delete only the `node_modules` link.
 
-**Compatibility:** DSH `>=0.4.0-rc.1 <0.5.0-0`. Dev dependencies build and test against Desktop `0.4.1-alpha.1`. Workspace file saves pass `createMode: 0o644`.
+## Compatibility
+
+The plugin does not support two DSH major prerelease lines at once. After Desktop updates, match the local host version to a plugin release. In-app install takes the latest npm plugin; pin a version on an older Desktop.
+
+| Your DSH Desktop | Install this plugin | Declared DSH range of that plugin |
+| --- | --- | --- |
+| `0.4.1-alpha.1` | `0.7.3` | `>=0.4.0-rc.1 <0.5.0-0` |
+| `0.4.0-rc.1`, `0.4.0-rc.2` | `0.7.3` | `>=0.4.0-rc.1 <0.5.0-0` |
+| `0.3.0-rc.1` through `0.3.0-rc.5` | `0.6.5` | `>=0.3.0-rc.1 <0.4.0-0` |
+| `0.2.2-rc.2` through `0.2.2-rc.5` | `0.5.4` | `>=0.2.2-rc.2 <0.3.0-0` |
+| `0.2.2-rc.1` | `0.3.11` | `>=0.2.2-rc.1 <0.3.0-0` |
+| `0.2.1-rc.5` | `0.3.0` | `>=0.2.1-rc.5 <0.3.0-0` |
+
+- Dev dependencies build and test against Desktop `0.4.1-alpha.1`. `0.7.3` still saves workspace files on `0.4.0`. `0.7.2` and earlier 0.7 builds fail to save on `0.4.1`; use `0.7.3`.
+- `0.4.0-alpha.*`, `0.3.0-alpha.1`, `0.2.3-alpha.*`, and hosts older than `0.2.1-rc.5` were not verified on their own. Do not install from the table for those builds.
+- Older Desktop CLI example: `dsh plugin --profile desktop add dsh-agent-enhancer@0.6.5`.
 
 ## Local development
 

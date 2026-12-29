@@ -42,7 +42,18 @@
 | **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.3` |
 | **开发** | `corepack pnpm install --frozen-lockfile` → `corepack pnpm desktop:link` → 重启 |
 
-**兼容：** DSH `>=0.4.0-rc.1 <0.5.0-0`，面向 Desktop / `desktop` profile。完整安装、卸载与本地开发见 [开发与安装](./docs/development.md)。
+**兼容：** 面向 Desktop / `desktop` profile。应用内安装会装当前最新插件。Desktop 还停在旧版本时，按下表安装对应插件。当前插件 `0.7.3` 的声明范围是 DSH `>=0.4.0-rc.1 <0.5.0-0`。
+
+| 你的 DSH Desktop | 安装这个插件 |
+| --- | --- |
+| `0.4.1-alpha.1` | [`0.7.3`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.7.3) |
+| `0.4.0-rc.1`、`0.4.0-rc.2` | [`0.7.3`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.7.3) |
+| `0.3.0-rc.1` ～ `0.3.0-rc.5` | [`0.6.5`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.6.5) |
+| `0.2.2-rc.2` ～ `0.2.2-rc.5` | [`0.5.4`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.5.4) |
+| `0.2.2-rc.1` | [`0.3.11`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.3.11) |
+| `0.2.1-rc.5` | [`0.3.0`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.3.0) |
+
+`0.4.0-alpha.*`、`0.3.0-alpha.1`、`0.2.3-alpha.*` 以及更早的 Desktop 不在上表的验收范围内。旧版本请钉插件号安装，例如 `dsh plugin --profile desktop add dsh-agent-enhancer@0.6.5`。完整安装、卸载与本地开发见 [开发与安装](./docs/development.md)。
 
 ## 隐私
 

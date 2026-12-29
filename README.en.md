@@ -42,7 +42,18 @@ English | [简体中文](./README.md)
 | **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.3` |
 | **Dev** | `corepack pnpm install --frozen-lockfile` → `corepack pnpm desktop:link` → restart |
 
-**Compatibility:** DSH `>=0.4.0-rc.1 <0.5.0-0`, Desktop / `desktop` profile only. Full install, uninstall and local development details live in [Development & install](./docs/development.en.md).
+**Compatibility:** Desktop / `desktop` profile only. In-app install takes the current plugin. If Desktop is still on an older host, install the matching plugin from this table. Plugin `0.7.3` declares DSH `>=0.4.0-rc.1 <0.5.0-0`.
+
+| Your DSH Desktop | Install this plugin |
+| --- | --- |
+| `0.4.1-alpha.1` | [`0.7.3`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.7.3) |
+| `0.4.0-rc.1`, `0.4.0-rc.2` | [`0.7.3`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.7.3) |
+| `0.3.0-rc.1` through `0.3.0-rc.5` | [`0.6.5`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.6.5) |
+| `0.2.2-rc.2` through `0.2.2-rc.5` | [`0.5.4`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.5.4) |
+| `0.2.2-rc.1` | [`0.3.11`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.3.11) |
+| `0.2.1-rc.5` | [`0.3.0`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.3.0) |
+
+`0.4.0-alpha.*`, `0.3.0-alpha.1`, `0.2.3-alpha.*`, and earlier Desktop builds are outside the verified rows above. Pin an older plugin when needed, for example `dsh plugin --profile desktop add dsh-agent-enhancer@0.6.5`. Full install, uninstall and local development details live in [Development & install](./docs/development.en.md).
 
 ## Privacy
 
