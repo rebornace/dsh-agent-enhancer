@@ -663,7 +663,6 @@ function userActionsView(options: {
       sessionId,
       messageId,
       rollback,
-      softPause: undefined,
       tEnhancer: translate,
       useChat: (selector: (state: typeof chat) => unknown) => selector(chat),
       useSession: (selector: (state: { running: boolean }) => unknown) => selector({ running: false }),

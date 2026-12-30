@@ -41,7 +41,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'autoClassifier' | 'autoClassifierDescription' | 'autoMappingTitle' |
       'autoTier_instant' | 'autoTier_thinking' | 'autoTier_pro' | 'autoTier_classifier' |
       'overlapHistory' | 'overlapOptimize' | 'overlapPredict' | 'overlapSoftPause' | 'dismissHint' |
-      'softPause' | 'softPauseDescription' | 'softPauseDescriptionTree' | 'softPausePause' | 'softPauseResume' |
+      'softPause' | 'softPauseDescription' | 'softPauseDescriptionTree' | 'softPausePause' | 'softPauseResume' | 'softPausePaused' |
       'runAlerts' | 'runAlertsDescription' | 'runAlertsLevel' |
       'runAlertsLevel_hidden' | 'runAlertsLevel_unfocused' | 'runAlertsLevel_always' |
       'runAlertsFinished' | 'runAlertsWaitingApproval' | 'runAlertsWaitingApprovalDetail' |
@@ -134,7 +134,6 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'browserAgentSidebarLoading' | 'browserAgentSidebarConnected' |
       'browserAgentSidebarDisconnected' | 'browserAgentSidebarChatHint' |
       'remoteControl' | 'remoteControlDescription' | 'remoteManage' |
-      'toolAlive' | 'toolAliveDescription' |
       'toolAliveRunning' | 'toolAliveQuiet' | 'toolAliveTurnWorking' |
       'clearApproval' | 'clearApprovalDescription' |
       'clearApprovalWaiting' | 'clearApprovalDetailAria' | 'clearApprovalEscalation' |
@@ -440,13 +439,14 @@ export const agentLocales = {
     overlapHistory: '检测到另一个输入历史功能。「智能体增强」的输入历史仍保持开启。',
     overlapOptimize: '检测到另一个提示词优化功能。「智能体增强」的优化仍保持开启。',
     overlapPredict: '检测到另一个回复建议功能。「智能体增强」的建议下一条仍保持开启。',
-    overlapSoftPause: '检测到另一个暂停类插件（如 dsh-breather）。「智能体增强」的暂停后续仍保持开启。',
+    overlapSoftPause: '检测到另一个暂停类插件（如 dsh-breather）。「智能体增强」的运行进度仍保持开启。',
     dismissHint: '关闭提示',
-    softPause: '暂停后续',
-    softPauseDescription: '在最新用户消息上暂停或继续：先拦住下一轮模型调用以节省 token；当前回复与已发出的工具仍会跑完。不等于官方「停止」。',
+    softPause: '运行进度',
+    softPauseDescription: '任务进行时在输入框上方显示当前步骤与用时，并可暂停后续模型调用。当前回复与已发出的工具仍会跑完。不等于官方「停止」。',
     softPauseDescriptionTree: '子代理还在跑（本回合已结束）：暂停会把它停在下一步模型调用前，正在执行的工具仍会跑完。',
-    softPausePause: '暂停下一轮',
-    softPauseResume: '继续下一轮',
+    softPausePause: '暂停后续',
+    softPauseResume: '继续',
+    softPausePaused: '后续模型调用已停住，当前工具会跑完',
     runAlerts: '运行通知',
     runAlertsDescription: '任务结束、等待批准或出错时提醒你；描述用本次对话内容，不用会话任务名。Windows 上可在通知里允许/拒绝或短答；可选：仅后台 / 失焦时（双屏或切到其他应用，推荐）/ 总是。系统通知不可用时，回到窗口后会用提示条补一条。',
     runAlertsLevel: '通知级别',
@@ -536,8 +536,6 @@ export const agentLocales = {
     browserSettingsUnattendedGroup: '无人值守授权',
     remoteControl: '远程控制',
     remoteControlDescription: '人离开电脑后，用微信、Telegram 或飞书查看任务、批准或拒绝、暂停继续、追加指令。只控制已有会话，不新开会话；只在需要你时发消息。默认开启；未绑定任何聊天时不会工作。到「远程连接」页扫码或填凭据连接，再在聊天里发送一次性绑定码。',
-    toolAlive: '工具保活',
-    toolAliveDescription: '整轮任务跑久时（含「启动后轮询」这类短工具），在输入框上方显示本步/最近步骤，以及从该步开始执行起的累计用时（取自会话轨迹时间，与官方「深度搜索中」整轮用时区分）；约 30 秒仍无新输出时补充「仍在执行」提示。不改官方工作详情设置，不替换官方终端块。默认开启。',
     toolAliveRunning: '正在执行：{detail} · {time}',
     toolAliveQuiet: '仍在执行（暂无新输出）：{detail} · {time}',
     toolAliveTurnWorking: '任务进行中',
@@ -1303,13 +1301,14 @@ export const agentLocales = {
     overlapHistory: 'Another input-history feature is enabled. Agent Enhancer input history stays on.',
     overlapOptimize: 'Another prompt-optimize feature is enabled. Agent Enhancer optimize stays on.',
     overlapPredict: 'Another reply-suggestion feature is enabled. Agent Enhancer Suggest next stays on.',
-    overlapSoftPause: 'Another pause plugin (such as dsh-breather) is enabled. Agent Enhancer Pause next stays on.',
+    overlapSoftPause: 'Another pause plugin (such as dsh-breather) is enabled. Agent Enhancer Run progress stays on.',
     dismissHint: 'Dismiss notice',
-    softPause: 'Pause next',
-    softPauseDescription: 'Pause or resume on the latest user message: hold the next model call to save tokens; the current reply and in-flight tools still finish. Does not replace official Stop.',
+    softPause: 'Run progress',
+    softPauseDescription: 'While a task runs, show the current step and elapsed time above the composer, and pause later model calls. The current reply and in-flight tools still finish. Does not replace official Stop.',
     softPauseDescriptionTree: 'A subagent is still working (this turn already ended): pausing holds it before its next model call, and tools already running still finish.',
-    softPausePause: 'Pause next turn',
-    softPauseResume: 'Resume next turn',
+    softPausePause: 'Pause next',
+    softPauseResume: 'Resume',
+    softPausePaused: 'Later model calls are held; in-flight tools still finish',
     runAlerts: 'Run notifications',
     runAlertsDescription: 'Notify you when a run finishes, waits for approval, or errors. The toast body is this turn’s conversation text, not the session task name. On Windows you can allow/deny or type a short reply on the toast. Choose: background only / when unfocused (dual monitor or another app — recommended) / always. If system notifications are unavailable, a toast appears when you return.',
     runAlertsLevel: 'Notification level',
@@ -1399,8 +1398,6 @@ export const agentLocales = {
     browserSettingsUnattendedGroup: 'Unattended grant',
     remoteControl: 'Remote control',
     remoteControlDescription: 'While you are away from the computer, use WeChat, Telegram or Feishu to see tasks, approve or reject, pause/resume and send follow-ups. It only drives existing sessions, never opens a shadow one, and messages you only when you are needed. On by default and inert until a chat is paired. Connect on the Remote tab by scanning or pasting credentials, then send a one-time pairing code from that chat.',
-    toolAlive: 'Tool keepalive',
-    toolAliveDescription: 'While a turn runs for a long time (including short poll tools after a launch), show this step / latest step above the composer with elapsed time since that step started (from the session trajectory clock — distinct from official “Deep searching” turn elapsed); after ~30s with no new output, add a “still working” keepalive. Does not change the official work-details setting, and does not replace the official terminal block. On by default.',
     toolAliveRunning: 'Running: {detail} · {time}',
     toolAliveQuiet: 'Still working (quiet output): {detail} · {time}',
     toolAliveTurnWorking: 'Working',

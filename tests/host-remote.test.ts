@@ -49,7 +49,6 @@ describe('composer configuration and Remote metadata', () => {
     expect(Config.dict!.fileEditEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.softPauseEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.runAlertsEnabled?.meta.volatile).toBe(true)
-    expect(Config.dict!.toolAliveEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.browserAgentEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.browserAgentBrowser?.meta.volatile).toBe(true)
     expect(Config.dict!.webChatBridgeEnabled?.meta.volatile).toBe(true)
@@ -76,7 +75,6 @@ describe('composer configuration and Remote metadata', () => {
       fileEditEnabled: true,
       softPauseEnabled: true,
       runAlertsEnabled: true,
-      toolAliveEnabled: true,
       runAlertsLevel: 'unfocused',
       browserAgentEnabled: false,
       browserAgentBrowser: 'auto',
@@ -136,7 +134,6 @@ describe('composer configuration and Remote metadata', () => {
       fileEditEnabled: true,
       softPauseEnabled: false,
       runAlertsEnabled: false,
-      toolAliveEnabled: false,
       runAlertsLevel: 'always',
       browserAgentEnabled: true,
       browserAgentBrowser: 'chrome',
@@ -181,7 +178,6 @@ describe('composer configuration and Remote metadata', () => {
       fileEditEnabled: true,
       softPauseEnabled: false,
       runAlertsEnabled: false,
-      toolAliveEnabled: false,
       runAlertsLevel: 'always',
       browserAgentEnabled: true,
       browserAgentBrowser: 'chrome',
@@ -231,7 +227,6 @@ describe('composer configuration and Remote metadata', () => {
     expect(Object.keys(Config({}))).toEqual([
       'historyEnabled', 'optimizeEnabled', 'predictEnabled', 'quoteEnabled', 'rollbackEnabled', 'contextInspectEnabled',
       'usageEnabled', 'sessionDeleteEnabled', 'sessionMoveEnabled', 'fileEditEnabled', 'softPauseEnabled', 'runAlertsEnabled', 'runAlertsLevel',
-      'toolAliveEnabled',
       'browserAgentEnabled', 'browserAgentBrowser', 'browserAgentDebugTools', 'browserAgentDemonstrate', 'browserAgentCollect',
       'browserAgentCollectDefaultPages', 'browserAgentCollectDefaultItems', 'browserAgentCollectMaxPages', 'browserAgentCollectMaxItems', 'browserAgentCollectMaxFields',
       'browserAgentCollectEvidence', 'browserAgentHeadless', 'browserAgentIdleClose',

@@ -467,12 +467,14 @@ it.skip('loads through the official Loader without replacing the composer bar an
     expect(enhancerUserActionEntries(ctx)).toHaveLength(0)
     act(() => { settings.accept({ softPauseEnabled: true }) })
     await vi.waitFor(() => {
-      expect(enhancerUserActionEntries(ctx)).toHaveLength(1)
+      expect(ctx.slots.entries('conversation.input.dock').some(entry => entry.options.id === 'agent-enhancer-tool-alive')).toBe(true)
     })
+    expect(enhancerUserActionEntries(ctx)).toHaveLength(0)
     act(() => { settings.accept({ softPauseEnabled: false, rollbackEnabled: true }) })
     await vi.waitFor(() => {
       expect(enhancerUserActionEntries(ctx)).toHaveLength(1)
     })
+    expect(ctx.slots.entries('conversation.input.dock').some(entry => entry.options.id === 'agent-enhancer-tool-alive')).toBe(false)
     expect(settings.listeners.size).toBeGreaterThan(baselineSettingsListeners)
     expect(document.querySelector('style[data-dsh-agent-enhancer]')).not.toBeNull()
     await vi.waitFor(() => {

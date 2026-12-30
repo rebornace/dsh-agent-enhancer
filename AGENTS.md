@@ -72,6 +72,10 @@ The soft-pause gate keys on a Session id, and a subagent runs as its own Session
 
 The **control** must watch the tree, not the turn: a parent hands off in seconds, so visibility is `running || engaged || treeRunning`, computed by `isTreeRunning()` from the live `agents.list()` (status `running` + lineage). A parent-only `running` flag hid the one button that could stop the child, which is the case a pause is actually for. `tests/soft-pause-tree.test.ts` pins child, two-level, unrelated-tree, fork and running-root cases.
 
+Pause and keepalive are one feature, **运行进度**, gated by `softPauseEnabled`. The composer strip (`conversation.input.dock`) is the only desktop pause entry; do not put the control back on the latest user bubble or next to official Send / Stop. Turning the switch off hides the strip and ignores remote pause. There is no migration from the retired `toolAlive` / `toolAliveEnabled` pair: a leftover keepalive-off value is ignored and the merged switch returns to default on.
+
+When the whole lineage tree becomes idle, `agent/status` releases a leftover pause so the next user message is not silently held. Do not release while a held pre-step keeps an agent `running`, or while a subagent is still running. `tests/soft-pause-idle.test.ts` pins idle release and the still-running child.
+
 ## Mac Desktop link
 
 ```bash

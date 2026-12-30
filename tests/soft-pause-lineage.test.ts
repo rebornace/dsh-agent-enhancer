@@ -33,8 +33,8 @@ function harness(sessions: readonly FakeSession[]) {
   const store = new Map(sessions.map(entry => [entry.id, entry]))
   let step: Step | undefined
   const ctx = {
-    on: (_name: string, listener: Step) => {
-      step = listener
+    on: (name: string, listener: Step) => {
+      if (name === 'agent/pre-step') step = listener
     },
     get: (name: string) => (name === 'sessions'
       ? { get: (id: string) => store.get(id) }

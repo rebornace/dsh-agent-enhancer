@@ -14,7 +14,6 @@ export type FeatureLabelKey =
   | 'rollback'
   | 'softPause'
   | 'runAlerts'
-  | 'toolAlive'
   | 'contextInspect'
   | 'usage'
   | 'sessionDelete'
@@ -34,7 +33,6 @@ export type FeatureDescriptionKey =
   | 'rollbackDescription'
   | 'softPauseDescription'
   | 'runAlertsDescription'
-  | 'toolAliveDescription'
   | 'contextInspectDescription'
   | 'usageDescription'
   | 'sessionDeleteDescription'
@@ -105,12 +103,6 @@ export const SETTINGS_FEATURE_GROUPS: readonly SettingsFeatureGroup[] = [
         module: 'runAlerts',
         labelKey: 'runAlerts',
         descriptionKey: 'runAlertsDescription',
-        modelFeature: null,
-      },
-      {
-        module: 'toolAlive',
-        labelKey: 'toolAlive',
-        descriptionKey: 'toolAliveDescription',
         modelFeature: null,
       },
       {

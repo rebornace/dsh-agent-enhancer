@@ -40,7 +40,7 @@ After pairing, send these commands:
 - `切 2` — focus a task (focus sticks to the chat; `切1`, `切换1`, `选1` are accepted).
 - `批准 a3f9` / `拒绝 a3f9` — answer a pending approval (`批准a3f9` also works).
 - `详情` / `详情 2` — live answer and pending items for a task.
-- `暂停` / `继续` — pause next / resume.
+- `暂停` / `继续` — pause next / resume. Follows the **Run progress** switch.
 - `回答 …` — reply to a pending question.
 - Any other text — follow-up instruction for the focused task.
 

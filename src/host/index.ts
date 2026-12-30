@@ -295,12 +295,11 @@ export const Config = z.object({
   sessionDeleteEnabled: z.boolean().default(true).volatile(),
   sessionMoveEnabled: z.boolean().default(true).volatile(),
   fileEditEnabled: z.boolean().default(true).volatile(),
+  /** Progress strip + pause next: one switch for the composer run-progress bar. */
   softPauseEnabled: z.boolean().default(true).volatile(),
   runAlertsEnabled: z.boolean().default(true).volatile(),
   /** Coerced via resolveRunAlertsLevel in readSettings (`hidden` | `unfocused` | `always`). */
   runAlertsLevel: z.string().default('unfocused').volatile(),
-  /** Per-step elapsed + quiet keepalive beside the official spinner. */
-  toolAliveEnabled: z.boolean().default(true).volatile(),
   /** High-risk; default off. */
   browserAgentEnabled: z.boolean().default(false).volatile(),
   browserAgentBrowser: z.string().default('auto').volatile(),
@@ -1170,7 +1169,7 @@ export class AgentEnhancerService extends TypertRemoteService {
     }
   }
 
-  /** Soft-pause gate snapshot for the latest-user-bubble Pause / Resume control. */
+  /** Soft-pause gate snapshot for the composer run-progress Pause / Resume control. */
   async softPauseSnapshot(request: SoftPauseSnapshotRequest): Promise<SoftPauseState> {
     this.assertOwner()
     if (!this.softPauseEnabled()) {
@@ -1827,7 +1826,6 @@ function readSettings(config: Config): EnhancerSettings {
     fileEditEnabled: config.fileEditEnabled.get(),
     softPauseEnabled: config.softPauseEnabled.get(),
     runAlertsEnabled: config.runAlertsEnabled.get(),
-    toolAliveEnabled: config.toolAliveEnabled.get(),
     runAlertsLevel: resolveRunAlertsLevel(config.runAlertsLevel.get()),
     browserAgentEnabled: config.browserAgentEnabled.get(),
     browserAgentBrowser: hostBrowserPreference(config.browserAgentBrowser.get()),

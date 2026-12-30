@@ -24,7 +24,7 @@ import {
 describe('composer settings', () => {
   it('enables history, optimize, predict, and rollback by default', () => {
     expect(MODULES).toEqual([
-      'history', 'optimize', 'predict', 'quote', 'rollback', 'softPause', 'runAlerts', 'toolAlive', 'contextInspect', 'usage',
+      'history', 'optimize', 'predict', 'quote', 'rollback', 'softPause', 'runAlerts', 'contextInspect', 'usage',
       'sessionDelete', 'sessionMove', 'fileEdit', 'instructionsSkills', 'webChatBridge', 'browserAgent',
       'remoteControl', 'clearApproval',
     ])
@@ -40,7 +40,6 @@ describe('composer settings', () => {
       rollbackEnabled: true,
       softPauseEnabled: true,
       runAlertsEnabled: true,
-      toolAliveEnabled: true,
       runAlertsLevel: 'unfocused',
       browserAgentEnabled: false,
       browserAgentBrowser: 'auto',
@@ -109,7 +108,6 @@ describe('composer settings', () => {
       rollbackEnabled: false,
       softPauseEnabled: true,
       runAlertsEnabled: true,
-      toolAliveEnabled: true,
       runAlertsLevel: 'unfocused',
       browserAgentEnabled: false,
       browserAgentBrowser: 'auto',
@@ -173,7 +171,6 @@ describe('composer settings', () => {
       rollbackEnabled: true,
       softPauseEnabled: true,
       runAlertsEnabled: true,
-      toolAliveEnabled: true,
       runAlertsLevel: 'unfocused',
       browserAgentEnabled: false,
       browserAgentBrowser: 'auto',

@@ -137,13 +137,11 @@ const translations: Record<string, string> = {
   contextInspectCompact: 'Compact summary model',
   rollback: 'Conversation and file rollback',
   rollbackDescription: 'Preview and restore conversation and tracked files at eligible turn boundaries',
-  softPause: 'Soft pause',
-  softPauseDescription: 'Pause further model steps on the latest user bubble to save tokens',
-  softPausePause: 'Pause further model steps',
-  softPauseResume: 'Resume further model steps',
+  softPause: 'Run progress',
+  softPauseDescription: 'Show the current step and pause later model calls above the composer',
+  softPausePause: 'Pause next',
+  softPauseResume: 'Resume',
   runAlerts: 'Run alerts',
-  toolAlive: 'Tool keepalive',
-  toolAliveDescription: 'Show this step and elapsed since it started above the composer while a turn runs.',
   toolAliveRunning: 'Running: {detail} · {time}',
   toolAliveQuiet: 'Still working (quiet output): {detail} · {time}',
   toolAliveTurnWorking: 'Working',
@@ -1140,7 +1138,7 @@ describe('AgentOverlay prompt history search', () => {
 })
 
 describe('PluginSettings', () => {
-  it('renders eighteen module switches on the Features tab by default', () => {
+  it('renders seventeen module switches on the Features tab by default', () => {
     settingsHarness()
     expect(screen.getByText('Toggle input helpers as needed')).toBeTruthy()
     expect(screen.getByText('Alt+R to search sent prompts (Ctrl+R in compatible environments); ↑↓ browse stays with the official composer')).toBeTruthy()
@@ -1149,7 +1147,6 @@ describe('PluginSettings', () => {
     expect(screen.getByText('Select text in chat, file preview, editor, or terminal to insert a quote chip (no model call)')).toBeTruthy()
     expect(screen.getByText(translations.softPauseDescription!)).toBeTruthy()
     expect(screen.getByText(translations.runAlertsDescription!)).toBeTruthy()
-    expect(screen.getByText(translations.toolAliveDescription!)).toBeTruthy()
     expect(screen.getByRole('combobox', { name: translations.runAlertsLevel! })).toBeTruthy()
     expect((screen.getByRole('combobox', { name: translations.runAlertsLevel! }) as HTMLSelectElement).value).toBe('unfocused')
     expect(screen.getByText(translations.contextInspectDescription!)).toBeTruthy()
@@ -1158,11 +1155,10 @@ describe('PluginSettings', () => {
     expect(screen.getByText(translations.sessionMoveDescription!)).toBeTruthy()
     expect(screen.getByText(translations.browserAgentDescription!)).toBeTruthy()
     expect(screen.getByText(translations.remoteControlDescription!)).toBeTruthy()
-    expect(screen.getAllByRole('switch')).toHaveLength(18)
+    expect(screen.getAllByRole('switch')).toHaveLength(17)
     expect(screen.getAllByRole('switch').map(item => item.getAttribute('aria-label'))).toEqual([
-      'Prompt history', 'Optimize prompt', 'Next-prompt prediction', 'Select to quote', 'Conversation and file rollback', 'Soft pause',
+      'Prompt history', 'Optimize prompt', 'Next-prompt prediction', 'Select to quote', 'Conversation and file rollback', 'Run progress',
       'Run alerts',
-      'Tool keepalive',
       'Clear approval',
       'Context details', 'Model bill', 'Delete session', 'Move to workspace', 'Edit files', 'Skills', 'Web chat bridge',
       'Browser agent',
@@ -1605,7 +1601,7 @@ describe('CoexistenceHints', () => {
     expect(store.getSnapshot()).toEqual(['optimize', 'predict'])
     expect(set).not.toHaveBeenCalled()
     expect(screen.getAllByRole('switch').map(item => item.getAttribute('aria-checked'))).toEqual([
-      'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'false', 'true',
+      'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'false', 'true',
     ])
 
     const reopened = new OverlapHintStore(localStorage, 'test-release')

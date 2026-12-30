@@ -16,9 +16,8 @@ English | [简体中文](./README.md)
 | Capability | What you get |
 | --- | --- |
 | **Writing prompts** | `Alt+R` input history, one-click Optimize, Suggest next in the input placeholder, quote text in preview / editor / terminal |
-| **Pause next** | Pause / resume on the latest message to hold later model calls and save tokens |
+| **Run progress** | Current step and elapsed time above the composer, with pause for later model calls |
 | **Notifications & approval** | Alerts for finish / approval / error; clear official-style approval card with bilingual summaries and background-session takeover |
-| **Tool keepalive** | Current step and elapsed time above the composer during long tasks |
 | **Checkpoint restore** | Restore conversation and timeline checkpoints, with undo and optional tracked text files |
 | **Workspace** | Monaco file editing, multi-folder workspace browsing, skills management, session move and delete |
 | **Usage & routing** | Token usage / account balance, context meter and one-click compact, Auto model routing |

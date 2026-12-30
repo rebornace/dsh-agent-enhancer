@@ -20,11 +20,14 @@
 <a href="./images/optimize-and-predict.png"><img src="./images/thumbs/optimize-and-predict.png" alt="优化与建议" width="56" height="56" /></a>
 <a href="./images/select-to-quote.png"><img src="./images/thumbs/select-to-quote.png" alt="划词引用" width="56" height="56" /></a>
 
-## 暂停后续
+## 运行进度
 
-- 在最新用户消息上点击 **暂停 / 继续**。
-- 暂停只拦住**之后尚未发生**的模型调用以节省后续 token；当前回复与已发出的工具调用仍会跑完。
-- 官方「停止」仍是硬中断。
+默认开启。关闭后，进度条和暂停一起消失。
+
+- 任务进行时，在输入框上方显示当前步骤与用时，并可点 **暂停后续**。
+- 暂停后说明后续模型调用已停住；当前回复与已发出的工具仍会跑完。按钮变为 **继续**。
+- 暂停只拦住**之后尚未发生**的模型调用；官方「停止」仍是硬中断。
+- 子代理还在跑时，即使本回合已结束，进度条仍会留下，以便停住下一步。
 
 ## 运行通知
 
@@ -41,14 +44,6 @@
 - 审批属于**后台会话**时，同一张 composer 审批卡会接管当前会话的输入区，标题栏注明「来自会话：…」并带「打开会话」；打开来源会话后卡片迁移到那边，不会重复；当前会话已有自己的提问 / 审批时不会覆盖。
 - 与远程控制同时开启时，桌面与 IM 共用同一次审批，先到先得。
 - 浏览器变更有独立的同款审批卡（带目标缩略图，等待 15 分钟），见 [浏览器控制](./browser-control.md#审批与安全)。
-
-## 工具保活
-
-默认开启。
-
-- 整轮任务运行较久时（含启动后的短轮询工具），在输入框上方显示本步 / 最近步骤，以及从该步开始执行起的累计用时（会话轨迹时间，与「深度搜索中」整轮用时区分）。
-- 约 30 秒没有新输出时附加「仍在执行」提示。
-- 不修改官方工作详情设置；不替换官方终端块。
 
 ## 检查点恢复
 
@@ -116,7 +111,7 @@
 
 功能开关：
 
-- 默认开启：`history`（输入历史）、`optimize`（优化）、`predict`（建议下一条）、`quote`（划词引用）、`rollback`（检查点恢复）、`softPause`（暂停后续）、`runAlerts`（运行通知）、`toolAlive`（工具保活）、`clearApproval`（清晰审批）、`contextInspect`（上下文检查）、`usage`（用量）、`sessionDelete`（删除会话）、`sessionMove`（移动到工作区）、`fileEdit`（文件编辑，含工作区其他文件夹）、`instructionsSkills`（技能）、`webChatBridge`（网页聊天）。
+- 默认开启：`history`（输入历史）、`optimize`（优化）、`predict`（建议下一条）、`quote`（划词引用）、`rollback`（检查点恢复）、`softPause`（运行进度）、`runAlerts`（运行通知）、`clearApproval`（清晰审批）、`contextInspect`（上下文检查）、`usage`（用量）、`sessionDelete`（删除会话）、`sessionMove`（移动到工作区）、`fileEdit`（文件编辑，含工作区其他文件夹）、`instructionsSkills`（技能）、`webChatBridge`（网页聊天）。
 - 默认关闭：`browserAgent`（浏览器控制；Mac：`auto` / `chrome` / `safari`；Windows：`auto` / `chrome` / `edge`；Linux：`auto` / `chrome`）。
 - 默认开启但未绑定不工作：`remoteControl`（远程控制；绑定码一次性、10 分钟有效；只控制已有会话）。
 
@@ -127,7 +122,7 @@
   - 账单与上下文在本地汇总；余额使用 Desktop 已保存凭据，插件不保存密钥；无遥测上传。
   - 与第三方插件能力重叠时只提示，不自动关闭对方。
 - **通用边界：**
-  - 暂停后续只拦住之后尚未发生的模型调用。
+  - 运行进度里的暂停只拦住之后尚未发生的模型调用。
   - 运行通知走系统通知中心，失败则回到应用后补提示。
   - 上下文占用与 Token 用量为估算 / 汇总，不是发票。
   - 检查点恢复不涉及进程、终端、未跟踪文件或二进制文件。

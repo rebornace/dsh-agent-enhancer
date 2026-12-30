@@ -5792,7 +5792,7 @@ button.toolbarIcon > svg {
   outline-offset: 2px;
 }
 
-/* Tool keepalive — above composer (conversation.input.dock), like official notice. */
+/* Run progress — above composer (conversation.input.dock), like official notice. */
 .toolAliveDock {
   display: flex;
   align-items: center;

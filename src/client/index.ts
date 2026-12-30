@@ -854,7 +854,6 @@ export function apply(ctx: Context): void {
 
     const contextInspectEnabled = () => resolveSettings(form.getSnapshot().value).contextInspectEnabled
     const usageEnabled = () => resolveSettings(form.getSnapshot().value).usageEnabled
-    const toolAliveEnabled = () => resolveSettings(form.getSnapshot().value).toolAliveEnabled
     const inspectContext = (
       sessionId: SessionId,
       category: ContextInspectCategory,
@@ -864,11 +863,6 @@ export function apply(ctx: Context): void {
       sessionId: SessionId,
       signal: AbortSignal,
     ) => agentEnhancerCompactContext.invoke(mountedCtx.remote, { sessionId }, signal)
-    const AliveDock = (props: PropsRuntime<'conversation.input.dock'>) => createElement(ToolAliveInputDock, {
-      ...props,
-      t: tContext,
-      getRemote: () => agentEnhancerRemote,
-    })
     const ContextDock = (props: PropsRuntime<'conversation.composer.dock'>) => createElement(ContextInspectDock, {
       ...props,
       enabled: contextInspectEnabled,
@@ -959,26 +953,6 @@ export function apply(ctx: Context): void {
       BrowserAgentTabTitle,
       { ...props, t: tContext },
     )
-    mountedCtx.effect(() => {
-      const disposers: Array<() => void> = []
-      const synchronize = () => {
-        if (!toolAliveEnabled()) {
-          while (disposers.length > 0) disposers.pop()?.()
-          return
-        }
-        if (disposers.length > 0) return
-        disposers.push(mountedCtx.slots.inject('conversation.input.dock', () => mountedCtx.slots.register({
-          name: 'conversation.input.dock', id: 'agent-enhancer-tool-alive', order: 30,
-          locale: 'agent-enhancer',
-        }, AliveDock)))
-      }
-      const unsubscribe = form.subscribe(synchronize)
-      synchronize()
-      return () => {
-        unsubscribe()
-        while (disposers.length > 0) disposers.pop()?.()
-      }
-    })
     mountedCtx.effect(() => {
       const disposers: Array<() => void> = []
       const synchronize = () => {
@@ -1349,13 +1323,22 @@ export function apply(ctx: Context): void {
       {
         ...props,
         rollback: rollbackEnabled() ? rollbackFor(props.sessionId) : undefined,
-        softPause: softPauseEnabled() ? softPauseFor(props.sessionId) : undefined,
         tEnhancer,
         onOpenTimeline: rollbackEnabled()
           ? turn => { openTimeline(props.sessionId, turn) }
           : undefined,
       },
     )
+    const AliveDock = (props: PropsRuntime<'conversation.input.dock'>) => createElement(ToolAliveInputDock, {
+      ...props,
+      t: tEnhancer,
+      getRemote: () => agentEnhancerRemote,
+      softPauseFor,
+    })
+    const progressDisposers: Array<() => void> = []
+    const disableProgress = () => {
+      while (progressDisposers.length > 0) progressDisposers.pop()?.()
+    }
     const rollbackOverlay = (props: PropsRuntime<'conversation.input.overlay'>) => createElement(
       RollbackModalHost,
       {
@@ -1384,17 +1367,28 @@ export function apply(ctx: Context): void {
     const disableAll = () => {
       disableUserNode()
       disableRollbackChrome()
+      disableProgress()
       disposeSoftPause()
     }
     mountedCtx.effect(() => {
       const synchronize = () => {
         const rb = rollbackEnabled()
         const sp = softPauseEnabled()
-        if (!sp) disposeSoftPause()
-        else {
+        if (!sp) {
+          disableProgress()
+          disposeSoftPause()
+        } else {
           for (const softPause of softPauseSessions.values()) softPause.refreshSettings()
+          if (progressDisposers.length === 0) {
+            progressDisposers.push(mountedCtx.slots.inject('conversation.input.dock', () => mountedCtx.slots.register({
+              name: 'conversation.input.dock',
+              id: 'agent-enhancer-tool-alive',
+              order: 30,
+              locale: 'agent-enhancer',
+            }, AliveDock as never)))
+          }
         }
-        if (rb || sp) {
+        if (rb) {
           if (userNodeDisposers.length === 0) {
             userNodeDisposers.push(mountedCtx.slots.inject('conversation.chat.user-actions', () => mountedCtx.slots.register({
               name: 'conversation.chat.user-actions',

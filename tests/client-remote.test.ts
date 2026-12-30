@@ -455,8 +455,9 @@ it('registers user message actions only while enabled and cleans up on unload', 
     for (const listener of listeners) listener()
   })
   await vi.waitFor(() => {
-    expect(registrations.filter(entry => entry.name === 'conversation.chat.user-actions' && entry.id === 'agent-enhancer-user-actions')).toHaveLength(1)
+    expect(registrations.filter(entry => entry.name === 'conversation.input.dock' && entry.id === 'agent-enhancer-tool-alive')).toHaveLength(1)
   })
+  expect(registrations.filter(entry => entry.name === 'conversation.chat.user-actions' && entry.id === 'agent-enhancer-user-actions')).toHaveLength(0)
   expect(registrations.filter(entry => entry.id === 'agent-enhancer-rollback')).toHaveLength(0)
 
   act(() => {

@@ -2,7 +2,7 @@ import { AUTO_MODEL, AUTO_PROVIDER } from './host/auto-route/sentinel.ts'
 import type { AutoRouteMap } from './host/auto-route/types.ts'
 
 export const MODULES = [
-  'history', 'optimize', 'predict', 'quote', 'rollback', 'softPause', 'runAlerts', 'toolAlive', 'contextInspect', 'usage',
+  'history', 'optimize', 'predict', 'quote', 'rollback', 'softPause', 'runAlerts', 'contextInspect', 'usage',
   'sessionDelete', 'sessionMove', 'fileEdit', 'instructionsSkills', 'webChatBridge', 'browserAgent',
   'remoteControl', 'clearApproval',
 ] as const
@@ -284,7 +284,6 @@ export const DEFAULT_SETTINGS: EnhancerSettings = {
   fileEditEnabled: true,
   softPauseEnabled: true,
   runAlertsEnabled: true,
-  toolAliveEnabled: true,
   runAlertsLevel: 'unfocused',
   browserAgentEnabled: false,
   browserAgentBrowser: 'auto',
@@ -361,7 +360,6 @@ export function resolveSettings(value: Partial<EnhancerSettings> | undefined): E
     fileEditEnabled: value?.fileEditEnabled ?? true,
     softPauseEnabled: value?.softPauseEnabled ?? true,
     runAlertsEnabled: value?.runAlertsEnabled ?? true,
-    toolAliveEnabled: value?.toolAliveEnabled ?? true,
     runAlertsLevel: resolveRunAlertsLevel(value?.runAlertsLevel),
     browserAgentEnabled: value?.browserAgentEnabled ?? false,
     browserAgentBrowser: resolveBrowserAgentBrowser(value?.browserAgentBrowser),

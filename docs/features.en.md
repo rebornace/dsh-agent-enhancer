@@ -20,11 +20,14 @@ Previews:
 <a href="./images/optimize-and-predict.png"><img src="./images/thumbs/optimize-and-predict.png" alt="Optimize & suggest" width="56" height="56" /></a>
 <a href="./images/select-to-quote.png"><img src="./images/thumbs/select-to-quote.png" alt="Quote" width="56" height="56" /></a>
 
-## Pause next
+## Run progress
 
-- Click **Pause / Resume** on the latest user message.
-- Pausing only holds **later model calls** that have not happened yet to save tokens; the current reply and in-flight tools still finish.
-- Official Stop remains a hard interrupt.
+On by default. Turning it off hides both the strip and pause.
+
+- While a task runs, the strip above the composer shows the current step and elapsed time, with **Pause next**.
+- After pause, the strip says later model calls are held; the current reply and in-flight tools still finish. The button becomes **Resume**.
+- Pause only holds model calls that have **not happened yet**. Official Stop remains a hard interrupt.
+- If a subagent is still running after this turn ends, the strip stays so you can hold the next step.
 
 ## Run notifications
 
@@ -41,14 +44,6 @@ On by default.
 - When the approval belongs to a **background session**, the same composer approval card takes over the composer of the session you are viewing, labeled “From session: …” with **Open session**. Opening the owning session moves the card there with no duplicate; it never covers another pending question / approval in the current session.
 - With Remote control on, desktop and IM share the same decision (first decision wins).
 - Browser mutations use their own same-style card with a target thumbnail and a 15-minute wait; see [Browser control](./browser-control.en.md).
-
-## Tool keepalive
-
-On by default.
-
-- While a turn runs long (including short poll tools after a launch), show this / latest step above the composer with elapsed time since that step started (session trajectory clock, distinct from the whole-turn “Deep searching” timer).
-- After about 30 seconds without new output, add a “still working” note.
-- Does not change the official work-details setting or replace the official terminal block.
 
 ## Checkpoint restore
 
@@ -116,7 +111,7 @@ The **Agent Enhancer** settings page contains:
 
 Feature toggles:
 
-- On by default: `history`, `optimize`, `predict`, `quote`, `rollback`, `softPause`, `runAlerts`, `toolAlive`, `clearApproval`, `contextInspect`, `usage`, `sessionDelete`, `sessionMove`, `fileEdit` (includes the workspace’s other folders), `instructionsSkills`, `webChatBridge`.
+- On by default: `history`, `optimize`, `predict`, `quote`, `rollback`, `softPause`, `runAlerts`, `clearApproval`, `contextInspect`, `usage`, `sessionDelete`, `sessionMove`, `fileEdit` (includes the workspace’s other folders), `instructionsSkills`, `webChatBridge`.
 - Off by default: `browserAgent` (Mac: `auto` / `chrome` / `safari`; Windows: `auto` / `chrome` / `edge`; Linux: `auto` / `chrome`).
 - On by default but inert until paired: `remoteControl` (one-shot 6-digit bind codes valid for 10 minutes; controls existing sessions only).
 
@@ -127,7 +122,7 @@ Feature toggles:
   - Bills and context are summarized locally; balances use Desktop-stored credentials — this plugin ships no secrets; no telemetry upload.
   - When a third-party plugin overlaps, this plugin only hints and never disables it.
 - **General limits:**
-  - Pause next only holds model calls that have not happened yet.
+  - Pause on the run-progress strip only holds model calls that have not happened yet.
   - Run notifications use the system notification center; if that fails, a toast appears after you return.
   - Context usage and token usage are estimates / summaries, not invoices.
   - Checkpoint restore never covers processes, terminals, untracked files or binaries.
