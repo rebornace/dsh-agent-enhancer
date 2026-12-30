@@ -154,7 +154,7 @@ const translations: Record<string, string> = {
   runAlertsLevel_always: 'Always',
   overlapSoftPause: 'Another soft-pause plugin is enabled. Agent Enhance soft pause remains enabled.',
   contextInspect: 'Context details',
-  contextInspectDescription: 'Click System / Tools / Messages on the official context meter to open details in the right sidebar',
+  contextInspectDescription: 'Click the usage ring for the official occupancy card; open a category in the sidebar for the occupancy report, item list, and details, plus compact and the compaction summary',
   usage: 'Model bill',
   usageDescription: 'Composer token meter and right-sidebar model bill (local totals; provider balances on Settings → Models stay available)',
   quote: 'Select to quote',

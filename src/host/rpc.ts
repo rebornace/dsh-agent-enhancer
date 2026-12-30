@@ -119,6 +119,7 @@ const contextInspectItemSchema = z.strictObject({
   tokens: z.number().int().nonnegative(),
   kind: contextInspectKindSchema,
   replaced: z.boolean(),
+  checkpoint: z.boolean().optional(),
 })
 const contextInspectPressureSchema = z.strictObject({
   projectedTokens: z.number().int().nonnegative().optional(),
@@ -132,6 +133,30 @@ const contextInspectEventMarkSchema = z.strictObject({
   shadowed: z.number().int().nonnegative(),
   title: z.string(),
 })
+const contextInspectOverviewSchema = z.strictObject({
+  percent: z.number().int().nonnegative().max(100).optional(),
+  usedTokens: z.number().int().nonnegative().optional(),
+  contextWindow: z.number().int().positive().optional(),
+  systemTokens: z.number().int().nonnegative(),
+  toolsTokens: z.number().int().nonnegative(),
+  messageTokens: z.number().int().nonnegative(),
+  messageCount: z.number().int().nonnegative(),
+  largestItemTokens: z.number().int().nonnegative(),
+  compactableCount: z.number().int().nonnegative(),
+  compactableTokens: z.number().int().nonnegative(),
+  summaryTokens: z.number().int().nonnegative(),
+  userTokens: z.number().int().nonnegative(),
+  injectTokens: z.number().int().nonnegative(),
+  assistantTokens: z.number().int().nonnegative(),
+  toolResultTokens: z.number().int().nonnegative(),
+  developerTokens: z.number().int().nonnegative(),
+  topMessages: z.array(contextInspectItemSchema),
+  compaction: z.strictObject({
+    summarySeq: z.number().int().nonnegative(),
+    items: z.number().int().nonnegative(),
+    tokens: z.number().int().nonnegative(),
+  }).optional(),
+})
 const contextInspectResultSchema = z.strictObject({
   sessionId: sessionIdSchema,
   category: contextInspectCategorySchema,
@@ -140,6 +165,7 @@ const contextInspectResultSchema = z.strictObject({
   items: z.array(contextInspectItemSchema),
   pressure: contextInspectPressureSchema,
   events: z.array(contextInspectEventMarkSchema),
+  overview: contextInspectOverviewSchema.optional(),
 })
 const contextInspectRequestCodec = codec('dsh-agent-enhancer#ContextInspectRequest', contextInspectRequestSchema)
 const contextInspectResultCodec = codec('dsh-agent-enhancer#ContextInspectResult', contextInspectResultSchema)
@@ -153,7 +179,17 @@ const contextCompactResultSchema = z.strictObject({
   shadowedCount: z.number().int().nonnegative(),
   shadowedTokens: z.number().int().nonnegative(),
 })
+const contextCompactSummaryRequestSchema = z.strictObject({
+  sessionId: sessionIdSchema,
+})
+const contextCompactSummaryResultSchema = z.strictObject({
+  sessionId: sessionIdSchema,
+  summarySeq: z.number().int().nonnegative(),
+  markdown: z.string().min(1),
+})
 const contextCompactRequestCodec = codec('dsh-agent-enhancer#ContextCompactRequest', contextCompactRequestSchema)
+const contextCompactSummaryRequestCodec = codec('dsh-agent-enhancer#ContextCompactSummaryRequest', contextCompactSummaryRequestSchema)
+const contextCompactSummaryResultCodec = codec('dsh-agent-enhancer#ContextCompactSummaryResult', contextCompactSummaryResultSchema)
 const contextCompactResultCodec = codec('dsh-agent-enhancer#ContextCompactResult', contextCompactResultSchema)
 
 export const deleteSessionRequestSchema = z.strictObject({
@@ -1764,6 +1800,19 @@ export const remoteInfo = createTypertRemoteInfo({
       }],
       cancellation: { parameter: 'signal' },
       result: contextCompactResultCodec,
+    },
+    'agentEnhancer/compactSummary': {
+      service: 'agentEnhancer',
+      implementation: 'compactSummary',
+      invocation: { kind: 'direct' },
+      parameters: [{
+        name: 'request',
+        source: 'json',
+        codec: contextCompactSummaryRequestCodec,
+        strictCodec: contextCompactSummaryRequestCodec,
+      }],
+      cancellation: { parameter: 'signal' },
+      result: contextCompactSummaryResultCodec,
     },
     'agentEnhancer/deleteSession': {
       service: 'agentEnhancer',

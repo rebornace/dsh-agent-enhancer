@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync } from 'node:
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-token-meter'
 import z from '@deepseek-ai/schemastery'
 import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
 import { RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
@@ -175,8 +176,13 @@ import type {
   UpdateSkillFromGitResult,
 } from './instructions-skills/types.ts'
 import { getSkillInstallProgressSnapshot } from './instructions-skills/install-progress.ts'
-import { inspectContextCategory, pressureFromProjection } from './context-inspect.ts'
-import type { ContextInspectRequest, ContextInspectResult } from './context-inspect.ts'
+import { buildContextOverview, inspectContextCategory, pressureFromProjection, readCompactionSummary } from './context-inspect.ts'
+import type {
+  ContextCompactSummaryRequest,
+  ContextCompactSummaryResult,
+  ContextInspectRequest,
+  ContextInspectResult,
+} from './context-inspect.ts'
 import { installAutoSessionRoute } from './auto-route/session-hook.ts'
 import { SoftPauseGate } from './soft-pause/gate.ts'
 import { installSoftPause } from './soft-pause/live.ts'
@@ -588,19 +594,61 @@ export class AgentEnhancerService extends TypertRemoteService {
       })
     }
     try {
-      const inspected = inspectContextCategory(agent.session, request.category, this.ctx.tokenMeter)
-      const pressureView = this.ctx.sessionProjections
-        .snapshot(agent.session, ['contextPressure'])
+      const views = this.ctx.sessionProjections
+        .snapshot(agent.session, ['contextPressure', 'contextBreakdown'])
         .values
-        .contextPressure
+      const breakdown = views.contextBreakdown
+      const inspected = inspectContextCategory(agent.session, request.category, this.ctx.tokenMeter, {
+        systemTokens: breakdown?.systemTokens,
+        toolsTokens: breakdown?.toolsTokens,
+        messageTokens: breakdown?.messageTokens,
+      })
+      const pressureView = views.contextPressure
+      const pressure = pressureFromProjection(pressureView)
       return {
         sessionId: request.sessionId,
         ...inspected,
-        pressure: pressureFromProjection(pressureView),
+        pressure,
+        overview: buildContextOverview(agent.session, this.ctx.tokenMeter, {
+          systemTokens: breakdown?.systemTokens,
+          toolsTokens: breakdown?.toolsTokens,
+          messageTokens: breakdown?.messageTokens,
+        }, pressure),
       }
     } catch (error) {
       if (signal.aborted) throw error
       throw new RemoteError('agent-enhancer/failed', 'Context inspect failed', { code: 'MODEL_FAILED' })
+    }
+  }
+
+  async compactSummary(
+    request: ContextCompactSummaryRequest,
+    signal: AbortSignal,
+  ): Promise<ContextCompactSummaryResult> {
+    this.assertOwner()
+    signal.throwIfAborted()
+    const agent = this.ctx.agents.get(request.sessionId)
+    if (agent === undefined) {
+      throw new RemoteError('agent-enhancer/failed', 'Session not available for compaction summary', {
+        code: 'SESSION_CHANGED',
+      })
+    }
+    try {
+      const summary = readCompactionSummary(agent.session, this.ctx.tokenMeter)
+      if (summary === undefined) {
+        throw new RemoteError('agent-enhancer/failed', 'Compaction summary is not available', {
+          code: 'MODEL_FAILED',
+        })
+      }
+      return {
+        sessionId: request.sessionId,
+        summarySeq: summary.summarySeq,
+        markdown: summary.markdown,
+      }
+    } catch (error) {
+      if (signal.aborted) throw error
+      if (error instanceof RemoteError) throw error
+      throw new RemoteError('agent-enhancer/failed', 'Compaction summary failed', { code: 'MODEL_FAILED' })
     }
   }
 

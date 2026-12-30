@@ -2,12 +2,19 @@
 
 ## Unreleased
 
+## 0.7.4 - 2026-12-30
+
+占用侧栏改成完整一页，并把运行进度和 Mac 通知收成当前用法。兼容范围仍是 `>=0.4.0-rc.1 <0.5.0-0`。
+
 ### Changed
 
+- **上下文占用：** 点占用环仍打开官方系统 / 工具 / 消息卡片。点分类行打开右侧栏占用报告：上下文大小、已用 token、窗口余量、占用环形图，以及各类占用（含压缩后的对话）。报告和条目列表共用完整侧栏，按一整页连续滚动；可筛选、搜索，点开后在侧栏阅读全文。窗口将满时提示剩余空间。会话已经压缩过时，侧栏有 **压缩摘要**。压缩上下文用图标，悬停查看说明。测试：`tests/context-judgment.test.ts`、`tests/context-inspect.test.ts`、`tests/context-enhance-meter.test.ts`、`tests/context-right-tab.test.tsx`。
 - **运行进度：** 「暂停后续」和「工具保活」合成一个默认开启的开关。输入框上方显示当前步骤与用时，并用暂停 / 继续图标拦住后续模型调用；当前回复与已发出的工具仍会跑完。悬停说明挂到页面外层，避免输入区跟着抖动。用户消息上不再放暂停按钮。官方发送 / 停止不变。远程「暂停 / 继续」跟随这个开关。旧的保活开关不再读取。回合已经结束且没有子代理在跑时，残留的暂停会放开，下一句用户消息不会被悄悄拦住。测试：`tests/run-progress-dock.test.tsx`、`tests/soft-pause-idle.test.ts`、`tests/tool-alive-settings.test.ts`。
 
 ### Fixed
 
+- **上下文占用：** 压缩进行中时，图标改为官方转圈，长时间压缩时能看出仍在进行。测试：`tests/context-right-tab.test.tsx`。
+- **建议下一条：** 占位提示可以换行，输入框会跟着长高，不再把超出一行的建议收成省略号。测试：`tests/prediction-placeholder.test.tsx`、`tests/client-css.test.ts`。
 - **运行通知（Mac）：** 插件宿主是 Node 进程，加载不了 Electron `Notification`，所以失焦提醒改由 Desktop 窗口发出系统通知。点击后打开对应会话；首次会请求通知权限，被拒绝则回到窗口后用提示条补一条。微信远程的桌面提醒走同一条路径。Windows 上的允许 / 拒绝 / 短答不变。测试：`tests/run-alerts-deliver.test.ts`、`tests/run-alerts-pending-notify.test.ts`、`tests/run-alerts-rpc.test.ts`。
 
 ### Docs
@@ -15,6 +22,7 @@
 - README 与开发说明增加 DSH Desktop 与插件版本对照表，旧宿主可按表安装对应插件。
 - 功能说明改为输入框上方的运行进度条。
 - 功能说明与远程控制说明补充 Mac 系统通知由 Desktop 窗口发出，点击后打开对应会话。
+- 功能说明改为点占用环打开官方占用卡片；右侧栏用完整显示区域连续展示占用报告和条目列表、详情。
 
 ## 0.7.3 - 2026-12-29
 

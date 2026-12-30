@@ -9,7 +9,12 @@ function auxiliaryCode(value: unknown, fallback: AuxiliaryErrorCode): AuxiliaryE
     : fallback
 }
 import type { ContextCompactRequest, ContextCompactResult } from '../host/context-compact.ts'
-import type { ContextInspectRequest, ContextInspectResult } from '../host/context-inspect.ts'
+import type {
+  ContextCompactSummaryRequest,
+  ContextCompactSummaryResult,
+  ContextInspectRequest,
+  ContextInspectResult,
+} from '../host/context-inspect.ts'
 import type {
   ProviderBalances,
   ProviderBalancesRequest,
@@ -145,6 +150,21 @@ export const clientRemoteInfo = {
     }],
     cancellation: { parameter: 'signal' },
     result: codec('dsh-agent-enhancer#ContextCompactResult'),
+  }, {
+    id: 'dsh-agent-enhancer#agentEnhancer/compactSummary',
+    service: 'agentEnhancer',
+    namespace: 'agentEnhancer',
+    method: 'compactSummary',
+    implementation: 'compactSummary',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'request',
+      wire: 'request',
+      source: 'json',
+      codec: codec('dsh-agent-enhancer#ContextCompactSummaryRequest'),
+    }],
+    cancellation: { parameter: 'signal' },
+    result: codec('dsh-agent-enhancer#ContextCompactSummaryResult'),
   }, {
     id: 'dsh-agent-enhancer#agentEnhancer/deleteSession',
     service: 'agentEnhancer',
@@ -1076,6 +1096,32 @@ export const agentEnhancerCompactContext = {
       const code = result.error.code === 'agent-enhancer/failed'
         ? auxiliaryCode(result.error.details.code, 'COMPACT_FAILED')
         : 'COMPACT_FAILED'
+      throw new AuxiliaryError(code)
+    }
+    return result.value
+  },
+}
+
+type CompactSummaryCall = (
+  request: ContextCompactSummaryRequest,
+  signal?: AbortSignal,
+) => Promise<RemoteResult<ContextCompactSummaryResult>>
+
+export const agentEnhancerCompactSummary = {
+  async invoke(remote: unknown, request: ContextCompactSummaryRequest, signal?: AbortSignal) {
+    const namespace = Reflect.get(remote as object, 'agentEnhancer') as object
+    const call = Reflect.get(namespace, 'compactSummary') as CompactSummaryCall
+    let result: RemoteResult<ContextCompactSummaryResult>
+    try {
+      result = await call.apply(namespace, [request, signal])
+    } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
+      throw new AuxiliaryError('MODEL_FAILED')
+    }
+    if (!result.ok) {
+      const code = result.error.code === 'agent-enhancer/failed'
+        ? auxiliaryCode(result.error.details.code, 'MODEL_FAILED')
+        : 'MODEL_FAILED'
       throw new AuxiliaryError(code)
     }
     return result.value

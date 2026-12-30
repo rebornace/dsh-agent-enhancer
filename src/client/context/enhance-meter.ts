@@ -83,7 +83,7 @@ function enhancePanel(panel: HTMLElement, options: ContextMeterEnhanceOptions): 
   })
 }
 
-/** Drill System / Tools / Messages into context details. Does not own the bill entry. */
+/** Drill System / Tools / Messages into the occupancy sidebar. Does not own the bill entry. */
 export function installContextMeterEnhance(options: ContextMeterEnhanceOptions): () => void {
   const scan = () => {
     const panel = findOpenContextMeterPanel()

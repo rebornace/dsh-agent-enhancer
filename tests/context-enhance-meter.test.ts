@@ -76,30 +76,62 @@ function mountTokenUsagePanel(): { panel: HTMLElement, title: HTMLElement } {
   return { panel, title }
 }
 
+function mountContextMeterTrigger(): HTMLButtonElement {
+  const dock = document.querySelector('[data-composer-dock]') ?? mountComposerDock()
+  const trigger = dock.querySelector('button[aria-haspopup="dialog"]')
+  if (!(trigger instanceof HTMLButtonElement)) throw new Error('missing meter trigger')
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('viewBox', '0 0 14 14')
+  trigger.append(svg)
+  trigger.append(document.createTextNode('9%'))
+  return trigger
+}
+
+const translate = (key: string, params?: Record<string, string | number>) => {
+  if (key.startsWith('contextInspectCategory_')) return key.slice('contextInspectCategory_'.length)
+  if (key === 'contextInspectOpenCategory') return `open ${params?.category}`
+  return key
+}
+
 describe('installContextMeterEnhance', () => {
   afterEach(() => {
     document.body.innerHTML = ''
   })
 
-  it('makes official context rows clickable and leaves Token 用量 alone', () => {
+  it('leaves the official occupancy ring alone and opens the sidebar from a category row', () => {
     const { panel, rows } = mountContextPanel()
+    const trigger = mountContextMeterTrigger()
+    const official = vi.fn()
+    trigger.addEventListener('click', official)
     const open = vi.fn()
     const dispose = installContextMeterEnhance({
       enabled: () => true,
       sessionId: () => 's1',
       open,
-      t: (key, params) => {
-        if (key.startsWith('contextInspectCategory_')) return key.slice('contextInspectCategory_'.length)
-        if (key === 'contextInspectOpenCategory') return `open ${params?.category}`
-        return key
-      },
+      t: translate,
     })
+
+    trigger.click()
+    expect(official).toHaveBeenCalledOnce()
+    expect(open).not.toHaveBeenCalled()
 
     expect(panel.getAttribute('data-agent-enhancer-context')).toBe('1')
     expect(rows[2]?.getAttribute('data-agent-enhancer-context-row')).toBe('messages')
     rows[2]?.click()
     expect(open).toHaveBeenCalledWith('messages')
     expect(panel.querySelector('[data-agent-enhancer-usage]')).toBeNull()
+
+    const usage = document.createElement('button')
+    usage.setAttribute('aria-haspopup', 'dialog')
+    const wrap = document.createElement('span')
+    wrap.setAttribute('data-composer-stat', 'usage')
+    wrap.append(usage)
+    document.querySelector('[data-composer-dock]')?.append(wrap)
+    const usageOpen = vi.fn()
+    usage.addEventListener('click', usageOpen)
+    usage.click()
+    expect(usageOpen).toHaveBeenCalledOnce()
+    expect(open).toHaveBeenCalledTimes(1)
     dispose()
   })
 
@@ -110,16 +142,33 @@ describe('installContextMeterEnhance', () => {
       enabled: () => true,
       sessionId: () => 's1',
       open,
-      t: (key, params) => {
-        if (key.startsWith('contextInspectCategory_')) return key.slice('contextInspectCategory_'.length)
-        if (key === 'contextInspectOpenCategory') return `open ${params?.category}`
-        return key
-      },
+      t: translate,
     })
 
     expect(panel.getAttribute('data-agent-enhancer-context')).toBe('1')
     rows[0]?.click()
     expect(open).toHaveBeenCalledWith('system')
+    dispose()
+  })
+
+  it('leaves the official occupancy card alone when the feature is off', () => {
+    const { panel, rows } = mountContextPanel()
+    const trigger = mountContextMeterTrigger()
+    const official = vi.fn()
+    trigger.addEventListener('click', official)
+    const open = vi.fn()
+    const dispose = installContextMeterEnhance({
+      enabled: () => false,
+      sessionId: () => 's1',
+      open,
+      t: translate,
+    })
+
+    trigger.click()
+    expect(official).toHaveBeenCalledOnce()
+    expect(panel.getAttribute('data-agent-enhancer-context')).toBeNull()
+    rows[2]?.click()
+    expect(open).not.toHaveBeenCalled()
     dispose()
   })
 })

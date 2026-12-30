@@ -31,6 +31,20 @@ it('only references design tokens the Desktop theme defines', async () => {
   expect(unknown).toEqual([])
 })
 
+it('keeps the occupancy sidebar as one scrolling surface', async () => {
+  const { rules } = await loadStyle()
+  const panel = rules.find(rule => rule.selectorText.includes('.contextRightPanel')
+    && rule.selectorText.includes('.contextRightPanelReading'))
+  const report = rules.find(rule => rule.selectorText === '.contextRightReport')
+  const list = rules.find(rule => rule.selectorText === '.contextRightList')
+  expect(panel).toBeDefined()
+  expect(report).toBeDefined()
+  expect(list).toBeDefined()
+  expect(panel!.style.getPropertyValue('overflow')).toBe('auto')
+  expect(report!.style.getPropertyValue('max-height')).toBe('')
+  expect(list!.style.getPropertyValue('overflow')).toBe('')
+})
+
 it('paints the browser approval card on an opaque theme surface', async () => {
   const { rules } = await loadStyle()
   const known = await themeTokens()

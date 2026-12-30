@@ -15,20 +15,22 @@ export interface ChartSlice {
 }
 
 const CATEGORY_COLORS: Record<ContextInspectCategory, string> = {
-  system: '#4c8bf5',
-  tools: '#2f9e6b',
-  messages: '#d4a017',
+  system: 'var(--dsw-alias-chart-system)',
+  tools: 'var(--dsw-alias-chart-tools)',
+  messages: 'var(--dsw-alias-chart-messages)',
 }
 
 const KIND_COLORS: Record<ContextInspectKind, string> = {
-  system: '#4c8bf5',
-  tools: '#2f9e6b',
+  system: 'var(--dsw-alias-chart-system)',
+  tools: 'var(--dsw-alias-chart-tools)',
   user: '#5b8def',
   inject: '#7c8cff',
-  assistant: '#d4a017',
+  assistant: 'var(--dsw-alias-chart-messages)',
   tool: '#2f9e6b',
   developer: '#8a94a6',
 }
+
+export const SUMMARY_COLOR = '#c98b3b'
 
 const ITEM_PALETTE = ['#4c8bf5', '#2f9e6b', '#d4a017', '#d97757', '#7c8cff', '#5cb8a0', '#c98b3b', '#8a94a6'] as const
 
@@ -44,6 +46,73 @@ export function colorForItem(index: number): string {
   return ITEM_PALETTE[index % ITEM_PALETTE.length]!
 }
 
+const DONUT_SIZE = 168
+const DONUT_RADIUS = (DONUT_SIZE - 16) / 2
+const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS
+
+/** Occupancy donut against the full window, with the used percent in the center. */
+export function ContextOccupancyDonut(props: {
+  readonly title: string
+  readonly slices: readonly ChartSlice[]
+  readonly usedTokens?: number
+  readonly contextWindow?: number
+  readonly percent?: number
+  readonly usedLabel: string
+  readonly hoveredId: string | null
+  readonly onHover: (id: string | null) => void
+}) {
+  const used = props.usedTokens ?? props.slices.reduce((sum, slice) => sum + slice.tokens, 0)
+  const window = props.contextWindow !== undefined && props.contextWindow > 0
+    ? props.contextWindow
+    : Math.max(used, 1)
+  const percent = props.percent ?? Math.min(100, Math.round(used / window * 100))
+  let offset = 0
+  return (
+    <div className={styles.contextDonut} aria-label={props.title}>
+      <svg
+        className={styles.contextDonutSvg}
+        viewBox={`0 0 ${DONUT_SIZE} ${DONUT_SIZE}`}
+        width={DONUT_SIZE}
+        height={DONUT_SIZE}
+        aria-hidden="true"
+      >
+        <circle
+          className={styles.contextDonutTrack}
+          cx={DONUT_SIZE / 2}
+          cy={DONUT_SIZE / 2}
+          r={DONUT_RADIUS}
+          transform={`rotate(-90 ${DONUT_SIZE / 2} ${DONUT_SIZE / 2})`}
+        />
+        {props.slices.map(slice => {
+          const length = Math.max(0, slice.tokens / window) * DONUT_CIRCUMFERENCE
+          const dashOffset = -offset
+          offset += length
+          const active = props.hoveredId === null || props.hoveredId === slice.id
+          return (
+            <circle
+              key={slice.id}
+              className={active ? styles.contextDonutSlice : styles.contextDonutSliceDim}
+              cx={DONUT_SIZE / 2}
+              cy={DONUT_SIZE / 2}
+              r={DONUT_RADIUS}
+              stroke={slice.color}
+              strokeDasharray={`${length} ${DONUT_CIRCUMFERENCE}`}
+              strokeDashoffset={dashOffset}
+              transform={`rotate(-90 ${DONUT_SIZE / 2} ${DONUT_SIZE / 2})`}
+              onMouseEnter={() => props.onHover(slice.id)}
+              onMouseLeave={() => props.onHover(null)}
+            />
+          )
+        })}
+      </svg>
+      <div className={styles.contextDonutCenter}>
+        <span className={styles.contextDonutPercent}>{percent}%</span>
+        <span className={styles.contextDonutUsed}>{props.usedLabel}</span>
+      </div>
+    </div>
+  )
+}
+
 /** Composition stack + legend meters + window headroom (Operate / DSH tokens). */
 export function ContextShareChart(props: {
   readonly title: string
@@ -53,6 +122,8 @@ export function ContextShareChart(props: {
   readonly pressure?: ContextInspectPressure
   readonly headroomLabel: string
   readonly occupiedLabel: string
+  /** Sidebar list: keep the stack and a one-line legend so item text can use the pane. */
+  readonly dense?: boolean
 }) {
   const tipId = useId()
   const [hoveredId, setHoveredId] = useState<string | null>(null)
@@ -73,20 +144,24 @@ export function ContextShareChart(props: {
     ? undefined
     : `${hovered.label} · ~${formatTokens(hovered.tokens)} · ${sharePercent(hovered.tokens, total)}%`
 
+  const dense = props.dense === true
+
   return (
-    <div className={styles.contextChart} aria-label={props.title}>
-      <div className={styles.contextChartHeading}>
-        <span className={styles.contextChartTitle}>{props.title}</span>
-        {!empty ? (
-          <span className={styles.contextChartTotal}>
-            ~{formatTokens(total)}
-            <span className={styles.contextChartTotalHint}> {props.totalLabel}</span>
-          </span>
-        ) : null}
-      </div>
+    <div className={dense ? styles.contextChartDense : styles.contextChart} aria-label={props.title}>
+      {dense ? null : (
+        <div className={styles.contextChartHeading}>
+          <span className={styles.contextChartTitle}>{props.title}</span>
+          {!empty ? (
+            <span className={styles.contextChartTotal}>
+              ~{formatTokens(total)}
+              <span className={styles.contextChartTotalHint}> {props.totalLabel}</span>
+            </span>
+          ) : null}
+        </div>
+      )}
 
       {empty ? (
-        <p className={styles.contextRightStatus}>{props.emptyLabel}</p>
+        dense ? null : <p className={styles.contextRightStatus}>{props.emptyLabel}</p>
       ) : (
         <>
           <div
@@ -120,40 +195,42 @@ export function ContextShareChart(props: {
             </div>
           </div>
 
-          <ul className={styles.contextChartLegend}>
-            {props.slices.map(slice => {
-              const share = sharePercent(slice.tokens, total)
-              const active = hoveredId === null || hoveredId === slice.id
-              return (
-                <li
-                  key={slice.id}
-                  className={active ? styles.contextChartLegendItem : styles.contextChartLegendItemDim}
-                  onMouseEnter={() => setHoveredId(slice.id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                >
-                  <span className={styles.contextChartSwatch} style={{ background: slice.color }} />
-                  <div className={styles.contextChartLegendMain}>
-                    <div className={styles.contextChartLegendTop}>
-                      <span className={styles.contextChartLegendLabel}>{slice.label}</span>
-                      <span className={styles.contextChartLegendMeta}>
-                        ~{formatTokens(slice.tokens)} · {share}%
-                      </span>
+          {dense ? null : (
+            <ul className={styles.contextChartLegend}>
+              {props.slices.map(slice => {
+                const share = sharePercent(slice.tokens, total)
+                const active = hoveredId === null || hoveredId === slice.id
+                return (
+                  <li
+                    key={slice.id}
+                    className={active ? styles.contextChartLegendItem : styles.contextChartLegendItemDim}
+                    onMouseEnter={() => setHoveredId(slice.id)}
+                    onMouseLeave={() => setHoveredId(null)}
+                  >
+                    <span className={styles.contextChartSwatch} style={{ background: slice.color }} />
+                    <div className={styles.contextChartLegendMain}>
+                      <div className={styles.contextChartLegendTop}>
+                        <span className={styles.contextChartLegendLabel}>{slice.label}</span>
+                        <span className={styles.contextChartLegendMeta}>
+                          ~{formatTokens(slice.tokens)} · {share}%
+                        </span>
+                      </div>
+                      <div className={styles.contextChartLegendTrack}>
+                        <div
+                          className={styles.contextChartLegendFill}
+                          style={{ width: `${share}%`, background: slice.color }}
+                        />
+                      </div>
                     </div>
-                    <div className={styles.contextChartLegendTrack}>
-                      <div
-                        className={styles.contextChartLegendFill}
-                        style={{ width: `${share}%`, background: slice.color }}
-                      />
-                    </div>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </>
       )}
 
-      {projected !== undefined || window !== undefined ? (
+      {!dense && (projected !== undefined || window !== undefined) ? (
         <div className={styles.contextHeadroom} aria-label={props.headroomLabel}>
           <div className={styles.contextHeadroomMeta}>
             <span>{props.occupiedLabel}</span>

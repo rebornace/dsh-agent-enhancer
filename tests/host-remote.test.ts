@@ -276,6 +276,9 @@ describe('composer configuration and Remote metadata', () => {
     expect(byMethod.compactContext).toMatchObject({
       cancellation: { parameter: 'signal' },
     })
+    expect(byMethod.compactSummary).toMatchObject({
+      cancellation: { parameter: 'signal' },
+    })
     expect(byMethod.deleteSession).toMatchObject({
       cancellation: { parameter: 'signal' },
     })

@@ -42,6 +42,42 @@ it('renders the suggestion as noninteractive placeholder text', () => {
   expect(placeholder?.querySelector('kbd')).toBeNull()
 })
 
+it('grows the empty composer so a wrapped suggestion is not clipped', () => {
+  vi.stubGlobal('ResizeObserver', class {
+    observe(): void {}
+    disconnect(): void {}
+  })
+  const host = document.createElement('div')
+  host.setAttribute('data-input-scroll', '')
+  const grow = document.createElement('div')
+  const input = document.createElement('div')
+  input.setAttribute('data-placeholder', '发送消息')
+  input.style.minHeight = '36px'
+  const official = document.createElement('div')
+  official.setAttribute('data-composer-placeholder', '')
+  grow.append(input, official)
+  host.append(grow)
+  document.body.append(host)
+
+  Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
+    configurable: true,
+    value() {
+      if ((this as HTMLElement).hasAttribute('data-agent-enhancer-prediction')) {
+        return { height: 72, width: 240, top: 0, left: 0, bottom: 72, right: 240, x: 0, y: 0, toJSON() { return {} } }
+      }
+      return { height: 24, width: 240, top: 0, left: 0, bottom: 24, right: 240, x: 0, y: 0, toJSON() { return {} } }
+    },
+  })
+
+  const { unmount } = render(<PredictionPlaceholder matched="先保持 fake-ip，不切回 redir-host，等观察几天再决定。" />, {
+    container: official,
+  })
+  expect(Number.parseFloat(input.style.minHeight)).toBeGreaterThan(36)
+  unmount()
+  expect(input.style.minHeight).toBe('')
+  host.remove()
+})
+
 it('registers the official placeholder chain and elects a live suggestion', async () => {
   const ctx = new Context()
   contexts.push(ctx)

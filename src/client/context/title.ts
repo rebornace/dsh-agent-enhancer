@@ -29,6 +29,7 @@ export function localizeItemTitle(
   item: ContextInspectItem,
   t: TranslateNS<'agent-enhancer'>,
 ): string {
+  if (item.checkpoint === true) return t('contextInspectSummary')
   const label = kindLabel(item.kind, t)
   switch (item.kind) {
     case 'system':

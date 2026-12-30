@@ -284,8 +284,16 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'extraFoldersNoSession' | 'extraFoldersUnavailable' | 'extraFoldersFailed' |
       'extraFoldersDenied' | 'extraFoldersNotFound' | 'extraFoldersSessionChanged' |
       'contextInspect' | 'contextInspectDescription' | 'contextInspectDetailTitle' | 'contextInspectNote' |
+      'contextInspectReport' | 'contextInspectWindowSize' | 'contextInspectUsedTokens' | 'contextInspectUsed' |
+      'contextInspectExplain' | 'contextInspectNearFull' | 'contextInspectNearFullBody' | 'contextInspectSummarized' |
       'contextInspectEmpty' | 'contextInspectApproxTotal' | 'contextInspectApproxBadge' |
-      'contextInspectOpenCategory' | 'contextInspectCategories' | 'contextInspectItemDetail' |
+      'contextInspectOpenCategory' | 'contextInspectOpenItem' | 'contextInspectReadItem' | 'contextInspectCategories' | 'contextInspectItemDetail' |
+      'contextInspectBack' | 'contextInspectCopy' | 'contextInspectCopied' | 'contextInspectCopyFailed' |
+      'contextInspectSearch' | 'contextInspectSearchEmpty' | 'contextInspectFilterAll' | 'contextInspectOccupiedMeta' |
+      'contextInspectMore' |
+      'contextInspectNoPressure' | 'contextInspectTight' | 'contextInspectHeavyItem' |
+      'contextInspectMessagesLead' | 'contextInspectLargest' |
+      'contextInspectCompactBlocked' |
       'contextInspectLoading' | 'contextInspectLoadFailed' | 'contextInspectNoSession' |
       'contextInspectChartOverview' | 'contextInspectChartCategory' | 'contextInspectChartMessages' |
       'contextInspectChartOther' |
@@ -295,6 +303,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'contextInspectHeadroom' | 'contextInspectOccupied' | 'contextInspectEvents' |
       'contextInspectEvent_compact' | 'contextInspectEvent_prune' | 'contextInspectEvent_replace' |
       'contextInspectReplaced' |
+      'contextInspectSummary' | 'contextInspectSummaryOpen' | 'contextInspectSummaryMeta' |
+      'contextInspectSummaryFailed' |
       'contextInspectCompact' | 'contextInspectCompactHint' | 'contextInspectCompacting' |
       'contextInspectCompactDone' | 'contextInspectCompactNoop' |
       'contextInspectCompactUnavailable' | 'contextInspectCompactBusy' | 'contextInspectCompactFailed' |
@@ -1016,15 +1026,40 @@ export const agentLocales = {
     fileEditNotFound: '文件不存在',
     fileEditSessionChanged: '会话已变化，请重新打开文件',
     contextInspect: '上下文占用',
-    contextInspectDescription: '点击占用环查看明细；可一键压缩上下文，并单独选择压缩用模型',
+    contextInspectDescription: '点占用环打开官方占用卡片；点分类在右侧栏查看占用报告、条目列表和详情，以及压缩和压缩摘要',
     usage: 'Token 用量',
     usageDescription: '在输入区查看 Token 用量，右侧栏汇总本机记录（设置 → 模型仍可查看账号余额）',
     contextInspectDetailTitle: '上下文占用',
-    contextInspectNote: '数字为估算值，按占用排序，便于了解当前窗口构成；不是账单精确值。',
+    contextInspectReport: '上下文占用报告',
+    contextInspectWindowSize: '上下文大小',
+    contextInspectUsedTokens: '已用 token 数',
+    contextInspectUsed: '已用',
+    contextInspectExplain: '上下文窗口包含当前对话里智能体能看到的全部内容：系统提示词、工具定义和对话消息。窗口将满时，压缩会把较早历史收成摘要，腾出空间。',
+    contextInspectNearFull: '上下文窗口即将用满',
+    contextInspectNearFullBody: '还剩约 {remaining}。压缩较早对话可以腾出空间。',
+    contextInspectSummarized: '压缩后的对话',
+    contextInspectNote: '数字为估算值，便于了解当前窗口构成；不是账单精确值。',
     contextInspectEmpty: '这一类当前没有可列出的条目。',
     contextInspectApproxTotal: '约 {tokens}',
     contextInspectApproxBadge: '约',
-    contextInspectOpenCategory: '在右侧栏查看{category}明细',
+    contextInspectOpenCategory: '在右侧栏查看{category}占用',
+    contextInspectOpenItem: '在侧栏查看{title}',
+    contextInspectReadItem: '阅读{title}',
+    contextInspectBack: '返回列表',
+    contextInspectCopy: '复制',
+    contextInspectCopied: '已复制',
+    contextInspectCopyFailed: '复制失败',
+    contextInspectSearch: '筛选条目',
+    contextInspectSearchEmpty: '没有匹配的条目。',
+    contextInspectFilterAll: '全部',
+    contextInspectOccupiedMeta: '{percent}% · ~{used} / {window}',
+    contextInspectMore: '其余 {count} 条 · 约 {tokens}',
+    contextInspectNoPressure: '当前 {percent}%，继续这个会话没有空间压力。',
+    contextInspectTight: '窗口已用 {percent}%。',
+    contextInspectHeavyItem: '有一条内容约占 {tokens}。',
+    contextInspectMessagesLead: '对话消息占了约 {tokens}。',
+    contextInspectLargest: '最大的是 {title}，约 {tokens}。',
+    contextInspectCompactBlocked: '当前没有可安全压缩的历史。',
     contextInspectCategories: '上下文分类',
     contextInspectItemDetail: '条目详情',
     contextInspectLoading: '正在加载上下文占用…',
@@ -1035,8 +1070,8 @@ export const agentLocales = {
     contextInspectChartMessages: '消息构成（约）',
     contextInspectChartOther: '其他',
     contextInspectCategory_system: '系统提示词',
-    contextInspectCategory_tools: '工具',
-    contextInspectCategory_messages: '消息',
+    contextInspectCategory_tools: '工具定义',
+    contextInspectCategory_messages: '对话消息',
     contextInspectKind_user: '用户',
     contextInspectKind_inject: '注入',
     contextInspectKind_assistant: '助手',
@@ -1049,8 +1084,12 @@ export const agentLocales = {
     contextInspectEvent_prune: '裁剪',
     contextInspectEvent_replace: '替换',
     contextInspectReplaced: '经压缩',
+    contextInspectSummary: '压缩摘要',
+    contextInspectSummaryOpen: '在侧栏查看压缩摘要',
+    contextInspectSummaryMeta: '已压缩 {items} 条（约 {tokens}）',
+    contextInspectSummaryFailed: '无法打开压缩摘要',
     contextInspectCompact: '压缩上下文',
-    contextInspectCompactHint: '压缩较早历史，释放上下文窗口',
+    contextInspectCompactHint: '压缩较早历史（约 {count} 项、{tokens}），近期对话会保留。',
     contextInspectCompacting: '正在压缩…',
     contextInspectCompactDone: '已压缩 {count} 项（约 {tokens}）',
     contextInspectCompactNoop: '当前没有可安全压缩的历史。',
@@ -1878,15 +1917,40 @@ export const agentLocales = {
     fileEditNotFound: 'File not found',
     fileEditSessionChanged: 'Session changed — reopen the file',
     contextInspect: 'Context usage',
-    contextInspectDescription: 'Click the usage ring for a breakdown; compact context in one click and pick a compact model',
+    contextInspectDescription: 'Click the usage ring for the official occupancy card; open a category in the sidebar for the occupancy report, item list, and details, plus compact and the compaction summary',
     usage: 'Token usage',
     usageDescription: 'View token usage from the composer; the right sidebar summarizes local totals (Settings → Models still shows account balance)',
     contextInspectDetailTitle: 'Context usage',
-    contextInspectNote: 'Approximate estimates, sorted by size, to understand the current window — not invoice-grade figures.',
+    contextInspectReport: 'Context usage report',
+    contextInspectWindowSize: 'Context size',
+    contextInspectUsedTokens: 'Tokens used',
+    contextInspectUsed: 'Used',
+    contextInspectExplain: 'The context window holds everything the agent can see in this chat: the system prompt, tool definitions, and conversation messages. When the window is nearly full, compacting turns older history into a summary and frees space.',
+    contextInspectNearFull: 'Context window is nearly full',
+    contextInspectNearFullBody: 'About {remaining} left. Compact older conversation to free space.',
+    contextInspectSummarized: 'Summarized conversation',
+    contextInspectNote: 'Approximate estimates to understand the current window — not invoice-grade figures.',
     contextInspectEmpty: 'Nothing to list in this category right now.',
     contextInspectApproxTotal: '~{tokens}',
     contextInspectApproxBadge: '~',
-    contextInspectOpenCategory: 'Open {category} details in the right sidebar',
+    contextInspectOpenCategory: 'Open {category} usage in the right sidebar',
+    contextInspectOpenItem: 'View {title} in the sidebar',
+    contextInspectReadItem: 'Read {title}',
+    contextInspectBack: 'Back to list',
+    contextInspectCopy: 'Copy',
+    contextInspectCopied: 'Copied',
+    contextInspectCopyFailed: 'Copy failed',
+    contextInspectSearch: 'Filter items',
+    contextInspectSearchEmpty: 'No matching items.',
+    contextInspectFilterAll: 'All',
+    contextInspectOccupiedMeta: '{percent}% · ~{used} / {window}',
+    contextInspectMore: '{count} more · ~{tokens}',
+    contextInspectNoPressure: 'Using {percent}%. This session still has room.',
+    contextInspectTight: 'The window is {percent}% full.',
+    contextInspectHeavyItem: 'One item is about {tokens}.',
+    contextInspectMessagesLead: 'Conversation messages take about {tokens}.',
+    contextInspectLargest: 'Largest is {title}, about {tokens}.',
+    contextInspectCompactBlocked: 'No safe history range to compact yet.',
     contextInspectCategories: 'Context categories',
     contextInspectItemDetail: 'Item detail',
     contextInspectLoading: 'Loading context usage…',
@@ -1897,8 +1961,8 @@ export const agentLocales = {
     contextInspectChartMessages: 'Message composition (~)',
     contextInspectChartOther: 'Other',
     contextInspectCategory_system: 'System',
-    contextInspectCategory_tools: 'Tools',
-    contextInspectCategory_messages: 'Messages',
+    contextInspectCategory_tools: 'Tool definitions',
+    contextInspectCategory_messages: 'Conversation messages',
     contextInspectKind_user: 'User',
     contextInspectKind_inject: 'Injected',
     contextInspectKind_assistant: 'Assistant',
@@ -1911,8 +1975,12 @@ export const agentLocales = {
     contextInspectEvent_prune: 'Prune',
     contextInspectEvent_replace: 'Replace',
     contextInspectReplaced: 'Compacted',
+    contextInspectSummary: 'Compaction summary',
+    contextInspectSummaryOpen: 'View compaction summary in the sidebar',
+    contextInspectSummaryMeta: 'Compacted {items} items (~{tokens})',
+    contextInspectSummaryFailed: 'Could not open the compaction summary',
     contextInspectCompact: 'Compact context',
-    contextInspectCompactHint: 'Summarize older history and free context window space',
+    contextInspectCompactHint: 'Summarize older history (~{count} items, {tokens}) and keep the recent conversation.',
     contextInspectCompacting: 'Compacting…',
     contextInspectCompactDone: 'Compacted {count} items (~{tokens})',
     contextInspectCompactNoop: 'No safe history range to compact yet.',

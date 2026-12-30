@@ -10,7 +10,7 @@
 
 - `Alt+R` 搜索输入历史（`↑↓` 翻看仍交给官方）。
 - 右侧 **优化** 可改写当前输入，支持撤销。
-- 回复结束后，「建议下一条」出现在输入框占位提示里，按 `Tab` 采纳。输入后再删空，这条建议会重新出现。
+- 回复结束后，「建议下一条」出现在输入框占位提示里，按 `Tab` 采纳。建议过长时会换行，输入框跟着长高。输入后再删空，这条建议会重新出现。
 - 在预览 / 编辑器 / 终端中划词后选择 **引用文本**；对话正文使用官方划词引用。
 - **边界：** 划词引用不调用模型；流式回复与 HTML / PDF / Excel 预览暂不支持划词。覆盖预览、编辑器、终端，不替换官方对话划词。
 
@@ -78,7 +78,7 @@
 ## Token 用量、上下文与 Auto 路由
 
 - **Token 用量：** 输入区入口 → 用量汇总；**设置 → 模型** 查看账号余额。账单单据与上下文在本地汇总；余额使用 Desktop 已保存凭据，插件不携带密钥；「约 ¥」不是发票。
-- **上下文占用：** 占用环 → 右侧明细；可一键压缩上下文。占用数值为估算。
+- **上下文占用：** 点输入区下方的占用环，打开官方系统 / 工具 / 消息卡片。点分类行后，右侧栏用完整显示区域连续展示占用报告和条目列表：上下文大小、已用 token、窗口余量、占用环形图、各类占用，以及按系统提示词、工具定义、对话消息列出的条目。可筛选和搜索；点开一条后在侧栏阅读全文。窗口将满时提示剩余空间，并可压缩上下文。会话已经压缩过时，侧栏有 **压缩摘要**，点开后查看完整摘要。压缩上下文用图标，悬停可看说明。占用数值为估算。
 - **Auto 路由：** 在模型列表选择 **Auto**；在设置中映射 Instant / Thinking / Pro。
 
 预览：
@@ -87,7 +87,6 @@
 <a href="./images/model-bill.png"><img src="./images/thumbs/model-bill.png" alt="用量汇总" width="56" height="56" /></a>
 <a href="./images/provider-balance.png"><img src="./images/thumbs/provider-balance.png" alt="账号余额" width="56" height="56" /></a>
 <a href="./images/context-meter.png"><img src="./images/thumbs/context-meter.png" alt="上下文占用" width="56" height="56" /></a>
-<a href="./images/context-details.png"><img src="./images/thumbs/context-details.png" alt="上下文明细" width="56" height="56" /></a>
 <a href="./images/auto-model-picker.png"><img src="./images/thumbs/auto-model-picker.png" alt="Auto 选择" width="56" height="56" /></a>
 <a href="./images/auto-routing-settings.png"><img src="./images/thumbs/auto-routing-settings.png" alt="Auto 路由" width="56" height="56" /></a>
 

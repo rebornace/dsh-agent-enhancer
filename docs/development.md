@@ -9,7 +9,7 @@
 | 方式 | 步骤 |
 | --- | --- |
 | **应用内（推荐）** | **设置 → 插件** 搜索 `dsh-agent-enhancer` / **智能体增强** → 安装 → 重启 |
-| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.3` |
+| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.4` |
 | **开发** | `corepack pnpm install --frozen-lockfile` → `corepack pnpm desktop:link` → 重启；切回线上：`corepack pnpm desktop:npm` |
 
 - 可选市场：[dsh-market](https://github.com/dsh-market/dsh-market)（应用内搜索 `dshmarket`，勿用 `web` profile）。
@@ -23,14 +23,14 @@
 
 | 你的 DSH Desktop | 安装这个插件 | 该插件声明的 DSH 范围 |
 | --- | --- | --- |
-| `0.4.1-alpha.1` | `0.7.3` | `>=0.4.0-rc.1 <0.5.0-0` |
-| `0.4.0-rc.1`、`0.4.0-rc.2` | `0.7.3` | `>=0.4.0-rc.1 <0.5.0-0` |
+| `0.4.1-alpha.1` | `0.7.4` | `>=0.4.0-rc.1 <0.5.0-0` |
+| `0.4.0-rc.1`、`0.4.0-rc.2` | `0.7.4` | `>=0.4.0-rc.1 <0.5.0-0` |
 | `0.3.0-rc.1` ～ `0.3.0-rc.5` | `0.6.5` | `>=0.3.0-rc.1 <0.4.0-0` |
 | `0.2.2-rc.2` ～ `0.2.2-rc.5` | `0.5.4` | `>=0.2.2-rc.2 <0.3.0-0` |
 | `0.2.2-rc.1` | `0.3.11` | `>=0.2.2-rc.1 <0.3.0-0` |
 | `0.2.1-rc.5` | `0.3.0` | `>=0.2.1-rc.5 <0.3.0-0` |
 
-- 当前开发依赖按 Desktop `0.4.1-alpha.1` 构建和测试。`0.7.3` 在 `0.4.0` 上仍可保存工作区文件；`0.7.2` 及更早的 0.7 版本在 `0.4.1` 上保存会失败，请改用 `0.7.3`。
+- 当前开发依赖按 Desktop `0.4.1-alpha.1` 构建和测试。`0.7.4` 在 `0.4.0` 上仍可保存工作区文件；`0.7.2` 及更早的 0.7 版本在 `0.4.1` 上保存会失败，请改用 `0.7.4`。
 - `0.4.0-alpha.*`、`0.3.0-alpha.1`、`0.2.3-alpha.*` 以及早于 `0.2.1-rc.5` 的版本没有单独验收，不要按上表安装。
 - 旧 Desktop 的 CLI 示例：`dsh plugin --profile desktop add dsh-agent-enhancer@0.6.5`。
 

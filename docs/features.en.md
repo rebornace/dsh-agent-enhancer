@@ -10,7 +10,7 @@ Every capability lives inside the official DeepSeek Harness Desktop chat and set
 
 - `Alt+R` searches input history (`↑↓` browsing stays official).
 - **Optimize** on the right rewrites the current input and can be undone.
-- After a reply, **Suggest next** appears in the input placeholder; `Tab` accepts it. Clearing the draft after typing shows the same suggestion again.
+- After a reply, **Suggest next** appears in the input placeholder; `Tab` accepts it. A long suggestion wraps and the composer grows with it. Clearing the draft after typing shows the same suggestion again.
 - Select text in preview, editor or terminal and choose **Quote text**; chat text uses the official quote.
 - **Limits:** quote does not call a model; streaming replies and HTML / PDF / Excel previews are not quote sources yet. Covers preview, editor and terminal; the official chat quote stays in place.
 
@@ -78,7 +78,7 @@ Previews:
 ## Token usage, context & Auto routing
 
 - **Token usage:** composer entry → usage summary; **Settings → Models** for account balance. Bills and context are summarized locally; balances use credentials already stored by Desktop — this plugin ships no keys; “≈ ¥” is not an invoice.
-- **Context usage:** meter → right-pane details; one-click context compact. Values are estimates.
+- **Context usage:** click the composer meter to open the official System / Tools / Messages card. Opening a category uses the full right-sidebar pane as one scrolling page for the occupancy report and the item list: context size, tokens used, remaining window, occupancy ring, category totals, and system, tool, and message items. Filter or search them, then open one to read the full text. When the window is nearly full, the report shows remaining space and compact context. After a session has been compacted, the sidebar shows **Compaction summary**; opening it shows the full summary. Compact context is an icon; hover for the explanation. Values are estimates.
 - **Auto routing:** pick **Auto** in the model list; map Instant / Thinking / Pro in settings.
 
 Previews:
@@ -87,7 +87,6 @@ Previews:
 <a href="./images/model-bill.png"><img src="./images/thumbs/model-bill.png" alt="Usage" width="56" height="56" /></a>
 <a href="./images/provider-balance.png"><img src="./images/thumbs/provider-balance.png" alt="Balance" width="56" height="56" /></a>
 <a href="./images/context-meter.png"><img src="./images/thumbs/context-meter.png" alt="Meter" width="56" height="56" /></a>
-<a href="./images/context-details.png"><img src="./images/thumbs/context-details.png" alt="Details" width="56" height="56" /></a>
 <a href="./images/auto-model-picker.png"><img src="./images/thumbs/auto-model-picker.png" alt="Auto picker" width="56" height="56" /></a>
 <a href="./images/auto-routing-settings.png"><img src="./images/thumbs/auto-routing-settings.png" alt="Auto routing" width="56" height="56" /></a>
 

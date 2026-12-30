@@ -38,6 +38,7 @@ import {
 import type { SettingsPersistOp } from './dsh/persist-settings.ts'
 import { AcceptedSettingsForm } from './dsh/settings-form.ts'
 import { PluginSettings } from './dsh/settings.tsx'
+import { openCompactionSummaryTab } from './context/compaction-summary.ts'
 import { ContextInspectDock } from './context/dock.tsx'
 import { openCheckpointTimelineTab, openContextInspectTab, openUsageTab } from './context/open-tab.ts'
 import { ContextInspectRightTab, ContextInspectRightTabTitle } from './context/right-tab.tsx'
@@ -54,6 +55,7 @@ import {
   agentEnhancerUsageSummary,
   agentEnhancerProviderBalances,
   agentEnhancerCompactContext,
+  agentEnhancerCompactSummary,
   agentEnhancerInspectContext,
   agentEnhancerSoftPauseSet,
   agentEnhancerSoftPauseSnapshot,
@@ -874,6 +876,12 @@ export function apply(ctx: Context): void {
       sessionId: SessionId,
       signal: AbortSignal,
     ) => agentEnhancerCompactContext.invoke(mountedCtx.remote, { sessionId }, signal)
+    const openSummary = async (sessionId: SessionId, signal: AbortSignal) => {
+      const result = await agentEnhancerCompactSummary.invoke(mountedCtx.remote, { sessionId }, signal)
+      if (!openCompactionSummaryTab(mountedCtx.sidebarRight, String(sessionId), result.summarySeq, result.markdown)) {
+        throw new Error('compaction summary sidebar unavailable')
+      }
+    }
     const ContextDock = (props: PropsRuntime<'conversation.composer.dock'>) => createElement(ContextInspectDock, {
       ...props,
       enabled: contextInspectEnabled,
@@ -896,6 +904,7 @@ export function apply(ctx: Context): void {
       ...props,
       inspect: inspectContext,
       compact: compactContext,
+      openSummary,
       t: tContext,
     })
     const ContextRightTitle = (props: PropsRuntime<'sidebar.right.pane.tab.title'>) => createElement(

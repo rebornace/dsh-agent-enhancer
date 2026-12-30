@@ -94,6 +94,13 @@ it('aligns composer overlays with the input width', async () => {
   }
 })
 
+it('lets a next-prompt suggestion wrap instead of clipping to one line', async () => {
+  const css = await readFile('src/client/styles.module.css', 'utf8')
+  expect(css).toContain('[data-composer-placeholder]:has([data-agent-enhancer-prediction])')
+  expect(css).toMatch(/\[data-composer-placeholder\]:has\(\[data-agent-enhancer-prediction\]\)[^}]*white-space:\s*normal/)
+  expect(css).toMatch(/\[data-composer-placeholder\]:has\(\[data-agent-enhancer-prediction\]\)[^}]*text-overflow:\s*(clip|unset|initial)/)
+})
+
 it('keeps an empty checkpoint prompt on one timeline row', async () => {
   const dom = new JSDOM('<head></head>')
   const style = dom.window.document.createElement('style')
