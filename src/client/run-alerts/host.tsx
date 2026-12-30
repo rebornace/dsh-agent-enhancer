@@ -13,7 +13,7 @@ import {
 import { runAlertCopy } from './copy.ts'
 import { RunAlertDedupe } from './dedupe.ts'
 import { detectSessionError, detectStatusEdges } from './detect.ts'
-import { showSystemNotification } from './deliver.ts'
+import { ensureNotificationPermission, showSystemNotification } from './deliver.ts'
 import { deliverChannel, isAway, shouldDeliverAlert } from './gate.ts'
 import type { RunAlertEvent, SessionStatusFace, SessionStatusMap } from './types.ts'
 
@@ -93,6 +93,24 @@ function readWindowFocused(): boolean {
   }
 }
 
+function openAlertSession(ctx: RunAlertsHostProps['ctx'], sessionId?: string): void {
+  if (sessionId !== undefined && sessionId !== '') {
+    try {
+      const uiWorkspace = ctx?.get?.('uiWorkspace') as {
+        openSession?: (id: string) => void
+      } | undefined
+      uiWorkspace?.openSession?.(sessionId)
+    } catch {
+      // ignore
+    }
+  }
+  try {
+    window.focus()
+  } catch {
+    // ignore
+  }
+}
+
 export function RunAlertsHost(props: RunAlertsHostProps) {
   const previousRef = useRef<SessionStatusMap | undefined>(undefined)
   const dedupeRef = useRef(new RunAlertDedupe())
@@ -121,6 +139,10 @@ export function RunAlertsHost(props: RunAlertsHostProps) {
       setToast(pending)
     }
   }
+
+  useEffect(() => {
+    void ensureNotificationPermission()
+  }, [])
 
   useEffect(() => {
     const onVisibility = () => { syncAway() }
@@ -177,6 +199,9 @@ export function RunAlertsHost(props: RunAlertsHostProps) {
           tag: `agent-enhancer-run-alert:${event.sessionId}:${event.kind}:${event.pendingKind ?? ''}`,
           sessionId: String(event.sessionId),
           remote,
+          onOpen: sessionId => {
+            openAlertSession(propsRef.current.ctx, sessionId)
+          },
           ...(extras?.approvalId === undefined ? {} : { approvalId: extras.approvalId }),
           ...(extras?.actions === undefined ? {} : { actions: extras.actions }),
           ...(extras?.hasReply === true ? { hasReply: true } : {}),
@@ -290,15 +315,7 @@ export function RunAlertsHost(props: RunAlertsHostProps) {
       try {
         const focus = await agentEnhancerRunAlertTakeFocus.invoke(getRemote())
         if (!cancelled && focus.sessionId !== null && focus.sessionId !== '') {
-          const uiWorkspace = propsRef.current.ctx?.get?.('uiWorkspace') as {
-            openSession?: (id: string) => void
-          } | undefined
-          uiWorkspace?.openSession?.(focus.sessionId)
-          try {
-            window.focus()
-          } catch {
-            // ignore
-          }
+          openAlertSession(propsRef.current.ctx, focus.sessionId)
         }
       } catch {
         // ignore focus poll errors

@@ -258,12 +258,15 @@ import type {
   ClearApprovalResolveRequest,
   ClearApprovalResolveResult,
   RunAlertFocusSnapshot,
+  RunAlertDesktopNotifySnapshot,
   RunAlertConversationSnippetRequest,
   RunAlertConversationSnippet,
   ToolAliveSnapshotRequest,
   ToolAliveSnapshot,
 } from './rpc.ts'
 import { FocusSessionStore } from './run-alerts/focus-session.ts'
+import { PendingDesktopNotifyStore } from './run-alerts/pending-notify.ts'
+import { queueDesktopNotifyIfUnshown } from './run-alerts/desktop-notify.ts'
 import {
   focusDesktopWindow,
   showOsNotificationNow,
@@ -439,6 +442,7 @@ export class AgentEnhancerService extends TypertRemoteService {
     private readonly toastQuestions: () => ToastQuestionHub | null = () => null,
     private readonly focusSessions: FocusSessionStore = new FocusSessionStore(),
     private readonly toolAliveTracker: () => ToolAliveTracker | null = () => null,
+    private readonly pendingDesktopNotifies: PendingDesktopNotifyStore = new PendingDesktopNotifyStore(),
   ) {
     super(ctx, 'agentEnhancer')
   }
@@ -1338,6 +1342,13 @@ export class AgentEnhancerService extends TypertRemoteService {
     return { sessionId: this.focusSessions.take() }
   }
 
+  async runAlertTakeDesktopNotify(): Promise<RunAlertDesktopNotifySnapshot> {
+    this.assertOwner()
+    const next = this.pendingDesktopNotifies.take()
+    if (next === null) return { title: null, body: null, tag: null }
+    return next
+  }
+
   /** Latest human prompt for OS toast body (描述) — not the durable session/project title. */
   async runAlertConversationSnippet(
     request: RunAlertConversationSnippetRequest,
@@ -1997,6 +2008,7 @@ export function apply(ctx: Context, config: Config): void {
   // only started while the feature toggle is on; the service sees null until
   // then so settings can render "not enabled" without touching any platform.
   const remoteControlLive = { enabled: settings().remoteControlEnabled }
+  const pendingDesktopNotifyStore = new PendingDesktopNotifyStore()
   const remoteHub = new RemoteHub({
     ctx,
     rootDir: join(pluginDataPackageRoot, 'remote'),
@@ -2011,7 +2023,7 @@ export function apply(ctx: Context, config: Config): void {
       ctx.logger.warn(`agent-enhancer: remote control: ${detail}`)
     },
     desktopNotify: input => {
-      void showOsNotificationNow(input).catch(() => {})
+      void queueDesktopNotifyIfUnshown(input, pendingDesktopNotifyStore).catch(() => {})
     },
     suppressHostApprovalHold: () => clearApprovalLive.enabled,
   })
@@ -2111,6 +2123,7 @@ export function apply(ctx: Context, config: Config): void {
     () => toastQuestionBridge.hub,
     focusSessionStore,
     () => toolAliveInstall.tracker,
+    pendingDesktopNotifyStore,
   )
   ctx.effect(() => {
     const syncLive = (cfg: Config): void => {

@@ -838,6 +838,16 @@ const runAlertFocusSnapshotCodec = codec(
   'dsh-agent-enhancer#RunAlertFocusSnapshot',
   runAlertFocusSnapshotSchema,
 )
+export const runAlertDesktopNotifySnapshotSchema = z.strictObject({
+  title: z.string().nullable(),
+  body: z.string().nullable(),
+  tag: z.string().nullable(),
+})
+export type RunAlertDesktopNotifySnapshot = z.infer<typeof runAlertDesktopNotifySnapshotSchema>
+const runAlertDesktopNotifySnapshotCodec = codec(
+  'dsh-agent-enhancer#RunAlertDesktopNotifySnapshot',
+  runAlertDesktopNotifySnapshotSchema,
+)
 export const runAlertConversationSnippetRequestSchema = z.strictObject({
   sessionId: z.string().min(1),
 })
@@ -2059,6 +2069,13 @@ export const remoteInfo = createTypertRemoteInfo({
       invocation: { kind: 'direct' },
       parameters: [],
       result: runAlertFocusSnapshotCodec,
+    },
+    'agentEnhancer/runAlertTakeDesktopNotify': {
+      service: 'agentEnhancer',
+      implementation: 'runAlertTakeDesktopNotify',
+      invocation: { kind: 'direct' },
+      parameters: [],
+      result: runAlertDesktopNotifySnapshotCodec,
     },
     'agentEnhancer/runAlertConversationSnippet': {
       service: 'agentEnhancer',

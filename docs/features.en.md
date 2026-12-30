@@ -33,7 +33,9 @@ On by default. Turning it off hides both the strip and pause.
 
 - Alerts for finished turns, pending approvals and errors.
 - Default **when unfocused** (dual-monitor or another app also alerts); choose background-only or always. Unfocused uses OS notifications; a toast can follow after you return.
-- **Windows:** pending approval toasts can **Allow once / Deny**; questions accept a short reply when Electron supports it. Clicking a notification returns to that session.
+- Clicking a notification opens that session.
+- **Mac:** the Desktop window posts the system notification, because the plugin host process cannot load Electron `Notification`. macOS may ask for permission the first time; if notifications are turned off in System Settings, a toast appears after you return. Allow / Deny / short reply on the banner stay Windows-only.
+- **Windows:** pending approval toasts can **Allow once / Deny**; questions accept a short reply when Electron supports it.
 
 ## Clear approval
 
@@ -123,7 +125,7 @@ Feature toggles:
   - When a third-party plugin overlaps, this plugin only hints and never disables it.
 - **General limits:**
   - Pause on the run-progress strip only holds model calls that have not happened yet.
-  - Run notifications use the system notification center; if that fails, a toast appears after you return.
+  - Run notifications use the system notification center; on Mac the Desktop window posts them, and if that fails a toast appears after you return.
   - Context usage and token usage are estimates / summaries, not invoices.
   - Checkpoint restore never covers processes, terminals, untracked files or binaries.
   - The folders listed in Workspace files come from the official workspace environment, and writable scope follows that environment. MCP connectors are managed by the official Plugins page.

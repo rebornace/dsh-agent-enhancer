@@ -76,6 +76,10 @@ Pause and keepalive are one feature, **运行进度**, gated by `softPauseEnable
 
 When the whole lineage tree becomes idle, `agent/status` releases a leftover pause so the next user message is not silently held. Do not release while a held pre-step keeps an agent `running`, or while a subagent is still running. `tests/soft-pause-idle.test.ts` pins idle release and the still-running child.
 
+## Run notifications on Mac
+
+The Desktop plugin host is a Node-mode process and cannot `require('electron')`, so host `showOsNotificationNow` returns `channel: 'none'` on Mac. OS banners then come from the Desktop renderer (`new Notification` in the same DeepSeek Harness window). Clicking that banner must open the matching session, not only `window.focus()`. Request notification permission when run alerts mount; if permission is denied, fall back to the in-window toast after return. Interactive allow / deny / short-reply stays Windows-only. Host-only notices (the WeChat stale warning) queue on `PendingDesktopNotifyStore` when the host cannot post them; `DesktopNotifyDrain` stays mounted even when run alerts are off, because that warning belongs to remote control. Do not add a Mac `osascript` fallback: it attributes the banner to Script Editor and cannot open the session.
+
 ## Mac Desktop link
 
 ```bash

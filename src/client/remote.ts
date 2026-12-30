@@ -52,6 +52,7 @@ import type {
   ShowOsNotificationRequest,
   ShowOsNotificationResult,
   RunAlertFocusSnapshot,
+  RunAlertDesktopNotifySnapshot,
   RunAlertConversationSnippet,
   RunAlertConversationSnippetRequest,
   ToolAliveSnapshot,
@@ -499,6 +500,15 @@ export const clientRemoteInfo = {
     invocation: { kind: 'direct' },
     parameters: [],
     result: codec('dsh-agent-enhancer#RunAlertFocusSnapshot'),
+  }, {
+    id: 'dsh-agent-enhancer#agentEnhancer/runAlertTakeDesktopNotify',
+    service: 'agentEnhancer',
+    namespace: 'agentEnhancer',
+    method: 'runAlertTakeDesktopNotify',
+    implementation: 'runAlertTakeDesktopNotify',
+    invocation: { kind: 'direct' },
+    parameters: [],
+    result: codec('dsh-agent-enhancer#RunAlertDesktopNotifySnapshot'),
   }, {
     id: 'dsh-agent-enhancer#agentEnhancer/runAlertConversationSnippet',
     service: 'agentEnhancer',
@@ -1183,6 +1193,7 @@ type ShowOsNotificationCall = (
 ) => Promise<RemoteResult<ShowOsNotificationResult>>
 
 type RunAlertTakeFocusCall = () => Promise<RemoteResult<RunAlertFocusSnapshot>>
+type RunAlertTakeDesktopNotifyCall = () => Promise<RemoteResult<RunAlertDesktopNotifySnapshot>>
 type RunAlertConversationSnippetCall = (
   request: RunAlertConversationSnippetRequest,
 ) => Promise<RemoteResult<RunAlertConversationSnippet>>
@@ -1195,6 +1206,26 @@ export const agentEnhancerRunAlertTakeFocus = {
     const namespace = Reflect.get(remote, 'agentEnhancer') as object | undefined
     if (namespace === undefined || typeof namespace !== 'object') return empty
     const call = Reflect.get(namespace, 'runAlertTakeFocus') as RunAlertTakeFocusCall | undefined
+    if (typeof call !== 'function') return empty
+    try {
+      const result = await call.apply(namespace, [])
+      if (!result.ok) return empty
+      return result.value
+    } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
+      return empty
+    }
+  },
+}
+
+export const agentEnhancerRunAlertTakeDesktopNotify = {
+  async invoke(remote: unknown, signal?: AbortSignal): Promise<RunAlertDesktopNotifySnapshot> {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    const empty: RunAlertDesktopNotifySnapshot = { title: null, body: null, tag: null }
+    if (remote === null || remote === undefined || typeof remote !== 'object') return empty
+    const namespace = Reflect.get(remote, 'agentEnhancer') as object | undefined
+    if (namespace === undefined || typeof namespace !== 'object') return empty
+    const call = Reflect.get(namespace, 'runAlertTakeDesktopNotify') as RunAlertTakeDesktopNotifyCall | undefined
     if (typeof call !== 'function') return empty
     try {
       const result = await call.apply(namespace, [])

@@ -65,7 +65,7 @@ Behavior:
 
 ## Channel caveats
 
-- **WeChat iLink:** proactive push needs the context token from a recent inbound message; if you have not messaged the bot for a while, sends may fail with `ret=-2`. Message the bot once to recover. More than 2 hours without a WeChat inbound message triggers a throttled desktop notice; a rejected push marks the real reason on the channel card instead of showing “connected”.
+- **WeChat iLink:** proactive push needs the context token from a recent inbound message; if you have not messaged the bot for a while, sends may fail with `ret=-2`. Message the bot once to recover. More than 2 hours without a WeChat inbound message triggers a throttled desktop notice (on Mac the Desktop window posts the system notification); a rejected push marks the real reason on the channel card instead of showing “connected”.
 - **Telegram:** some networks cannot reach it; prefer Feishu when reliable approval pushes matter.
 - **Inbound media:** WeChat voice is transcribed directly; Telegram / Feishu accept text only. View inbound images and files on the computer. When “Failure screenshot push” is on, collection failure screenshots go to Telegram / Feishu while WeChat receives the text summary only.
 - **Remote pill:** while the feature is on, a small pill stays in the bottom-right corner. Its green dot/count shows connected channels; one click pauses / resumes all, and the caret toggles each channel. Turning the master switch off hides the pill.

@@ -1,5 +1,8 @@
 import type { ShowOsNotificationRequest } from '../../host/rpc.ts'
-import { agentEnhancerShowOsNotification } from '../remote.ts'
+import {
+  agentEnhancerRunAlertTakeDesktopNotify,
+  agentEnhancerShowOsNotification,
+} from '../remote.ts'
 
 export type NotificationPermissionState = 'granted' | 'denied' | 'default' | 'unsupported'
 
@@ -31,7 +34,12 @@ export interface SystemNotificationInput {
   readonly replyPlaceholder?: string
   /** Host remote for Electron / Windows Action Center notifications. */
   readonly remote?: unknown
+  /** Click handler for the Desktop renderer banner (Mac / Web fallback). */
+  readonly onOpen?: (sessionId?: string) => void
 }
+
+/** Keep banners alive so a click still reaches the renderer after GC. */
+const liveWebNotes = new Set<Notification>()
 
 async function showWebNotification(input: SystemNotificationInput): Promise<boolean> {
   const permission = await ensureNotificationPermission()
@@ -42,7 +50,17 @@ async function showWebNotification(input: SystemNotificationInput): Promise<bool
       tag: input.tag,
       silent: false,
     })
+    liveWebNotes.add(note)
+    const forget = () => {
+      liveWebNotes.delete(note)
+    }
+    note.onclose = forget
     note.onclick = () => {
+      try {
+        input.onOpen?.(input.sessionId)
+      } catch {
+        // Opening the session is best-effort; still focus the Desktop window.
+      }
       try {
         window.focus()
       } catch {
@@ -51,7 +69,7 @@ async function showWebNotification(input: SystemNotificationInput): Promise<bool
       try {
         note.close()
       } catch {
-        // ignore
+        forget()
       }
     }
     return true
@@ -61,8 +79,11 @@ async function showWebNotification(input: SystemNotificationInput): Promise<bool
 }
 
 /**
- * Prefer host Electron / Windows toast (shows in Action Center), then Web Notification.
- * Interactive actions / reply only work on the host Electron path (Windows).
+ * Prefer host Electron / Windows toast (shows in Action Center), then the
+ * Desktop renderer Web Notification. On Mac the plugin host cannot load
+ * Electron, so the renderer is the system-notification path and belongs to
+ * the same DeepSeek Harness app. Interactive actions / reply only work on
+ * the host Electron path (Windows).
  * @returns false when the caller should fall back to Toast.
  */
 export async function showSystemNotification(input: SystemNotificationInput): Promise<boolean> {
@@ -80,4 +101,24 @@ export async function showSystemNotification(input: SystemNotificationInput): Pr
     if (host.shown) return true
   }
   return await showWebNotification(input)
+}
+
+/**
+ * Show one host-only notice (WeChat stale warning, etc.) that the plugin host
+ * could not post. Returns false when the queue is empty or the banner failed.
+ */
+export async function drainHostDesktopNotify(
+  remote: unknown,
+  onOpen?: (sessionId?: string) => void,
+): Promise<boolean> {
+  const permission = await ensureNotificationPermission()
+  if (permission !== 'granted') return false
+  const notice = await agentEnhancerRunAlertTakeDesktopNotify.invoke(remote)
+  if (notice.title === null || notice.body === null) return false
+  return await showWebNotification({
+    title: notice.title,
+    body: notice.body,
+    ...(notice.tag === null ? {} : { tag: notice.tag }),
+    ...(onOpen === undefined ? {} : { onOpen }),
+  })
 }

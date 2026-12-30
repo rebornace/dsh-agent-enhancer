@@ -114,6 +114,7 @@ import { SessionDeleteMenuItem } from './session-delete/menu.tsx'
 import { SessionDeleteOverlay } from './session-delete/overlay.tsx'
 import { SessionMoveMenuItem } from './session-move/menu.tsx'
 import { SessionMoveOverlay } from './session-move/overlay.tsx'
+import { DesktopNotifyDrain } from './run-alerts/desktop-notify-drain.tsx'
 import { RunAlertsHost } from './run-alerts/host.tsx'
 import { RemoteStatusPill } from './remote/status-pill.tsx'
 import { basenameOfPath, parseWorkspaceFileAddress } from './file-edit/address.ts'
@@ -408,6 +409,16 @@ export function apply(ctx: Context): void {
       clear()
     }
   })
+
+  // Host-only desktop notices (WeChat stale, etc.) drain through the Desktop
+  // renderer when the plugin host cannot post an OS banner itself.
+  ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    name: 'shell.overlay',
+    id: 'agent-enhancer-desktop-notify-drain',
+    order: 164,
+  }, () => createElement(DesktopNotifyDrain, {
+    getRemote: () => agentEnhancerRemote,
+  }))))
 
   // Run alerts: finish / pending / error when the user is not watching that session.
   ctx.effect(() => {
