@@ -25,7 +25,7 @@ describe('composer settings', () => {
   it('enables history, optimize, predict, and rollback by default', () => {
     expect(MODULES).toEqual([
       'history', 'optimize', 'predict', 'quote', 'rollback', 'softPause', 'runAlerts', 'contextInspect', 'usage',
-      'sessionDelete', 'sessionMove', 'fileEdit', 'instructionsSkills', 'webChatBridge', 'browserAgent',
+      'sessionMove', 'workspaceFiles', 'instructionsSkills', 'webChatBridge', 'browserAgent',
       'remoteControl', 'clearApproval',
     ])
     expect(DEFAULT_SETTINGS.autoClassifierEnabled).toBe(false)
@@ -64,9 +64,8 @@ describe('composer settings', () => {
       remoteFeishuEnabled: true,
       contextInspectEnabled: true,
       usageEnabled: true,
-      sessionDeleteEnabled: true,
       sessionMoveEnabled: true,
-      fileEditEnabled: true,
+      workspaceFilesEnabled: true,
       instructionsSkillsEnabled: true,
       optimizeProvider: '',
       optimizeModel: '',
@@ -132,9 +131,8 @@ describe('composer settings', () => {
       remoteFeishuEnabled: true,
       contextInspectEnabled: true,
       usageEnabled: true,
-      sessionDeleteEnabled: true,
       sessionMoveEnabled: true,
-      fileEditEnabled: true,
+      workspaceFilesEnabled: true,
       instructionsSkillsEnabled: true,
       optimizeProvider: '',
       optimizeModel: '',
@@ -195,9 +193,8 @@ describe('composer settings', () => {
       remoteFeishuEnabled: true,
       contextInspectEnabled: true,
       usageEnabled: true,
-      sessionDeleteEnabled: true,
       sessionMoveEnabled: true,
-      fileEditEnabled: true,
+      workspaceFilesEnabled: true,
       instructionsSkillsEnabled: true,
       optimizeProvider: '',
       optimizeModel: '',

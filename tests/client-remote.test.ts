@@ -9,6 +9,7 @@ import type { PromptSession } from '../src/client/prompt/session.ts'
 import { AgentControls } from '../src/client/dsh/controls.tsx'
 import type { AgentControlsProps } from '../src/client/dsh/controls.tsx'
 import { agentEnhancerCall, clientRemoteInfo } from '../src/client/remote.ts'
+import { settleSessionMoveRequest } from '../src/client/session-move/store.ts'
 
 vi.mock('../src/client/styles.module.css', () => ({ default: {}, installCss: () => () => {} }))
 
@@ -95,7 +96,7 @@ it('mounts the shared Remote and host config entry and disposes the Remote', asy
     register: () => () => {},
   } as never)
 
-  const fiber = await ctx.plugin({ apply })
+  const fiber = ctx.plugin({ apply }); await fiber
 
   expect(get).toHaveBeenCalledWith('agent-enhancer')
   expect(injectedSlots).toContain('settings.section')
@@ -130,11 +131,105 @@ it('registers settings before Remote $mount settles', async () => {
     register: () => () => {},
   } as never)
 
-  const fiber = await ctx.plugin({ apply })
+  const fiber = ctx.plugin({ apply }); await fiber
   expect(injectedSlots).toContain('settings.section')
   expect(mount).toHaveBeenCalledTimes(1)
   resolveMount(() => {})
   await fiber.dispose()
+})
+
+it('contributes session move as an official context menu action', async () => {
+  const ctx = new Context()
+  contexts.push(ctx)
+  let settings = { sessionMoveEnabled: true }
+  const listeners = new Set<() => void>()
+  let status = new Map<string, { running?: boolean }>([['session-1', { running: true }]])
+  const statusListeners = new Set<() => void>()
+  const contributions: Array<{
+    id: string
+    target: string
+    order: number
+    observe?: () => readonly unknown[]
+    resolve: (target: { sessionId: string; displayTitle: string }, signal: AbortSignal) => unknown
+  }> = []
+  const mount = vi.fn(async () => () => {})
+  provideSidebar(ctx)
+  ctx.provide('remote', {
+    $mount: mount,
+    pluginInventory: { list: async () => ({ ok: true, value: { entries: [] } }) },
+  } as never)
+  ctx.provide('remote:session', {
+    modelCatalog: async () => ({
+      ok: true,
+      value: { default: { provider: '', model: '' }, routableProviders: [], groups: [], failures: [] },
+    }),
+  } as never)
+  ctx.provide('configForms', {
+    get: () => ({
+      getSnapshot: () => ({ value: settings, writable: true }),
+      subscribe: (listener: () => void) => {
+        listeners.add(listener)
+        return () => { listeners.delete(listener) }
+      },
+    }),
+    whileServed: () => () => {},
+  } as never)
+  ctx.provide('locale', { register: () => () => {}, bind: () => (key: string) => key, getLocale: () => ({ active: 'zh', locales: [], revision: 0 }) } as never)
+  ctx.provide('slots', {
+    inject: (_key: string, registerEntry: () => () => void) => {
+      registerEntry()
+      return () => {}
+    },
+    register: () => () => {},
+  } as never)
+  ctx.provide('contextMenus', {
+    register: (contribution: typeof contributions[number]) => {
+      contributions.push(contribution)
+      return () => {
+        const index = contributions.indexOf(contribution)
+        if (index >= 0) contributions.splice(index, 1)
+      }
+    },
+  } as never)
+  ctx.provide('uiSession:sessionStatus', {
+    getSnapshot: () => status,
+    subscribe: (listener: () => void) => {
+      statusListeners.add(listener)
+      return () => { statusListeners.delete(listener) }
+    },
+  } as never)
+
+  const fiber = ctx.plugin({ apply })
+  await fiber
+  await vi.waitFor(() => { expect(contributions).toHaveLength(1) })
+  const contribution = contributions[0]!
+  expect(contribution).toMatchObject({ id: 'session.move', target: 'session', order: 690 })
+  const signal = new AbortController().signal
+  const resolve = () => contribution.resolve({ sessionId: 'session-1', displayTitle: 'One' }, signal) as Array<{
+    id: string
+    label: string
+    icon?: { key: string }
+    disabled?: boolean
+    run?: () => void
+  }>
+  expect(resolve()).toEqual([expect.objectContaining({
+    id: 'move',
+    label: 'sessionMove',
+    icon: { key: 'agent-enhancer.sessionMove' },
+    disabled: true,
+  })])
+  status = new Map([['session-1', { running: false }]])
+  for (const listener of statusListeners) listener()
+  expect(resolve()[0]).toMatchObject({ id: 'move', disabled: false })
+  settings = { sessionMoveEnabled: false }
+  for (const listener of listeners) listener()
+  expect(resolve()).toEqual([])
+  settings = { sessionMoveEnabled: true }
+  for (const listener of listeners) listener()
+  resolve()[0]?.run?.()
+  settleSessionMoveRequest()
+  expect(contribution.observe?.().length).toBe(2)
+  await ctx.fiber.dispose()
 })
 
 it('mounts settings tab without plugin self-update props', async () => {
@@ -423,7 +518,7 @@ it('registers user message actions only while enabled and cleans up on unload', 
       }
     },
   } as never)
-  const fiber = await ctx.plugin({ apply })
+  const fiber = ctx.plugin({ apply }); await fiber
   await vi.waitFor(() => {
     expect(registrations.some(entry => entry.name === 'conversation.input.right')).toBe(true)
   })
@@ -539,7 +634,7 @@ it('aborts in-flight rollback preview when rollback is disabled or session reten
     },
   } as never)
   const sessionId = 'session-1' as SessionId
-  const fiber = await ctx.plugin({ apply })
+  const fiber = ctx.plugin({ apply }); await fiber
   await vi.waitFor(() => {
     expect(registrations.some(entry => entry.name === 'conversation.input.right')).toBe(true)
   })

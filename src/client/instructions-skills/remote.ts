@@ -30,17 +30,17 @@ function auxiliaryCode(value: unknown, fallback: AuxiliaryErrorCode): AuxiliaryE
 
 function agentFace(remote: unknown): object {
   if (remote === null || remote === undefined || typeof remote !== 'object') {
-    throw new AuxiliaryError('FILE_EDIT_FAILED', 'agentEnhancer remote is unavailable')
+    throw new AuxiliaryError('FILE_FAILED', 'agentEnhancer remote is unavailable')
   }
   try {
     const face = Reflect.get(remote, 'agentEnhancer')
     if (face === null || face === undefined || typeof face !== 'object') {
-      throw new AuxiliaryError('FILE_EDIT_FAILED', 'agentEnhancer remote is unavailable')
+      throw new AuxiliaryError('FILE_FAILED', 'agentEnhancer remote is unavailable')
     }
     return face as object
   } catch (error) {
     if (error instanceof AuxiliaryError) throw error
-    throw new AuxiliaryError('FILE_EDIT_FAILED', 'agentEnhancer remote is unavailable')
+    throw new AuxiliaryError('FILE_FAILED', 'agentEnhancer remote is unavailable')
   }
 }
 
@@ -61,8 +61,8 @@ type CreateSkillCall = (
 
 function throwRemoteFailure(result: Extract<RemoteResult<unknown>, { readonly ok: false }>): never {
   const code = result.error.code === 'agent-enhancer/failed'
-    ? auxiliaryCode(result.error.details.code, 'FILE_EDIT_FAILED')
-    : 'FILE_EDIT_FAILED'
+    ? auxiliaryCode(result.error.details.code, 'FILE_FAILED')
+    : 'FILE_FAILED'
   throw new AuxiliaryError(code, result.error.message)
 }
 
@@ -75,14 +75,14 @@ export const agentEnhancerListInstructionsSkills = {
     const namespace = agentFace(remote)
     const call = Reflect.get(namespace, 'listInstructionsSkills') as ListCall | undefined
     if (typeof call !== 'function') {
-      throw new AuxiliaryError('FILE_EDIT_FAILED', 'listInstructionsSkills remote is unavailable')
+      throw new AuxiliaryError('FILE_FAILED', 'listInstructionsSkills remote is unavailable')
     }
     let result: RemoteResult<InstructionsSkillsSnapshot>
     try {
       result = await call.apply(namespace, [request, signal])
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
-      throw new AuxiliaryError('FILE_EDIT_FAILED')
+      throw new AuxiliaryError('FILE_FAILED')
     }
     if (!result.ok) throwRemoteFailure(result)
     return result.value
@@ -98,14 +98,14 @@ export const agentEnhancerCreateWorkspaceAgents = {
     const namespace = agentFace(remote)
     const call = Reflect.get(namespace, 'createWorkspaceAgents') as CreateAgentsCall | undefined
     if (typeof call !== 'function') {
-      throw new AuxiliaryError('FILE_EDIT_FAILED', 'createWorkspaceAgents remote is unavailable')
+      throw new AuxiliaryError('FILE_FAILED', 'createWorkspaceAgents remote is unavailable')
     }
     let result: RemoteResult<CreateWorkspaceAgentsResult>
     try {
       result = await call.apply(namespace, [request, signal])
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
-      throw new AuxiliaryError('FILE_EDIT_FAILED')
+      throw new AuxiliaryError('FILE_FAILED')
     }
     if (!result.ok) throwRemoteFailure(result)
     return result.value
@@ -121,14 +121,14 @@ export const agentEnhancerCreateWorkspaceSkill = {
     const namespace = agentFace(remote)
     const call = Reflect.get(namespace, 'createWorkspaceSkill') as CreateSkillCall | undefined
     if (typeof call !== 'function') {
-      throw new AuxiliaryError('FILE_EDIT_FAILED', 'createWorkspaceSkill remote is unavailable')
+      throw new AuxiliaryError('FILE_FAILED', 'createWorkspaceSkill remote is unavailable')
     }
     let result: RemoteResult<CreateWorkspaceSkillResult>
     try {
       result = await call.apply(namespace, [request, signal])
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
-      throw new AuxiliaryError('FILE_EDIT_FAILED')
+      throw new AuxiliaryError('FILE_FAILED')
     }
     if (!result.ok) throwRemoteFailure(result)
     return result.value
@@ -174,14 +174,14 @@ export const agentEnhancerInstallSkillFromGit = {
     const namespace = agentFace(remote)
     const call = Reflect.get(namespace, 'installSkillFromGit') as InstallGitCall | undefined
     if (typeof call !== 'function') {
-      throw new AuxiliaryError('FILE_EDIT_FAILED', 'installSkillFromGit remote is unavailable')
+      throw new AuxiliaryError('FILE_FAILED', 'installSkillFromGit remote is unavailable')
     }
     let result: RemoteResult<InstallSkillFromGitResult>
     try {
       result = await call.apply(namespace, [request, signal])
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
-      throw new AuxiliaryError('FILE_EDIT_FAILED')
+      throw new AuxiliaryError('FILE_FAILED')
     }
     if (!result.ok) throwRemoteFailure(result)
     return result.value
@@ -197,14 +197,14 @@ export const agentEnhancerUninstallSkill = {
     const namespace = agentFace(remote)
     const call = Reflect.get(namespace, 'uninstallSkill') as UninstallCall | undefined
     if (typeof call !== 'function') {
-      throw new AuxiliaryError('FILE_EDIT_FAILED', 'uninstallSkill remote is unavailable')
+      throw new AuxiliaryError('FILE_FAILED', 'uninstallSkill remote is unavailable')
     }
     let result: RemoteResult<UninstallSkillResult>
     try {
       result = await call.apply(namespace, [request, signal])
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
-      throw new AuxiliaryError('FILE_EDIT_FAILED')
+      throw new AuxiliaryError('FILE_FAILED')
     }
     if (!result.ok) throwRemoteFailure(result)
     return result.value
@@ -220,14 +220,14 @@ export const agentEnhancerUpdateSkillFromGit = {
     const namespace = agentFace(remote)
     const call = Reflect.get(namespace, 'updateSkillFromGit') as UpdateSkillFromGitCall | undefined
     if (typeof call !== 'function') {
-      throw new AuxiliaryError('FILE_EDIT_FAILED', 'updateSkillFromGit remote is unavailable')
+      throw new AuxiliaryError('FILE_FAILED', 'updateSkillFromGit remote is unavailable')
     }
     let result: RemoteResult<UpdateSkillFromGitResult>
     try {
       result = await call.apply(namespace, [request, signal])
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
-      throw new AuxiliaryError('FILE_EDIT_FAILED')
+      throw new AuxiliaryError('FILE_FAILED')
     }
     if (!result.ok) throwRemoteFailure(result)
     return result.value
@@ -243,14 +243,14 @@ export const agentEnhancerInstallSkillFromZip = {
     const namespace = agentFace(remote)
     const call = Reflect.get(namespace, 'installSkillFromZip') as InstallZipCall | undefined
     if (typeof call !== 'function') {
-      throw new AuxiliaryError('FILE_EDIT_FAILED', 'installSkillFromZip remote is unavailable')
+      throw new AuxiliaryError('FILE_FAILED', 'installSkillFromZip remote is unavailable')
     }
     let result: RemoteResult<InstallSkillFromZipResult>
     try {
       result = await call.apply(namespace, [request, signal])
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
-      throw new AuxiliaryError('FILE_EDIT_FAILED')
+      throw new AuxiliaryError('FILE_FAILED')
     }
     if (!result.ok) throwRemoteFailure(result)
     return result.value
@@ -266,14 +266,14 @@ export const agentEnhancerReadSkillDocument = {
     const namespace = agentFace(remote)
     const call = Reflect.get(namespace, 'readSkillDocument') as ReadSkillDocumentCall | undefined
     if (typeof call !== 'function') {
-      throw new AuxiliaryError('FILE_EDIT_FAILED', 'readSkillDocument remote is unavailable')
+      throw new AuxiliaryError('FILE_FAILED', 'readSkillDocument remote is unavailable')
     }
     let result: RemoteResult<ReadSkillDocumentResult>
     try {
       result = await call.apply(namespace, [request, signal])
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
-      throw new AuxiliaryError('FILE_EDIT_FAILED')
+      throw new AuxiliaryError('FILE_FAILED')
     }
     if (!result.ok) throwRemoteFailure(result)
     return result.value
@@ -289,14 +289,14 @@ export const agentEnhancerGetSkillInstallProgress = {
     const namespace = agentFace(remote)
     const call = Reflect.get(namespace, 'getSkillInstallProgress') as GetSkillInstallProgressCall | undefined
     if (typeof call !== 'function') {
-      throw new AuxiliaryError('FILE_EDIT_FAILED', 'getSkillInstallProgress remote is unavailable')
+      throw new AuxiliaryError('FILE_FAILED', 'getSkillInstallProgress remote is unavailable')
     }
     let result: RemoteResult<GetSkillInstallProgressResult>
     try {
       result = await call.apply(namespace, [request, signal])
     } catch (error) {
       if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
-      throw new AuxiliaryError('FILE_EDIT_FAILED')
+      throw new AuxiliaryError('FILE_FAILED')
     }
     if (!result.ok) throwRemoteFailure(result)
     return result.value

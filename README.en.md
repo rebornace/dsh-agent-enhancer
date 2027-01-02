@@ -15,11 +15,11 @@ English | [简体中文](./README.md)
 
 | Capability | What you get |
 | --- | --- |
-| **Writing prompts** | `Alt+R` input history, one-click Optimize, Suggest next in the input placeholder, quote text in preview / editor / terminal |
+| **Writing prompts** | `Alt+R` input history, one-click Optimize, Suggest next in the input placeholder, quote text in preview / code editor / terminal |
 | **Run progress** | Current step and elapsed time above the composer, with pause for later model calls |
 | **Notifications & approval** | Alerts for finish / approval / error; clear official-style approval card with bilingual summaries and background-session takeover |
 | **Checkpoint restore** | Restore conversation and timeline checkpoints, with undo and optional tracked text files |
-| **Workspace** | Monaco file editing, multi-folder workspace browsing, skills management, session move and delete |
+| **Workspace** | Multi-folder workspace browsing (open files in the official preview/editor), skills management, session move |
 | **Usage & routing** | Token usage / account balance, context meter and one-click compact, Auto model routing |
 | **Browser control** | Dedicated browser, natural-language auto-launch, demonstration flows, batch collection and recipes, background mode |
 | **Remote control** | Check tasks, answer approvals and questions, pause / resume from WeChat / Telegram / Feishu |
@@ -38,13 +38,14 @@ English | [简体中文](./README.md)
 | Method | Steps |
 | --- | --- |
 | **In-app (recommended)** | **Settings → Plugins** → search `dsh-agent-enhancer` → install → restart |
-| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.4` |
+| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.8.0` |
 | **Dev** | `corepack pnpm install --frozen-lockfile` → `corepack pnpm desktop:link` → restart |
 
-**Compatibility:** Desktop / `desktop` profile only. In-app install takes the current plugin. If Desktop is still on an older host, install the matching plugin from this table. Plugin `0.7.4` declares DSH `>=0.4.0-rc.1 <0.5.0-0`.
+**Compatibility:** Desktop / `desktop` profile only. In-app install takes the current plugin. If Desktop is still on an older host, install the matching plugin from this table. Plugin `0.8.0` declares DSH `>=0.4.0-rc.1 <0.5.0-0` (built and verified against Desktop `0.4.1-alpha.2`).
 
 | Your DSH Desktop | Install this plugin |
 | --- | --- |
+| `0.4.1-alpha.2` | [`0.8.0`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.8.0) |
 | `0.4.1-alpha.1` | [`0.7.4`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.7.4) |
 | `0.4.0-rc.1`, `0.4.0-rc.2` | [`0.7.4`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.7.4) |
 | `0.3.0-rc.1` through `0.3.0-rc.5` | [`0.6.5`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.6.5) |

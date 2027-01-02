@@ -46,7 +46,7 @@ async function extractZipArchive(
     })
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
-    throw new AuxiliaryError('FILE_EDIT_FAILED', `unzip failed: ${detail}`)
+    throw new AuxiliaryError('FILE_FAILED', `unzip failed: ${detail}`)
   }
   signal.throwIfAborted()
 }

@@ -12,11 +12,13 @@ describe('agentEnhancer remotes', () => {
     expect(clientMethods).not.toContain('applyUpdate')
   })
 
-  it('registers deleteSession on host and client', () => {
+  it('does not register removed session-delete or file-edit methods', () => {
     const hostMethods = remoteInfo.descriptors.map(d => d.method)
-    expect(hostMethods).toEqual(expect.arrayContaining(['deleteSession']))
     const clientMethods = clientRemoteInfo.descriptors.map(d => d.method)
-    expect(clientMethods).toEqual(expect.arrayContaining(['deleteSession']))
+    for (const removed of ['deleteSession', 'readWorkspaceFile', 'writeWorkspaceFile']) {
+      expect(hostMethods).not.toContain(removed)
+      expect(clientMethods).not.toContain(removed)
+    }
   })
 
   it('registers getSkillInstallProgress on host and client', () => {

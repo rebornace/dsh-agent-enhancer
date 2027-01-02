@@ -224,11 +224,11 @@ function copySkillTree(source: string, dest: string): void {
     cpSync(source, dest, { recursive: true })
   } catch (error) {
     if (isWindowsPathBusyError(error)) {
-      throw new AuxiliaryError('FILE_EDIT_FAILED', busyPathHint(basename(dest)))
+      throw new AuxiliaryError('FILE_FAILED', busyPathHint(basename(dest)))
     }
     const detail = error instanceof Error ? error.message : String(error)
     throw new AuxiliaryError(
-      'FILE_EDIT_FAILED',
+      'FILE_FAILED',
       `Failed to copy skill into ${basename(dest)}: ${detail.slice(0, 400)}`,
     )
   }
@@ -251,13 +251,13 @@ function copySkillTreeAtomic(source: string, dest: string, kind: SkillBundle['ki
     copySkillTree(source, staging)
     if (destinationPresent(dest)) removeDestination(dest)
     if (destinationPresent(dest)) {
-      throw new AuxiliaryError('FILE_EDIT_FAILED', busyPathHint(basename(dest)))
+      throw new AuxiliaryError('FILE_FAILED', busyPathHint(basename(dest)))
     }
     try {
       renameSync(staging, dest)
     } catch (error) {
       if (isWindowsPathBusyError(error)) {
-        throw new AuxiliaryError('FILE_EDIT_FAILED', busyPathHint(basename(dest)))
+        throw new AuxiliaryError('FILE_FAILED', busyPathHint(basename(dest)))
       }
       // Last resort: copy into place if rename across volumes fails.
       copySkillTree(staging, dest)

@@ -3,7 +3,7 @@ import type { AutoRouteMap } from './host/auto-route/types.ts'
 
 export const MODULES = [
   'history', 'optimize', 'predict', 'quote', 'rollback', 'softPause', 'runAlerts', 'contextInspect', 'usage',
-  'sessionDelete', 'sessionMove', 'fileEdit', 'instructionsSkills', 'webChatBridge', 'browserAgent',
+  'sessionMove', 'workspaceFiles', 'instructionsSkills', 'webChatBridge', 'browserAgent',
   'remoteControl', 'clearApproval',
 ] as const
 export type ModuleName = typeof MODULES[number]
@@ -279,9 +279,8 @@ export const DEFAULT_SETTINGS: EnhancerSettings = {
   rollbackEnabled: true,
   contextInspectEnabled: true,
   usageEnabled: true,
-  sessionDeleteEnabled: true,
   sessionMoveEnabled: true,
-  fileEditEnabled: true,
+  workspaceFilesEnabled: true,
   softPauseEnabled: true,
   runAlertsEnabled: true,
   runAlertsLevel: 'unfocused',
@@ -355,9 +354,8 @@ export function resolveSettings(value: Partial<EnhancerSettings> | undefined): E
     rollbackEnabled: value?.rollbackEnabled ?? true,
     contextInspectEnabled: value?.contextInspectEnabled ?? true,
     usageEnabled: value?.usageEnabled ?? true,
-    sessionDeleteEnabled: value?.sessionDeleteEnabled ?? true,
     sessionMoveEnabled: value?.sessionMoveEnabled ?? true,
-    fileEditEnabled: value?.fileEditEnabled ?? true,
+    workspaceFilesEnabled: value?.workspaceFilesEnabled ?? true,
     softPauseEnabled: value?.softPauseEnabled ?? true,
     runAlertsEnabled: value?.runAlertsEnabled ?? true,
     runAlertsLevel: resolveRunAlertsLevel(value?.runAlertsLevel),

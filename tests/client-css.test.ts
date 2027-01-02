@@ -7,12 +7,18 @@ import { expect, it } from 'vitest'
 const require = createRequire(import.meta.url)
 type Disposer = () => void | Promise<void>
 
+interface ThenableFiber {
+  dispose: () => Promise<void>
+  then: (resolve: (value: unknown) => unknown) => Promise<unknown>
+}
+
 interface ClientDefinition {
   id: string
   factory: (require: (id: string) => unknown) => {
     apply: (ctx: {
       effect: (setup: () => Disposer | Promise<Disposer>) => void
-      plugin: () => Promise<{ dispose: () => Promise<void> }>
+      plugin: () => ThenableFiber
+      inject: () => { dispose: () => Promise<void> }
       remote: {
         $mount: () => Promise<Disposer>
         pluginInventory: { list: () => Promise<never> }
@@ -50,7 +56,11 @@ it('installs and removes compiled CSS through the client effect', async () => {
     effect(setup) {
       disposers.push(setup())
     },
-    plugin: async () => ({ dispose: async () => {} }),
+    plugin: () => ({
+      dispose: async () => {},
+      then(resolve) { return Promise.resolve().then(() => resolve(undefined)) },
+    }),
+    inject: () => ({ dispose: async () => {} }),
     remote: {
       $mount: async () => () => {},
       pluginInventory: { list: async () => { throw new Error('inventory unavailable') } },

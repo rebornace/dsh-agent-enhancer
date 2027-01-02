@@ -67,15 +67,13 @@ import type {
   ContextCompactRequest,
   ContextCompactResult,
 } from './context-compact.ts'
-import { SessionCleanupRegistry } from './session-delete/cleanup.ts'
+import { SessionCleanupRegistry } from './session-cleanup/cleanup.ts'
 import {
   createCheckpointCleaner,
   createContextExcludeCleaner,
   createSessionMoveBackupCleaner,
-} from './session-delete/plugin-purge.ts'
-import { deleteSessionNow, SessionDeleteError } from './session-delete/delete.ts'
-import { installSessionDeletedCleanup } from './session-delete/session-deleted.ts'
-import type { DeleteSessionRequest, DeleteSessionResult } from './session-delete/delete.ts'
+} from './session-cleanup/plugin-purge.ts'
+import { installSessionDeletedCleanup } from './session-cleanup/session-deleted.ts'
 import {
   listSessionMoveTargetsNow,
   moveSessionNow,
@@ -116,35 +114,16 @@ import {
 } from './web-chat-bridge/login-snapshot.ts'
 import type { WebChatLoginSnapshot } from './web-chat-bridge/login-snapshot.ts'
 import {
-  addExtraFolderNow,
   listExtraFolderEntriesNow,
   listExtraFoldersNow,
-  loadExtraRootPaths,
-  pickExtraFolderNow,
-  removeExtraFolderNow,
-} from './extra-folders/io.ts'
-import { createExtraFoldersStore } from './extra-folders/store.ts'
-import type { ExtraFoldersStore } from './extra-folders/store.ts'
-import { ExtraFoldersError } from './extra-folders/types.ts'
+} from './workspace-files/io.ts'
+import { ExtraFoldersError } from './workspace-files/types.ts'
 import type {
-  AddExtraFolderRequest,
   ListExtraFolderEntriesRequest,
   ListExtraFolderEntriesResult,
   ListExtraFoldersRequest,
   ListExtraFoldersResult,
-  PickExtraFolderRequest,
-  PickExtraFolderResult,
-  RemoveExtraFolderRequest,
-} from './extra-folders/types.ts'
-import { readWorkspaceFileNow, writeWorkspaceFileNow } from './file-edit/io.ts'
-import { installMonacoRoute } from './file-edit/monaco.ts'
-import { FileEditError } from './file-edit/types.ts'
-import type {
-  ReadWorkspaceFileRequest,
-  ReadWorkspaceFileResult,
-  WriteWorkspaceFileRequest,
-  WriteWorkspaceFileResult,
-} from './file-edit/types.ts'
+} from './workspace-files/types.ts'
 import {
   createWorkspaceAgentsNow,
   createWorkspaceSkillNow,
@@ -301,9 +280,8 @@ export const Config = z.object({
   rollbackEnabled: z.boolean().default(true).volatile(),
   contextInspectEnabled: z.boolean().default(true).volatile(),
   usageEnabled: z.boolean().default(true).volatile(),
-  sessionDeleteEnabled: z.boolean().default(true).volatile(),
   sessionMoveEnabled: z.boolean().default(true).volatile(),
-  fileEditEnabled: z.boolean().default(true).volatile(),
+  workspaceFilesEnabled: z.boolean().default(true).volatile(),
   /** Progress strip + pause next: one switch for the composer run-progress bar. */
   softPauseEnabled: z.boolean().default(true).volatile(),
   runAlertsEnabled: z.boolean().default(true).volatile(),
@@ -417,9 +395,6 @@ export class AgentEnhancerService extends TypertRemoteService {
       },
     },
     private readonly sessionCleanup: SessionCleanupRegistry = new SessionCleanupRegistry(),
-    private readonly extraFolders: ExtraFoldersStore = createExtraFoldersStore(
-      join(homedir(), '.dsh', 'profiles', 'desktop', 'plugin-data', PACKAGE_NAME, 'extra-folders'),
-    ),
     private readonly softPause: SoftPauseGate = new SoftPauseGate(),
     private readonly softPauseEnabled: () => boolean = () => true,
     private readonly installLedgerRoot: string | undefined = undefined,
@@ -539,19 +514,6 @@ export class AgentEnhancerService extends TypertRemoteService {
     }
   }
 
-  private extraRootsForSession(sessionId: SessionId): readonly string[] {
-    const agent = this.ctx.agents.get(sessionId) as
-      | { readonly session?: { readonly header?: { readonly cwd?: string } } }
-      | undefined
-    const cwd = agent?.session?.header?.cwd
-    if (typeof cwd !== 'string' || cwd.trim() === '') return []
-    try {
-      return loadExtraRootPaths(this.ctx, sessionId, cwd)
-    } catch {
-      return []
-    }
-  }
-
   private assertOwner(): void {
     if (this.ctx.invocation?.peer.principal.kind !== 'owner') {
       throw new RemoteError('agent-enhancer/forbidden', 'Only the desktop owner may use Agent Enhance', {})
@@ -649,33 +611,6 @@ export class AgentEnhancerService extends TypertRemoteService {
       if (signal.aborted) throw error
       if (error instanceof RemoteError) throw error
       throw new RemoteError('agent-enhancer/failed', 'Compaction summary failed', { code: 'MODEL_FAILED' })
-    }
-  }
-
-  /** Permanently delete one sidebar session through official deleteSession, then purge plugin persistence. */
-  async deleteSession(request: DeleteSessionRequest, signal: AbortSignal): Promise<DeleteSessionResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await deleteSessionNow({
-        ctx: this.ctx,
-        request,
-        cleanup: this.sessionCleanup,
-        signal,
-      })
-    } catch (error) {
-      if (signal.aborted) throw error
-      if (error instanceof SessionDeleteError) {
-        this.ctx.logger.warn(`agent-enhancer deleteSession failed: ${error.code} ${error.message}`)
-        throw new RemoteError('agent-enhancer/failed', error.message, {
-          code: error.code === 'BUSY' ? 'SESSION_BUSY' : 'SESSION_DELETE_FAILED',
-        })
-      }
-      const detail = error instanceof Error ? error.message : String(error)
-      this.ctx.logger.warn(`agent-enhancer deleteSession failed: ${detail}`)
-      throw new RemoteError('agent-enhancer/failed', detail || 'Session delete failed', {
-        code: 'SESSION_DELETE_FAILED',
-      })
     }
   }
 
@@ -873,46 +808,6 @@ export class AgentEnhancerService extends TypertRemoteService {
     return { cleared: clearWebChatLoginSnapshotFile(this.webChatPluginDataRoot()) }
   }
 
-  /** Read a workspace UTF-8 text file for the in-app Monaco editor. */
-  async readWorkspaceFile(
-    request: ReadWorkspaceFileRequest,
-    signal: AbortSignal,
-  ): Promise<ReadWorkspaceFileResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await readWorkspaceFileNow({
-        ctx: this.ctx,
-        request,
-        signal,
-        extraRoots: this.extraRootsForSession(request.sessionId),
-      })
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw fileEditRemoteError(error)
-    }
-  }
-
-  /** Write a workspace UTF-8 text file from the in-app Monaco editor. */
-  async writeWorkspaceFile(
-    request: WriteWorkspaceFileRequest,
-    signal: AbortSignal,
-  ): Promise<WriteWorkspaceFileResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await writeWorkspaceFileNow({
-        ctx: this.ctx,
-        request,
-        signal,
-        extraRoots: this.extraRootsForSession(request.sessionId),
-      })
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw fileEditRemoteError(error)
-    }
-  }
-
   async listExtraFolders(
     request: ListExtraFoldersRequest,
     signal: AbortSignal,
@@ -920,69 +815,7 @@ export class AgentEnhancerService extends TypertRemoteService {
     this.assertOwner()
     signal.throwIfAborted()
     try {
-      return await listExtraFoldersNow({
-        ctx: this.ctx,
-        store: this.extraFolders,
-        request,
-        signal,
-      })
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw extraFoldersRemoteError(error)
-    }
-  }
-
-  async addExtraFolder(
-    request: AddExtraFolderRequest,
-    signal: AbortSignal,
-  ): Promise<ListExtraFoldersResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await addExtraFolderNow({
-        ctx: this.ctx,
-        store: this.extraFolders,
-        request,
-        signal,
-      })
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw extraFoldersRemoteError(error)
-    }
-  }
-
-  async pickExtraFolder(
-    request: PickExtraFolderRequest,
-    signal: AbortSignal,
-  ): Promise<PickExtraFolderResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await pickExtraFolderNow({
-        ctx: this.ctx,
-        store: this.extraFolders,
-        request,
-        signal,
-      })
-    } catch (error) {
-      if (signal.aborted) throw error
-      throw extraFoldersRemoteError(error)
-    }
-  }
-
-  async removeExtraFolder(
-    request: RemoveExtraFolderRequest,
-    signal: AbortSignal,
-  ): Promise<ListExtraFoldersResult> {
-    this.assertOwner()
-    signal.throwIfAborted()
-    try {
-      return await removeExtraFolderNow({
-        ctx: this.ctx,
-        store: this.extraFolders,
-        request,
-        signal,
-      })
+      return await listExtraFoldersNow({ ctx: this.ctx, request, signal })
     } catch (error) {
       if (signal.aborted) throw error
       throw extraFoldersRemoteError(error)
@@ -996,12 +829,7 @@ export class AgentEnhancerService extends TypertRemoteService {
     this.assertOwner()
     signal.throwIfAborted()
     try {
-      return await listExtraFolderEntriesNow({
-        ctx: this.ctx,
-        store: this.extraFolders,
-        request,
-        signal,
-      })
+      return await listExtraFolderEntriesNow({ ctx: this.ctx, request, signal })
     } catch (error) {
       if (signal.aborted) throw error
       throw extraFoldersRemoteError(error)
@@ -1255,7 +1083,7 @@ export class AgentEnhancerService extends TypertRemoteService {
     const remote = this.remoteControl()
     if (remote === null) {
       throw new RemoteError('agent-enhancer/failed', '远程控制未启用，请先在设置里开启', {
-        code: 'FILE_EDIT_FAILED',
+        code: 'FILE_FAILED',
       })
     }
     return remote
@@ -1808,23 +1636,13 @@ function sessionMoveRemoteCode(code: SessionMoveErrorCode): AuxiliaryErrorCode {
   }
 }
 
-function fileEditRemoteError(error: unknown): RemoteError {
-  if (error instanceof FileEditError) {
-    return new RemoteError('agent-enhancer/failed', error.message, { code: error.code })
-  }
-  const detail = error instanceof Error ? error.message : String(error)
-  return new RemoteError('agent-enhancer/failed', detail || 'File edit failed', {
-    code: 'FILE_EDIT_FAILED',
-  })
-}
-
 function extraFoldersRemoteError(error: unknown): RemoteError {
   if (error instanceof ExtraFoldersError) {
     return new RemoteError('agent-enhancer/failed', error.message, { code: error.code })
   }
   const detail = error instanceof Error ? error.message : String(error)
   return new RemoteError('agent-enhancer/failed', detail || 'Extra folders failed', {
-    code: 'FILE_EDIT_FAILED',
+    code: 'FILE_FAILED',
   })
 }
 
@@ -1834,7 +1652,7 @@ function instructionsSkillsRemoteError(error: unknown): RemoteError {
   }
   const detail = error instanceof Error ? error.message : String(error)
   return new RemoteError('agent-enhancer/failed', detail || 'Instructions & skills failed', {
-    code: 'FILE_EDIT_FAILED',
+    code: 'FILE_FAILED',
   })
 }
 
@@ -1880,9 +1698,8 @@ function readSettings(config: Config): EnhancerSettings {
     rollbackEnabled: config.rollbackEnabled.get(),
     contextInspectEnabled: config.contextInspectEnabled.get(),
     usageEnabled: config.usageEnabled.get(),
-    sessionDeleteEnabled: config.sessionDeleteEnabled.get(),
     sessionMoveEnabled: config.sessionMoveEnabled.get(),
-    fileEditEnabled: config.fileEditEnabled.get(),
+    workspaceFilesEnabled: config.workspaceFilesEnabled.get(),
     softPauseEnabled: config.softPauseEnabled.get(),
     runAlertsEnabled: config.runAlertsEnabled.get(),
     runAlertsLevel: resolveRunAlertsLevel(config.runAlertsLevel.get()),
@@ -1983,7 +1800,6 @@ export function apply(ctx: Context, config: Config): void {
   sessionCleanup.register(createCheckpointCleaner({ store, cutStore, storageRoot }))
   sessionCleanup.register(createContextExcludeCleaner(join(storageRoot, '..')))
   sessionCleanup.register(createSessionMoveBackupCleaner(join(storageRoot, '..')))
-  const extraFoldersStore = createExtraFoldersStore(join(storageRoot, '..', 'extra-folders'))
   const softPauseGate = new SoftPauseGate()
   const browserAgentProfileDir = defaultBrowserAgentProfileDir(pluginDataPackageRoot)
   // Cordis volatile updates: apply()'s `config` getters can lag. Keep a live
@@ -2149,7 +1965,6 @@ export function apply(ctx: Context, config: Config): void {
     },
     balancesFacade,
     sessionCleanup,
-    extraFoldersStore,
     softPauseGate,
     () => settings().softPauseEnabled,
     pluginDataPackageRoot,
@@ -2230,15 +2045,6 @@ export function apply(ctx: Context, config: Config): void {
     enabled: () => settings().softPauseEnabled,
   })
   ctx.effect(() => ctx.typert.register(hostContribution))
-  // Monaco is optional — never let route install throw and tear down this fiber
-  // (that makes settings mutate report "Plugin entry is no longer configurable").
-  try {
-    installMonacoRoute(ctx)
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error)
-    ctx.logger.warn(`agent-enhancer: Monaco route install failed: ${detail}`)
-  }
-
   const sessions = new DshCheckpointSessions(ctx)
   let rollbackEnabled = config.rollbackEnabled.get()
   const captures = new DshCheckpointCaptureSwitch(ctx, { store, pluginVersion: PACKAGE_VERSION })

@@ -15,11 +15,11 @@
 
 | 能力 | 你能得到什么 |
 | --- | --- |
-| **写提示** | `Alt+R` 输入历史、一键优化、输入框占位提示里的建议下一条、预览 / 编辑器 / 终端划词引用 |
+| **写提示** | `Alt+R` 输入历史、一键优化、输入框占位提示里的建议下一条、预览 / 代码编辑器 / 终端划词引用 |
 | **运行进度** | 输入框上方显示当前步骤与用时，并可暂停后续模型调用 |
 | **通知与审批** | 结束 / 待批准 / 出错通知；官方同款清晰审批卡，支持双语摘要与后台会话接管 |
 | **检查点恢复** | 对话与时间线一键恢复，可撤销，可选恢复已跟踪文本文件 |
-| **工作区** | Monaco 文件编辑、工作区多文件夹浏览、技能管理、会话移动与删除 |
+| **工作区** | 工作区多文件夹浏览（用官方预览/编辑器打开文件）、技能管理、会话移动 |
 | **用量与路由** | Token 用量 / 账号余额、上下文占用与一键压缩、Auto 模型路由 |
 | **浏览器控制** | 专用浏览器、自然语言自动启动、演示录制与流程、批量采集与配方、后台静默运行 |
 | **远程控制** | 在微信 / Telegram / 飞书查看任务、审批、提问，暂停 / 继续任务 |
@@ -38,13 +38,14 @@
 | 方式 | 步骤 |
 | --- | --- |
 | **应用内（推荐）** | **设置 → 插件** 搜索 `dsh-agent-enhancer` → 安装 → 重启 |
-| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.4` |
+| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.8.0` |
 | **开发** | `corepack pnpm install --frozen-lockfile` → `corepack pnpm desktop:link` → 重启 |
 
-**兼容：** 面向 Desktop / `desktop` profile。应用内安装会装当前最新插件。Desktop 还停在旧版本时，按下表安装对应插件。当前插件 `0.7.4` 的声明范围是 DSH `>=0.4.0-rc.1 <0.5.0-0`。
+**兼容：** 面向 Desktop / `desktop` profile。应用内安装会装当前最新插件。Desktop 还停在旧版本时，按下表安装对应插件。当前插件 `0.8.0` 的声明范围是 DSH `>=0.4.0-rc.1 <0.5.0-0`（开发与验收按 Desktop `0.4.1-alpha.2`）。
 
 | 你的 DSH Desktop | 安装这个插件 |
 | --- | --- |
+| `0.4.1-alpha.2` | [`0.8.0`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.8.0) |
 | `0.4.1-alpha.1` | [`0.7.4`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.7.4) |
 | `0.4.0-rc.1`、`0.4.0-rc.2` | [`0.7.4`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.7.4) |
 | `0.3.0-rc.1` ～ `0.3.0-rc.5` | [`0.6.5`](https://www.npmjs.com/package/dsh-agent-enhancer/v/0.6.5) |

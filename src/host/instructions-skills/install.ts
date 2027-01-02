@@ -68,7 +68,7 @@ async function assertGitAvailable(signal: AbortSignal): Promise<void> {
   try {
     await execFileAsync('git', ['--version'], { windowsHide: true, timeout: 15_000 })
   } catch {
-    throw new AuxiliaryError('FILE_EDIT_FAILED', 'git is not available on PATH')
+    throw new AuxiliaryError('FILE_FAILED', 'git is not available on PATH')
   }
 }
 
@@ -143,7 +143,7 @@ async function shallowClone(
       rmSync(dest, { recursive: true, force: true })
     }
   }
-  throw new AuxiliaryError('FILE_EDIT_FAILED', `git clone failed: ${lastDetail}`)
+  throw new AuxiliaryError('FILE_FAILED', `git clone failed: ${lastDetail}`)
 }
 
 export async function materializeSkillGitTreeFromSource(
@@ -158,7 +158,7 @@ export async function materializeSkillGitTreeFromSource(
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error)
       // Not FILE_DENIED — the client maps that to a generic「没有权限」string.
-      throw new AuxiliaryError('FILE_EDIT_FAILED', detail)
+      throw new AuxiliaryError('FILE_FAILED', detail)
     }
   })()
   const rootDir = await materializeRepo(parsed, workDir, signal, progressSessionId)
@@ -211,7 +211,7 @@ async function materializeRepo(
       ? ` Archive fallback also failed: ${archiveErrors.join(' | ')}`
       : ''
     throw new AuxiliaryError(
-      'FILE_EDIT_FAILED',
+      'FILE_FAILED',
       `${cloneDetail}.${archiveNote} Check network / proxy access to GitHub, then retry.`,
     )
   }
@@ -303,7 +303,7 @@ export async function installSkillsFromGit(options: {
       } catch (error) {
         if (isWindowsPathBusyError(error) || (
           error instanceof AuxiliaryError
-          && error.code === 'FILE_EDIT_FAILED'
+          && error.code === 'FILE_FAILED'
           && isWindowsPathBusyError(error)
         )) {
           skippedBusy.push(bundle.name)
@@ -312,7 +312,7 @@ export async function installSkillsFromGit(options: {
         // Auxiliary busy hints use our own message text.
         if (
           error instanceof AuxiliaryError
-          && error.code === 'FILE_EDIT_FAILED'
+          && error.code === 'FILE_FAILED'
           && /still present|file in use|EPERM|EIO/i.test(error.message)
         ) {
           skippedBusy.push(bundle.name)
@@ -323,7 +323,7 @@ export async function installSkillsFromGit(options: {
     }
     if (installed.length === 0 && skippedBusy.length > 0) {
       throw new AuxiliaryError(
-        'FILE_EDIT_FAILED',
+        'FILE_FAILED',
         `Failed to update ${skippedBusy[0]}: still present (EPERM / EIO / file in use — close skill preview or Desktop file tabs, then retry)`,
       )
     }

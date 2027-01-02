@@ -16,9 +16,8 @@ export type FeatureLabelKey =
   | 'runAlerts'
   | 'contextInspect'
   | 'usage'
-  | 'sessionDelete'
   | 'sessionMove'
-  | 'fileEdit'
+  | 'workspaceFiles'
   | 'instructionsSkills'
   | 'webChatBridge'
   | 'browserAgent'
@@ -35,9 +34,8 @@ export type FeatureDescriptionKey =
   | 'runAlertsDescription'
   | 'contextInspectDescription'
   | 'usageDescription'
-  | 'sessionDeleteDescription'
   | 'sessionMoveDescription'
-  | 'fileEditDescription'
+  | 'workspaceFilesDescription'
   | 'instructionsSkillsDescription'
   | 'webChatBridgeDescription'
   | 'browserAgentDescription'
@@ -130,21 +128,15 @@ export const SETTINGS_FEATURE_GROUPS: readonly SettingsFeatureGroup[] = [
     titleKey: 'settingsGroupWorkspace',
     entries: [
       {
-        module: 'sessionDelete',
-        labelKey: 'sessionDelete',
-        descriptionKey: 'sessionDeleteDescription',
-        modelFeature: null,
-      },
-      {
         module: 'sessionMove',
         labelKey: 'sessionMove',
         descriptionKey: 'sessionMoveDescription',
         modelFeature: null,
       },
       {
-        module: 'fileEdit',
-        labelKey: 'fileEdit',
-        descriptionKey: 'fileEditDescription',
+        module: 'workspaceFiles',
+        labelKey: 'workspaceFiles',
+        descriptionKey: 'workspaceFilesDescription',
         modelFeature: null,
       },
       {

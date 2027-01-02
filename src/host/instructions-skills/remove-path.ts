@@ -181,7 +181,7 @@ export function removePathRobust(target: string): void {
   if (isReparseOrSymlink(absolute)) {
     if (unlinkMountOnly(absolute)) return
     if (effectivelyGone(absolute)) return
-    throw new AuxiliaryError('FILE_EDIT_FAILED', busyPathHint(basename(absolute)))
+    throw new AuxiliaryError('FILE_FAILED', busyPathHint(basename(absolute)))
   }
 
   if (tryUnlinkReparseOrFile(absolute)) return
@@ -232,5 +232,5 @@ export function removePathRobust(target: string): void {
 
   if (effectivelyGone(absolute) || (!pathPresent(absolute) && !existsSync(absolute))) return
 
-  throw new AuxiliaryError('FILE_EDIT_FAILED', busyPathHint(basename(absolute)))
+  throw new AuxiliaryError('FILE_FAILED', busyPathHint(basename(absolute)))
 }

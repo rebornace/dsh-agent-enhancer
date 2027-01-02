@@ -22,7 +22,7 @@ type RemoteResult<T> =
 function auxiliaryCode(code: string | undefined, fallback: AuxiliaryErrorCode): AuxiliaryErrorCode {
   if (code === undefined) return fallback
   const known = [
-    'SESSION_BUSY', 'SESSION_OPEN', 'SESSION_MOVE_FAILED', 'SESSION_DELETE_FAILED', 'MODEL_FAILED',
+    'SESSION_BUSY', 'SESSION_OPEN', 'SESSION_MOVE_FAILED', 'MODEL_FAILED',
   ] as const satisfies readonly AuxiliaryErrorCode[]
   for (const entry of known) {
     if (entry === code) return entry

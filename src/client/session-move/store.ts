@@ -1,7 +1,6 @@
 export interface SessionMoveRequest {
   readonly sessionId: string
   readonly displayTitle: string
-  readonly workspaceId?: string
 }
 
 let pending: SessionMoveRequest | null = null

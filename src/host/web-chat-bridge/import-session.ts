@@ -51,7 +51,7 @@ import {
   type SessionEventInput,
 } from '@deepseek-ai/dsh-session'
 import type { AuxiliaryErrorCode } from '../../errors.ts'
-import { pickDirectoryNow } from '../extra-folders/pick.ts'
+import { pickDirectoryNow } from '../directory-picker.ts'
 import {
   workspaceCwdFromStorage,
   workspaceMainDirectory,
@@ -94,7 +94,7 @@ export interface WebChatImportRemoteErrorDetails {
 export function webChatImportToRemoteError(error: unknown): RemoteError {
   if (error instanceof WebChatImportError) {
     const details: WebChatImportRemoteErrorDetails = {
-      code: 'FILE_EDIT_FAILED',
+      code: 'FILE_FAILED',
       webChatCode: error.code,
       ...(error.sessionId === undefined ? {} : { sessionId: error.sessionId }),
     }
@@ -102,7 +102,7 @@ export function webChatImportToRemoteError(error: unknown): RemoteError {
   }
   const detail = error instanceof Error ? error.message : String(error)
   return new RemoteError('agent-enhancer/failed', detail || 'Web chat import failed', {
-    code: 'FILE_EDIT_FAILED',
+    code: 'FILE_FAILED',
     webChatCode: 'import-failed',
   })
 }

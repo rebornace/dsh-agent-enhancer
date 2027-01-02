@@ -204,11 +204,6 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'rollbackConflictUnsafe' | 'rollbackConflictSymlink' |
       'rollbackConflictRegular' | 'rollbackConflictBinary' | 'rollbackConflictLarge' | 'rollbackConflictBefore' |
       'rollbackConflictHash' | 'rollbackConflictHashHint' |
-      'sessionDelete' | 'sessionDeleteDescription' | 'sessionDeleteBusy' | 'sessionDeleteBusyConfirm' |
-      'sessionDeleteConfirmTitle' | 'sessionDeleteConfirmDesc' |
-      'sessionDeleteConfirmAction' | 'sessionDeleteCancel' | 'sessionDeleteDeleting' |
-      'sessionDeleteDone' | 'sessionDeleteDoneUnloaded' | 'sessionDeleteDoneHidden' |
-      'sessionDeleteFailed' | 'sessionDeleteFailedDetail' |
       'sessionMove' | 'sessionMoveDescription' | 'sessionMoveBusy' | 'sessionMoveBusyConfirm' |
       'sessionMoveOpen' | 'sessionMoveTitle' | 'sessionMoveDesc' | 'sessionMovePick' |
       'sessionMoveConfirm' | 'sessionMoveCancel' | 'sessionMoveMoving' | 'sessionMoveDone' |
@@ -265,23 +260,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       'instructionsSkillsOpenInSidebar' | 'instructionsSkillsOpenInSidebarHint' |
       'instructionsSkillsMdCopy' | 'instructionsSkillsMdCopied' | 'instructionsSkillsMdFootnotes' |
       'instructionsSkillsMdCode' | 'instructionsSkillsMdWrap' | 'instructionsSkillsMdUnwrap' |
-      'fileEdit' | 'fileEditDescription' | 'fileEditTitle' | 'fileEditActionHint' |
-      'fileEditLoading' | 'fileEditReady' | 'fileEditSaving' | 'fileEditSaved' |
-      'fileEditSave' | 'fileEditSaveDirty' | 'fileEditSaveHint' |
-      'fileEditSearch' | 'fileEditSearchHint' |
-      'fileEditCopy' | 'fileEditCopied' | 'fileEditCopyFailed' |
-      'fileEditWrap' | 'fileEditUnwrap' |
-      'fileEditReload' | 'fileEditReloadHint' |
-      'fileEditPreview' | 'fileEditPreviewHint' |
-      'fileEditNoPath' | 'fileEditUnavailable' | 'fileEditFailed' | 'fileEditSaveFailed' |
-      'fileEditTooLarge' | 'fileEditNotText' | 'fileEditDenied' | 'fileEditNotFound' |
-      'fileEditSessionChanged' |
-      'extraFolders' | 'extraFoldersTitle' | 'extraFoldersGuideDescription' |
-      'extraFoldersAdd' | 'extraFoldersAddHint' | 'extraFoldersPicking' |
-      'extraFoldersRemove' | 'extraFoldersRemoveHint' |
-      'extraFoldersNone' | 'extraFoldersEmptyDir' |
-      'extraFoldersLoading' | 'extraFoldersExpand' | 'extraFoldersCollapse' |
-      'extraFoldersNoSession' | 'extraFoldersUnavailable' | 'extraFoldersFailed' |
+      'workspaceFiles' | 'workspaceFilesDescription' |
+      'extraFoldersEmptyDir' | 'extraFoldersLoading' |
+      'extraFoldersUnavailable' | 'extraFoldersFailed' |
       'extraFoldersDenied' | 'extraFoldersNotFound' | 'extraFoldersSessionChanged' |
       'contextInspect' | 'contextInspectDescription' | 'contextInspectDetailTitle' | 'contextInspectNote' |
       'contextInspectReport' | 'contextInspectWindowSize' | 'contextInspectUsedTokens' | 'contextInspectUsed' |
@@ -333,7 +314,7 @@ export const agentLocales = {
     optimizeChipSelection: '选区包含引用，请优化整稿或调整选区',
     quoteSelection: '引用文本',
     quote: '划词引用',
-    quoteDescription: '文件预览、编辑器或终端划词后写入输入框引用块（不调用模型）。对话正文请用官方划词引用，避免双入口。',
+    quoteDescription: '官方文件预览（含侧栏编辑）、代码块或终端划词后写入输入框引用块（不调用模型）。对话正文请用官方划词引用，避免双入口。',
     settingsTitle: '智能体增强',
     settingsSubtitle: '补齐常用智能体能力，可按需开关',
     settingsTabFeatures: '功能',
@@ -942,20 +923,6 @@ export const agentLocales = {
     instructionsSkillsUninstalledNote: '已卸载 {name}',
     instructionsSkillsUninstallDenied: '该技能不在托管安装目录，无法在此卸载',
     instructionsSkillsRemoveBusy: '无法覆盖该技能：路径被占用或拒绝访问（常见于 junction / 预览页打开）。请关闭技能预览与相关文件页后重试。',
-    sessionDelete: '删除会话',
-    sessionDeleteDescription: '在侧栏会话菜单中永久删除会话及其本地数据（不可恢复）',
-    sessionDeleteBusy: '会话运行中，无法删除',
-    sessionDeleteBusyConfirm: '会话仍有进行中的工作，无法删除。',
-    sessionDeleteConfirmTitle: '删除此会话？',
-    sessionDeleteConfirmDesc: '将永久删除「{title}」及其子会话 / 侧边对话的对话记录、检查点等本地数据，且无法恢复。',
-    sessionDeleteConfirmAction: '永久删除',
-    sessionDeleteCancel: '取消',
-    sessionDeleteDeleting: '正在删除…',
-    sessionDeleteDone: '会话已删除',
-    sessionDeleteDoneUnloaded: '会话已删除',
-    sessionDeleteDoneHidden: '数据已清除；会话仍暂留内存，重启后消失',
-    sessionDeleteFailed: '删除失败，请稍后重试',
-    sessionDeleteFailedDetail: '删除失败：{message}',
     sessionMove: '移动到工作区',
     sessionMoveDescription: '在侧栏会话菜单中将会话搬到另一个工作区（保留同一会话与历史；运行中不可搬）',
     sessionMoveBusy: '会话运行中，无法移动',
@@ -975,56 +942,15 @@ export const agentLocales = {
     sessionMoveSame: '已经在该工作区',
     sessionMoveTargetMissing: '目标工作区目录不存在',
     sessionMoveCollision: '目标工作区已有同 ID 会话，已取消移动',
-    fileEdit: '文件编辑',
-    fileEditDescription: '在文件预览中点「编辑」修改工作区文本（Ctrl+S，停顿也会自动保存）。编辑栏可查找、复制、换行，并显示与官方预览相同的语言名。工作区有多个文件夹时，工作区文件会把它们列成同一棵树里的并列根目录。',
-    extraFolders: '附加目录',
-    extraFoldersTitle: '附加目录',
-    extraFoldersGuideDescription: '选择并浏览当前工作区除会话目录以外的文件夹',
-    extraFoldersAdd: '添加目录',
-    extraFoldersAddHint: '用系统对话框选择要附加的文件夹',
-    extraFoldersPicking: '选择中…',
-    extraFoldersRemove: '移除',
-    extraFoldersRemoveHint: '从本工作区移除该附加目录（不删磁盘）',
-    extraFoldersNone: '尚未附加目录。点「添加目录」用系统对话框选择文件夹。',
+    workspaceFiles: '工作区文件',
+    workspaceFilesDescription: '工作区有多个文件夹时，把每个文件夹列成同一棵树里的并列根目录（会话目录在前）；点击文件用官方预览打开和编辑。',
     extraFoldersEmptyDir: '（空）',
     extraFoldersLoading: '正在加载…',
-    extraFoldersExpand: '展开',
-    extraFoldersCollapse: '折叠',
-    extraFoldersNoSession: '当前没有可用会话',
     extraFoldersUnavailable: '目录服务暂不可用',
     extraFoldersFailed: '操作失败，请稍后重试',
     extraFoldersDenied: '无法添加或访问该目录',
     extraFoldersNotFound: '目录不存在',
     extraFoldersSessionChanged: '会话已变化，请重新打开工作区文件',
-    fileEditTitle: '编辑文件',
-    fileEditActionHint: '在当前页签编辑此文件',
-    fileEditLoading: '正在读取…',
-    fileEditReady: '{lines} 行',
-    fileEditSaving: '正在保存…',
-    fileEditSaved: '已保存',
-    fileEditSave: '保存',
-    fileEditSaveDirty: '保存 *',
-    fileEditSaveHint: '立即保存（Ctrl+S）；停顿 1.5 秒也会自动保存',
-    fileEditSearch: '在文件中查找',
-    fileEditSearchHint: '在文件中查找（Ctrl+F）',
-    fileEditCopy: '复制',
-    fileEditCopied: '已复制',
-    fileEditCopyFailed: '复制失败，请重试',
-    fileEditWrap: '自动换行',
-    fileEditUnwrap: '取消换行',
-    fileEditReload: '重新读取',
-    fileEditReloadHint: '放弃本地未保存修改并重新读取磁盘内容',
-    fileEditPreview: '预览',
-    fileEditPreviewHint: '返回文档预览',
-    fileEditNoPath: '未识别文件路径',
-    fileEditUnavailable: '编辑服务暂不可用',
-    fileEditFailed: '读取失败，请稍后重试',
-    fileEditSaveFailed: '保存失败，请稍后重试',
-    fileEditTooLarge: '文件过大，请用外部编辑器打开',
-    fileEditNotText: '不是可编辑的 UTF-8 文本',
-    fileEditDenied: '当前会话权限不允许编辑此路径',
-    fileEditNotFound: '文件不存在',
-    fileEditSessionChanged: '会话已变化，请重新打开文件',
     contextInspect: '上下文占用',
     contextInspectDescription: '点占用环打开官方占用卡片；点分类在右侧栏查看占用报告、条目列表和详情，以及压缩和压缩摘要',
     usage: 'Token 用量',
@@ -1224,7 +1150,7 @@ export const agentLocales = {
     optimizeChipSelection: 'Selection includes references. Optimize the full draft or adjust the selection.',
     quoteSelection: 'Quote text',
     quote: 'Quote selection',
-    quoteDescription: 'Select text in file preview, editor, or terminal to insert a quote (no model call). Use official chat quote for conversation text to avoid duplicate chips.',
+    quoteDescription: 'Select text in official file previews (including sidebar editing), code blocks, or the terminal to insert a quote (no model call). Use official chat quote for conversation text to avoid duplicate chips.',
     settingsTitle: 'Agent Enhancer',
     settingsSubtitle: 'Everyday agent features — turn each one on or off',
     settingsTabFeatures: 'Features',
@@ -1833,20 +1759,6 @@ export const agentLocales = {
     instructionsSkillsUninstalledNote: 'Uninstalled {name}',
     instructionsSkillsUninstallDenied: 'This skill is outside managed install roots and cannot be uninstalled here',
     instructionsSkillsRemoveBusy: 'Could not overwrite this skill: path is locked or access was denied (often a junction or open preview). Close the skill preview and related file tabs, then retry.',
-    sessionDelete: 'Delete session',
-    sessionDeleteDescription: 'Permanently delete a session and its local data from the sidebar session menu (cannot be undone)',
-    sessionDeleteBusy: 'Session is running; deletion unavailable',
-    sessionDeleteBusyConfirm: 'The session still has work in progress and cannot be deleted.',
-    sessionDeleteConfirmTitle: 'Delete this session?',
-    sessionDeleteConfirmDesc: 'This permanently deletes “{title}” and its subagent or side conversations — chat history, checkpoints, and other local data. It cannot be undone.',
-    sessionDeleteConfirmAction: 'Delete permanently',
-    sessionDeleteCancel: 'Cancel',
-    sessionDeleteDeleting: 'Deleting…',
-    sessionDeleteDone: 'Session deleted',
-    sessionDeleteDoneUnloaded: 'Session deleted',
-    sessionDeleteDoneHidden: 'Data cleared; the session remains in memory until restart',
-    sessionDeleteFailed: 'Delete failed. Please try again.',
-    sessionDeleteFailedDetail: 'Delete failed: {message}',
     sessionMove: 'Move to workspace',
     sessionMoveDescription: 'Move a session to another workspace from the sidebar menu (same session id and history; unavailable while running)',
     sessionMoveBusy: 'Session is running; move unavailable',
@@ -1866,56 +1778,15 @@ export const agentLocales = {
     sessionMoveSame: 'Already in that workspace',
     sessionMoveTargetMissing: 'Target workspace folder is missing',
     sessionMoveCollision: 'A session with the same id already exists in the target workspace; move cancelled',
-    fileEdit: 'File editing',
-    fileEditDescription: 'In file preview, tap Edit to change workspace text (Ctrl/Cmd+S; also autosaves after a pause). The edit bar can find, copy, wrap, and show the same language name as official preview. When the workspace has more than one folder, Workspace files lists them as sibling roots in one tree.',
-    extraFolders: 'Extra folders',
-    extraFoldersTitle: 'Extra folders',
-    extraFoldersGuideDescription: 'Choose and browse workspace folders other than the session directory',
-    extraFoldersAdd: 'Add folder',
-    extraFoldersAddHint: 'Choose a folder with the system dialog',
-    extraFoldersPicking: 'Choosing…',
-    extraFoldersRemove: 'Remove',
-    extraFoldersRemoveHint: 'Remove this folder from the workspace (does not delete disk files)',
-    extraFoldersNone: 'No folders attached yet. Use Add folder to choose one.',
+    workspaceFiles: 'Workspace files',
+    workspaceFilesDescription: 'When a workspace has more than one folder, list them as sibling roots in one tree (session directory first); open and edit files in the official preview.',
     extraFoldersEmptyDir: '(empty)',
     extraFoldersLoading: 'Loading…',
-    extraFoldersExpand: 'Expand',
-    extraFoldersCollapse: 'Collapse',
-    extraFoldersNoSession: 'No session is available',
     extraFoldersUnavailable: 'Folder browser is temporarily unavailable',
     extraFoldersFailed: 'Something went wrong. Please try again.',
     extraFoldersDenied: 'Cannot add or access that folder',
     extraFoldersNotFound: 'Folder not found',
     extraFoldersSessionChanged: 'Session changed — reopen workspace files',
-    fileEditTitle: 'Edit file',
-    fileEditActionHint: 'Edit this file in the current tab',
-    fileEditLoading: 'Loading…',
-    fileEditReady: '{lines} lines',
-    fileEditSaving: 'Saving…',
-    fileEditSaved: 'Saved',
-    fileEditSave: 'Save',
-    fileEditSaveDirty: 'Save *',
-    fileEditSaveHint: 'Save now (Ctrl/Cmd+S); also autosaves after a 1.5s pause',
-    fileEditSearch: 'Find in file',
-    fileEditSearchHint: 'Find in file (Ctrl/Cmd+F)',
-    fileEditCopy: 'Copy',
-    fileEditCopied: 'Copied',
-    fileEditCopyFailed: 'Copy failed. Try again.',
-    fileEditWrap: 'Wrap lines',
-    fileEditUnwrap: 'Unwrap lines',
-    fileEditReload: 'Reload',
-    fileEditReloadHint: 'Discard local unsaved changes and reload from disk',
-    fileEditPreview: 'Preview',
-    fileEditPreviewHint: 'Back to document preview',
-    fileEditNoPath: 'File path is missing',
-    fileEditUnavailable: 'File edit is temporarily unavailable',
-    fileEditFailed: 'Could not read the file. Please try again.',
-    fileEditSaveFailed: 'Could not save the file. Please try again.',
-    fileEditTooLarge: 'File is too large — open it in an external editor',
-    fileEditNotText: 'Not editable UTF-8 text',
-    fileEditDenied: 'This session cannot edit that path',
-    fileEditNotFound: 'File not found',
-    fileEditSessionChanged: 'Session changed — reopen the file',
     contextInspect: 'Context usage',
     contextInspectDescription: 'Click the usage ring for the official occupancy card; open a category in the sidebar for the occupancy report, item list, and details, plus compact and the compaction summary',
     usage: 'Token usage',

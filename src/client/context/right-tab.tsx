@@ -314,14 +314,11 @@ export function ContextInspectRightTab(props: ContextInspectRightTabProps) {
           case 'INVALID_OUTPUT':
           case 'ROLLBACK_FAILED':
           case 'SESSION_BUSY':
-          case 'SESSION_DELETE_FAILED':
           case 'SESSION_MOVE_FAILED':
           case 'SESSION_OPEN':
           case 'FILE_NOT_FOUND':
-          case 'FILE_NOT_TEXT':
-          case 'FILE_TOO_LARGE':
           case 'FILE_DENIED':
-          case 'FILE_EDIT_FAILED':
+          case 'FILE_FAILED':
             setCompactNote(props.t('contextInspectCompactFailed'))
             break
           default: {

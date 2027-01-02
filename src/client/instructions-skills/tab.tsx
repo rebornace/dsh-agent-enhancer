@@ -32,8 +32,8 @@ import {
   ManagerPageHead,
 } from '../manager-shell.tsx'
 import styles from '../styles.module.css'
-import { scheduleOpenSkillDocument } from '../file-edit/open-tab.ts'
-import type { FileEditNavigator } from '../file-edit/open-tab.ts'
+import { scheduleOpenSkillDocument } from '../workspace-files/navigation.ts'
+import type { WorkspaceFileNavigator } from '../workspace-files/navigation.ts'
 import { instructionsSkillsErrorMessage } from './errors.ts'
 import { formatSkillInstallProgressLine } from './install-progress-ui.ts'
 import type { InstructionsSkillsTabParams } from './kind.ts'
@@ -61,7 +61,7 @@ function isAbortError(error: unknown): boolean {
 export interface InstructionsSkillsPanelProps {
   readonly remote: () => { readonly agentEnhancer: object } | undefined
   /** Live navigator — prefer a getter so main-panel mounts always see the host face. */
-  readonly sidebarRight: FileEditNavigator | undefined | (() => FileEditNavigator | undefined)
+  readonly sidebarRight: WorkspaceFileNavigator | undefined | (() => WorkspaceFileNavigator | undefined)
   readonly t: TranslateNS<'agent-enhancer'>
   readonly sessionId?: SessionId
   readonly useTabInfo?: PropsRuntime<'sidebar.right.pane.tab'>['useTabInfo']
@@ -230,7 +230,7 @@ export function InstructionsSkillsTab(props: InstructionsSkillsTabProps) {
 
 function resolveSidebarRight(
   sidebarRight: InstructionsSkillsPanelProps['sidebarRight'],
-): FileEditNavigator | undefined {
+): WorkspaceFileNavigator | undefined {
   if (typeof sidebarRight === 'function') return sidebarRight()
   return sidebarRight
 }
@@ -269,7 +269,7 @@ function InstructionsSkillsPanel(props: InstructionsSkillsPanelProps) {
     setError(null)
     try {
       const face = props.remote()
-      if (face === undefined) throw new AuxiliaryError('FILE_EDIT_FAILED', 'unavailable')
+      if (face === undefined) throw new AuxiliaryError('FILE_FAILED', 'unavailable')
       // Fast path: no GitHub download. Update badges fill in below.
       const next = await agentEnhancerListInstructionsSkills.invoke(
         face,
@@ -372,7 +372,7 @@ function InstructionsSkillsPanel(props: InstructionsSkillsPanelProps) {
     void (async () => {
       try {
         const face = props.remote()
-        if (face === undefined) throw new AuxiliaryError('FILE_EDIT_FAILED', 'unavailable')
+        if (face === undefined) throw new AuxiliaryError('FILE_FAILED', 'unavailable')
         const result = await agentEnhancerReadSkillDocument.invoke(
           face,
           { sessionId, path },
@@ -454,7 +454,7 @@ function InstructionsSkillsPanel(props: InstructionsSkillsPanelProps) {
     installAbortRef.current = controller
     try {
       const face = props.remote()
-      if (face === undefined) throw new AuxiliaryError('FILE_EDIT_FAILED', 'unavailable')
+      if (face === undefined) throw new AuxiliaryError('FILE_FAILED', 'unavailable')
       const result = await agentEnhancerInstallSkillFromGit.invoke(
         face,
         { sessionId, source, target: installTarget, force: true },
@@ -498,7 +498,7 @@ function InstructionsSkillsPanel(props: InstructionsSkillsPanelProps) {
     setInstallingName('zip')
     try {
       const face = props.remote()
-      if (face === undefined) throw new AuxiliaryError('FILE_EDIT_FAILED', 'unavailable')
+      if (face === undefined) throw new AuxiliaryError('FILE_FAILED', 'unavailable')
       const result = await agentEnhancerInstallSkillFromZip.invoke(
         face,
         { sessionId, target: installTarget, force: true },
@@ -531,7 +531,7 @@ function InstructionsSkillsPanel(props: InstructionsSkillsPanelProps) {
     installAbortRef.current = controller
     try {
       const face = props.remote()
-      if (face === undefined) throw new AuxiliaryError('FILE_EDIT_FAILED', 'unavailable')
+      if (face === undefined) throw new AuxiliaryError('FILE_FAILED', 'unavailable')
       const result = await agentEnhancerUpdateSkillFromGit.invoke(
         face,
         { sessionId, name: entry.name },
@@ -570,7 +570,7 @@ function InstructionsSkillsPanel(props: InstructionsSkillsPanelProps) {
         requestAnimationFrame(() => resolve())
       })
       const face = props.remote()
-      if (face === undefined) throw new AuxiliaryError('FILE_EDIT_FAILED', 'unavailable')
+      if (face === undefined) throw new AuxiliaryError('FILE_FAILED', 'unavailable')
       const result = await agentEnhancerUninstallSkill.invoke(
         face,
         { sessionId, name: entry.name, path: entry.path },

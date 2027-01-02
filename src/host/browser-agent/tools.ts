@@ -33,7 +33,7 @@ import {
   type CollectRecipeConfig,
   type CollectResult,
 } from './collect.ts'
-import { writeWorkspaceFileNow } from '../file-edit/io.ts'
+import { writeWorkspaceFileNow } from '../workspace-files/write.ts'
 import type { CollectRecipeStore } from './collect-recipes.ts'
 
 type ToolExec = {

@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
-  absoluteFileAddress,
   fileAddressFor,
   isAbsoluteWorkspacePath,
   skillDocumentPath,
-} from '../src/client/file-edit/address.ts'
+} from '../src/client/workspace-files/address.ts'
 
 const SESSION = 'sess-1' as SessionId
 
@@ -46,8 +45,5 @@ describe('skill document address helpers', () => {
     expect(address).toContain('.agents/skills/demo/SKILL.md')
   })
 
-  it('still exposes absoluteFileAddress helper', () => {
-    expect(absoluteFileAddress('C:/Users/me/.agents/skills/demo/SKILL.md'))
-      .toContain('dsh-resource://file/absolute/')
-  })
+
 })

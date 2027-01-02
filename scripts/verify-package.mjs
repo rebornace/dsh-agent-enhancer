@@ -92,10 +92,8 @@ const intentionalWinBrowserFallback =
 function stripIntentionalFallbacks(text) {
   return text.replace(intentionalWinBrowserFallback, '')
 }
-// Vendored Monaco ships Windows `file:///` conversion helpers — not leaked build paths.
 for (const path of files.filter(path =>
   path !== 'package/package.json'
-  && !path.startsWith('package/vendor/')
   && /\.(?:js|map|ts|json|yml)$/.test(path)
 )) {
   const contents = await readEntry(path)

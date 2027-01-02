@@ -44,9 +44,8 @@ describe('composer configuration and Remote metadata', () => {
     expect(Config.dict!.contextInspectEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.quoteEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.usageEnabled?.meta.volatile).toBe(true)
-    expect(Config.dict!.sessionDeleteEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.sessionMoveEnabled?.meta.volatile).toBe(true)
-    expect(Config.dict!.fileEditEnabled?.meta.volatile).toBe(true)
+    expect(Config.dict!.workspaceFilesEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.softPauseEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.runAlertsEnabled?.meta.volatile).toBe(true)
     expect(Config.dict!.browserAgentEnabled?.meta.volatile).toBe(true)
@@ -70,9 +69,8 @@ describe('composer configuration and Remote metadata', () => {
       rollbackEnabled: true,
       contextInspectEnabled: true,
       usageEnabled: true,
-      sessionDeleteEnabled: true,
       sessionMoveEnabled: true,
-      fileEditEnabled: true,
+      workspaceFilesEnabled: true,
       softPauseEnabled: true,
       runAlertsEnabled: true,
       runAlertsLevel: 'unfocused',
@@ -129,9 +127,8 @@ describe('composer configuration and Remote metadata', () => {
       quoteEnabled: true,
       contextInspectEnabled: true,
       usageEnabled: true,
-      sessionDeleteEnabled: true,
       sessionMoveEnabled: true,
-      fileEditEnabled: true,
+      workspaceFilesEnabled: true,
       softPauseEnabled: false,
       runAlertsEnabled: false,
       runAlertsLevel: 'always',
@@ -173,9 +170,8 @@ describe('composer configuration and Remote metadata', () => {
       rollbackEnabled: false,
       contextInspectEnabled: true,
       usageEnabled: true,
-      sessionDeleteEnabled: true,
       sessionMoveEnabled: true,
-      fileEditEnabled: true,
+      workspaceFilesEnabled: true,
       softPauseEnabled: false,
       runAlertsEnabled: false,
       runAlertsLevel: 'always',
@@ -226,7 +222,7 @@ describe('composer configuration and Remote metadata', () => {
     })
     expect(Object.keys(Config({}))).toEqual([
       'historyEnabled', 'optimizeEnabled', 'predictEnabled', 'quoteEnabled', 'rollbackEnabled', 'contextInspectEnabled',
-      'usageEnabled', 'sessionDeleteEnabled', 'sessionMoveEnabled', 'fileEditEnabled', 'softPauseEnabled', 'runAlertsEnabled', 'runAlertsLevel',
+      'usageEnabled', 'sessionMoveEnabled', 'workspaceFilesEnabled', 'softPauseEnabled', 'runAlertsEnabled', 'runAlertsLevel',
       'browserAgentEnabled', 'browserAgentBrowser', 'browserAgentDebugTools', 'browserAgentDemonstrate', 'browserAgentCollect',
       'browserAgentCollectDefaultPages', 'browserAgentCollectDefaultItems', 'browserAgentCollectMaxPages', 'browserAgentCollectMaxItems', 'browserAgentCollectMaxFields',
       'browserAgentCollectEvidence', 'browserAgentHeadless', 'browserAgentIdleClose',
@@ -279,9 +275,6 @@ describe('composer configuration and Remote metadata', () => {
     expect(byMethod.compactSummary).toMatchObject({
       cancellation: { parameter: 'signal' },
     })
-    expect(byMethod.deleteSession).toMatchObject({
-      cancellation: { parameter: 'signal' },
-    })
     expect(byMethod.listSessionMoveTargets).toMatchObject({
       namespace: 'agentEnhancer',
       implementation: 'listSessionMoveTargets',
@@ -290,12 +283,6 @@ describe('composer configuration and Remote metadata', () => {
     expect(byMethod.moveSession).toMatchObject({
       namespace: 'agentEnhancer',
       implementation: 'moveSession',
-      cancellation: { parameter: 'signal' },
-    })
-    expect(byMethod.readWorkspaceFile).toMatchObject({
-      cancellation: { parameter: 'signal' },
-    })
-    expect(byMethod.writeWorkspaceFile).toMatchObject({
       cancellation: { parameter: 'signal' },
     })
     expect(byMethod.checkUpdate).toBeUndefined()

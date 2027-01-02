@@ -11,8 +11,8 @@ Every capability lives inside the official DeepSeek Harness Desktop chat and set
 - `Alt+R` searches input history (`↑↓` browsing stays official).
 - **Optimize** on the right rewrites the current input and can be undone.
 - After a reply, **Suggest next** appears in the input placeholder; `Tab` accepts it. A long suggestion wraps and the composer grows with it. Clearing the draft after typing shows the same suggestion again.
-- Select text in preview, editor or terminal and choose **Quote text**; chat text uses the official quote.
-- **Limits:** quote does not call a model; streaming replies and HTML / PDF / Excel previews are not quote sources yet. Covers preview, editor and terminal; the official chat quote stays in place.
+- Select text in preview, the official code editor or terminal and choose **Quote text**; chat text uses the official quote.
+- **Limits:** quote does not call a model; streaming replies and HTML / PDF / Excel previews are not quote sources yet. Covers official file previews (including sidebar editing) and the terminal; the official chat quote stays in place.
 
 Previews:
 
@@ -60,20 +60,18 @@ Previews:
 <a href="./images/rollback-preview.png"><img src="./images/thumbs/rollback-preview.png" alt="Preview" width="56" height="56" /></a>
 <a href="./images/undo-restore.png"><img src="./images/thumbs/undo-restore.png" alt="Undo" width="56" height="56" /></a>
 
-## Workspace, file editing, skills & sessions
+## Workspace, skills & sessions
 
-- **File editing:** **Edit** in preview (Monaco: line numbers, find in file, copy, wrap, and the same language name as official preview). With file editing on, a workspace that has more than one folder lists every folder as a sibling root in **Workspace files**, session directory first, including the tree beside a file preview. Search covers the session directory. Add or remove folders in **Edit workspace**. Saves stay under the current session permission, including on a blank session that has not started its first turn.
+- **Workspace files:** When a workspace has more than one folder, **Workspace files** lists every folder as a sibling root in one tree, session directory first, including the tree beside a file preview. Search covers the session directory. Add or remove folders in **Edit workspace**. Opening a file uses the official preview; editing (conflict prompts, saving, outside-change refresh) uses the official sidebar editor.
 - **Skills:** a top-level left-nav entry under Plugins (list / Add dialog / detail, matching the official Plugins page). Install from GitHub or Zip into `~/.agents/skills`, `~/.dsh/skills` or the project directory; invoke with `/`.
 - **MCP connectors:** not part of this plugin — use Desktop **Plugins → Connectors**.
-- **Move to workspace:** session ⋯ → **Move to workspace** accepts sessions that are not running (unload from memory first if needed). Busy or stuck sessions must be closed first. A true move keeps history and Session ID, switches the session onto the target workspace environment, and later tools run in the new workspace folder and its extra folders.
-- **Delete session:** permanent; an idle session can be deleted even if it is still open. Deleting removes that session plus its subagent and side conversations, and purges this plugin’s persisted data for every deleted id.
+- **Move to workspace:** session menu → **Move to workspace** accepts sessions that are not running (unload from memory first if needed). Busy or stuck sessions must be closed first. A true move keeps history and Session ID, switches the session onto the target workspace environment, and later tools run in the new workspace folder and its extra folders.
+- **Delete session:** use the official session menu’s **Delete**. After the official deletion completes, the plugin purges its own data for that session (checkpoints, context-exclude rules, browser/remote session state, and other local records).
 
 Previews:
 
 <a href="./images/skills-mcp-left-nav.png"><img src="./images/thumbs/skills-mcp-left-nav.png" alt="Skills" width="56" height="56" /></a>
-<a href="./images/file-edit-toolbar.png"><img src="./images/thumbs/file-edit-toolbar.png" alt="Edit" width="56" height="56" /></a>
 <a href="./images/session-move.png"><img src="./images/thumbs/session-move.png" alt="Move to workspace" width="56" height="56" /></a>
-<a href="./images/session-delete.png"><img src="./images/thumbs/session-delete.png" alt="Delete session" width="56" height="56" /></a>
 
 ## Token usage, context & Auto routing
 
@@ -102,7 +100,7 @@ These have their own setup and details:
 
 The **Agent Enhancer** settings page contains:
 
-- **Features:** 18 toggles, including Browser control / Remote control master switches and a Browser settings shortcut.
+- **Features:** 16 toggles, including Browser control / Remote control master switches and a Browser settings shortcut.
 - **Browser control:** dedicated browser / runtime / tools & collection / unattended grants.
 - **Remote:** WeChat / Telegram / Feishu setup.
 - **Models & routing:** helper models / Auto.
@@ -112,7 +110,7 @@ The **Agent Enhancer** settings page contains:
 
 Feature toggles:
 
-- On by default: `history`, `optimize`, `predict`, `quote`, `rollback`, `softPause`, `runAlerts`, `clearApproval`, `contextInspect`, `usage`, `sessionDelete`, `sessionMove`, `fileEdit` (includes the workspace’s other folders), `instructionsSkills`, `webChatBridge`.
+- On by default: `history`, `optimize`, `predict`, `quote`, `rollback`, `softPause`, `runAlerts`, `clearApproval`, `contextInspect`, `usage`, `sessionMove`, `workspaceFiles` (multi-folder workspace browsing), `instructionsSkills`, `webChatBridge`.
 - Off by default: `browserAgent` (Mac: `auto` / `chrome` / `safari`; Windows: `auto` / `chrome` / `edge`; Linux: `auto` / `chrome`).
 - On by default but inert until paired: `remoteControl` (one-shot 6-digit bind codes valid for 10 minutes; controls existing sessions only).
 

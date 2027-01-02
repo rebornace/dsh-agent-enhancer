@@ -160,12 +160,10 @@ const translations: Record<string, string> = {
   quote: 'Select to quote',
   quoteDescription: 'Select text in chat, file preview, editor, or terminal to insert a quote chip (no model call)',
   quoteSelection: 'Quote text',
-  sessionDelete: 'Delete session',
-  sessionDeleteDescription: 'Permanently delete a session and its local data from the sidebar ⋯ menu (cannot be undone)',
   sessionMove: 'Move to workspace',
   sessionMoveDescription: 'Move a session to another workspace from the sidebar menu',
-  fileEdit: 'Edit files',
-  fileEditDescription: 'Edit workspace UTF-8 text from official preview; Extra folders attach local dirs for browse/edit',
+  workspaceFiles: 'Workspace files',
+  workspaceFilesDescription: 'List every folder of a multi-folder workspace in one tree; open and edit files in the official preview',
   instructionsSkills: 'Skills',
   instructionsSkillsDescription: 'Install from GitHub or Zip into ~/.agents/skills; invoke with /; entry lives in the left nav (requires Desktop sidebar.panellist)',
   instructionsSkillsLeftNavUnsupported: 'This Desktop build has no left Skills entry (sidebar.panellist missing). Upgrade Desktop or confirm the feature toggle is on',
@@ -1138,7 +1136,7 @@ describe('AgentOverlay prompt history search', () => {
 })
 
 describe('PluginSettings', () => {
-  it('renders seventeen module switches on the Features tab by default', () => {
+  it('renders sixteen module switches on the Features tab by default', () => {
     settingsHarness()
     expect(screen.getByText('Toggle input helpers as needed')).toBeTruthy()
     expect(screen.getByText('Alt+R to search sent prompts (Ctrl+R in compatible environments); ↑↓ browse stays with the official composer')).toBeTruthy()
@@ -1151,16 +1149,16 @@ describe('PluginSettings', () => {
     expect((screen.getByRole('combobox', { name: translations.runAlertsLevel! }) as HTMLSelectElement).value).toBe('unfocused')
     expect(screen.getByText(translations.contextInspectDescription!)).toBeTruthy()
     expect(screen.getByText(translations.usageDescription!)).toBeTruthy()
-    expect(screen.getByText('Permanently delete a session and its local data from the sidebar ⋯ menu (cannot be undone)')).toBeTruthy()
+    expect(screen.getByText(translations.workspaceFilesDescription!)).toBeTruthy()
     expect(screen.getByText(translations.sessionMoveDescription!)).toBeTruthy()
     expect(screen.getByText(translations.browserAgentDescription!)).toBeTruthy()
     expect(screen.getByText(translations.remoteControlDescription!)).toBeTruthy()
-    expect(screen.getAllByRole('switch')).toHaveLength(17)
+    expect(screen.getAllByRole('switch')).toHaveLength(16)
     expect(screen.getAllByRole('switch').map(item => item.getAttribute('aria-label'))).toEqual([
       'Prompt history', 'Optimize prompt', 'Next-prompt prediction', 'Select to quote', 'Conversation and file rollback', 'Run progress',
       'Run alerts',
       'Clear approval',
-      'Context details', 'Model bill', 'Delete session', 'Move to workspace', 'Edit files', 'Skills', 'Web chat bridge',
+      'Context details', 'Model bill', 'Move to workspace', 'Workspace files', 'Skills', 'Web chat bridge',
       'Browser agent',
       'Remote control',
     ])
@@ -1173,7 +1171,6 @@ describe('PluginSettings', () => {
     expect(screen.getByRole('switch', { name: 'Conversation and file rollback' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('switch', { name: 'Context details' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('switch', { name: 'Model bill' }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByRole('switch', { name: 'Delete session' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('switch', { name: 'Move to workspace' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByText(translations.instructionsSkillsLeftNavUnsupported!)).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'About' }))
@@ -1601,7 +1598,7 @@ describe('CoexistenceHints', () => {
     expect(store.getSnapshot()).toEqual(['optimize', 'predict'])
     expect(set).not.toHaveBeenCalled()
     expect(screen.getAllByRole('switch').map(item => item.getAttribute('aria-checked'))).toEqual([
-      'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'false', 'true',
+      'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'true', 'false', 'true',
     ])
 
     const reopened = new OverlapHintStore(localStorage, 'test-release')

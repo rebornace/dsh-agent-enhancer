@@ -11,10 +11,8 @@ ROOT = Path(__file__).resolve().parents[1] / 'docs' / 'images'
 OUT = ROOT / 'thumbs'
 SIZE = 128
 LEFT_BIAS = {
-  'file-edit-toolbar.png',
   'token-usage-meter.png',
   'select-to-quote.png',
-  'session-delete.png',
   'skills-mcp-left-nav.png',
   'web-chat-left-nav.png',
 }

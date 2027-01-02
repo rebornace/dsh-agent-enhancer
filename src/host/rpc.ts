@@ -192,33 +192,6 @@ const contextCompactSummaryRequestCodec = codec('dsh-agent-enhancer#ContextCompa
 const contextCompactSummaryResultCodec = codec('dsh-agent-enhancer#ContextCompactSummaryResult', contextCompactSummaryResultSchema)
 const contextCompactResultCodec = codec('dsh-agent-enhancer#ContextCompactResult', contextCompactResultSchema)
 
-export const deleteSessionRequestSchema = z.strictObject({
-  sessionId: sessionIdSchema,
-})
-const deleteSessionCleanerReportSchema = z.strictObject({
-  id: z.string(),
-  label: z.string(),
-  ok: z.boolean(),
-  detail: z.string().optional(),
-})
-export const deleteSessionResultSchema = z.strictObject({
-  ok: z.literal(true),
-  sessionId: sessionIdSchema,
-  unloaded: z.boolean(),
-  hidden: z.boolean(),
-  live: z.boolean(),
-  removedPaths: z.array(z.string()),
-  registry: z.strictObject({
-    workspaces: z.array(z.string()),
-    archived: z.boolean(),
-    pinned: z.boolean(),
-  }),
-  pluginCleaners: z.array(deleteSessionCleanerReportSchema),
-  detail: z.string(),
-})
-const deleteSessionRequestCodec = codec('dsh-agent-enhancer#DeleteSessionRequest', deleteSessionRequestSchema)
-const deleteSessionResultCodec = codec('dsh-agent-enhancer#DeleteSessionResult', deleteSessionResultSchema)
-
 export const listSessionMoveTargetsRequestSchema = z.strictObject({
   sessionId: sessionIdSchema,
 })
@@ -459,44 +432,6 @@ const clearWebChatLoginSnapshotResultCodec = codec(
   clearWebChatLoginSnapshotResultSchema,
 )
 
-export const readWorkspaceFileRequestSchema = z.strictObject({
-  sessionId: sessionIdSchema,
-  path: z.string().min(1),
-})
-export const readWorkspaceFileResultSchema = z.strictObject({
-  path: z.string(),
-  absolutePath: z.string(),
-  text: z.string(),
-  bytes: z.number().int().nonnegative(),
-  truncated: z.boolean(),
-})
-export const writeWorkspaceFileRequestSchema = z.strictObject({
-  sessionId: sessionIdSchema,
-  path: z.string().min(1),
-  content: z.string(),
-})
-export const writeWorkspaceFileResultSchema = z.strictObject({
-  path: z.string(),
-  absolutePath: z.string(),
-  bytes: z.number().int().nonnegative(),
-})
-const readWorkspaceFileRequestCodec = codec(
-  'dsh-agent-enhancer#ReadWorkspaceFileRequest',
-  readWorkspaceFileRequestSchema,
-)
-const readWorkspaceFileResultCodec = codec(
-  'dsh-agent-enhancer#ReadWorkspaceFileResult',
-  readWorkspaceFileResultSchema,
-)
-const writeWorkspaceFileRequestCodec = codec(
-  'dsh-agent-enhancer#WriteWorkspaceFileRequest',
-  writeWorkspaceFileRequestSchema,
-)
-const writeWorkspaceFileResultCodec = codec(
-  'dsh-agent-enhancer#WriteWorkspaceFileResult',
-  writeWorkspaceFileResultSchema,
-)
-
 const extraFolderRootSchema = z.strictObject({
   path: z.string().min(1),
   title: z.string().min(1),
@@ -508,25 +443,6 @@ export const listExtraFoldersResultSchema = z.strictObject({
   primaryCwd: z.string().min(1),
   primaryTitle: z.string().min(1),
   roots: z.array(extraFolderRootSchema),
-})
-export const addExtraFolderRequestSchema = z.strictObject({
-  sessionId: sessionIdSchema,
-  path: z.string().min(1),
-  title: z.string().min(1).optional(),
-})
-export const pickExtraFolderRequestSchema = z.strictObject({
-  sessionId: sessionIdSchema,
-})
-export const pickExtraFolderResultSchema = z.strictObject({
-  path: z.string().min(1).nullable(),
-  primaryCwd: z.string().min(1),
-  primaryTitle: z.string().min(1),
-  roots: z.array(extraFolderRootSchema),
-  added: z.boolean(),
-})
-export const removeExtraFolderRequestSchema = z.strictObject({
-  sessionId: sessionIdSchema,
-  path: z.string().min(1),
 })
 export const listExtraFolderEntriesRequestSchema = z.strictObject({
   sessionId: sessionIdSchema,
@@ -550,22 +466,6 @@ const listExtraFoldersRequestCodec = codec(
 const listExtraFoldersResultCodec = codec(
   'dsh-agent-enhancer#ListExtraFoldersResult',
   listExtraFoldersResultSchema,
-)
-const addExtraFolderRequestCodec = codec(
-  'dsh-agent-enhancer#AddExtraFolderRequest',
-  addExtraFolderRequestSchema,
-)
-const pickExtraFolderRequestCodec = codec(
-  'dsh-agent-enhancer#PickExtraFolderRequest',
-  pickExtraFolderRequestSchema,
-)
-const pickExtraFolderResultCodec = codec(
-  'dsh-agent-enhancer#PickExtraFolderResult',
-  pickExtraFolderResultSchema,
-)
-const removeExtraFolderRequestCodec = codec(
-  'dsh-agent-enhancer#RemoveExtraFolderRequest',
-  removeExtraFolderRequestSchema,
 )
 const listExtraFolderEntriesRequestCodec = codec(
   'dsh-agent-enhancer#ListExtraFolderEntriesRequest',
@@ -1814,19 +1714,6 @@ export const remoteInfo = createTypertRemoteInfo({
       cancellation: { parameter: 'signal' },
       result: contextCompactSummaryResultCodec,
     },
-    'agentEnhancer/deleteSession': {
-      service: 'agentEnhancer',
-      implementation: 'deleteSession',
-      invocation: { kind: 'direct' },
-      parameters: [{
-        name: 'request',
-        source: 'json',
-        codec: deleteSessionRequestCodec,
-        strictCodec: deleteSessionRequestCodec,
-      }],
-      cancellation: { parameter: 'signal' },
-      result: deleteSessionResultCodec,
-    },
     'agentEnhancer/listSessionMoveTargets': {
       service: 'agentEnhancer',
       implementation: 'listSessionMoveTargets',
@@ -1853,32 +1740,6 @@ export const remoteInfo = createTypertRemoteInfo({
       cancellation: { parameter: 'signal' },
       result: moveSessionResultCodec,
     },
-    'agentEnhancer/readWorkspaceFile': {
-      service: 'agentEnhancer',
-      implementation: 'readWorkspaceFile',
-      invocation: { kind: 'direct' },
-      parameters: [{
-        name: 'request',
-        source: 'json',
-        codec: readWorkspaceFileRequestCodec,
-        strictCodec: readWorkspaceFileRequestCodec,
-      }],
-      cancellation: { parameter: 'signal' },
-      result: readWorkspaceFileResultCodec,
-    },
-    'agentEnhancer/writeWorkspaceFile': {
-      service: 'agentEnhancer',
-      implementation: 'writeWorkspaceFile',
-      invocation: { kind: 'direct' },
-      parameters: [{
-        name: 'request',
-        source: 'json',
-        codec: writeWorkspaceFileRequestCodec,
-        strictCodec: writeWorkspaceFileRequestCodec,
-      }],
-      cancellation: { parameter: 'signal' },
-      result: writeWorkspaceFileResultCodec,
-    },
     'agentEnhancer/listExtraFolders': {
       service: 'agentEnhancer',
       implementation: 'listExtraFolders',
@@ -1888,45 +1749,6 @@ export const remoteInfo = createTypertRemoteInfo({
         source: 'json',
         codec: listExtraFoldersRequestCodec,
         strictCodec: listExtraFoldersRequestCodec,
-      }],
-      cancellation: { parameter: 'signal' },
-      result: listExtraFoldersResultCodec,
-    },
-    'agentEnhancer/addExtraFolder': {
-      service: 'agentEnhancer',
-      implementation: 'addExtraFolder',
-      invocation: { kind: 'direct' },
-      parameters: [{
-        name: 'request',
-        source: 'json',
-        codec: addExtraFolderRequestCodec,
-        strictCodec: addExtraFolderRequestCodec,
-      }],
-      cancellation: { parameter: 'signal' },
-      result: listExtraFoldersResultCodec,
-    },
-    'agentEnhancer/pickExtraFolder': {
-      service: 'agentEnhancer',
-      implementation: 'pickExtraFolder',
-      invocation: { kind: 'direct' },
-      parameters: [{
-        name: 'request',
-        source: 'json',
-        codec: pickExtraFolderRequestCodec,
-        strictCodec: pickExtraFolderRequestCodec,
-      }],
-      cancellation: { parameter: 'signal' },
-      result: pickExtraFolderResultCodec,
-    },
-    'agentEnhancer/removeExtraFolder': {
-      service: 'agentEnhancer',
-      implementation: 'removeExtraFolder',
-      invocation: { kind: 'direct' },
-      parameters: [{
-        name: 'request',
-        source: 'json',
-        codec: removeExtraFolderRequestCodec,
-        strictCodec: removeExtraFolderRequestCodec,
       }],
       cancellation: { parameter: 'signal' },
       result: listExtraFoldersResultCodec,

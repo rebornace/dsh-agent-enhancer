@@ -111,28 +111,50 @@ import {
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
+import { IconFolderOpenOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { QuoteExternalHosts } from './quote/external-hosts.tsx'
-import { SessionDeleteMenuItem } from './session-delete/menu.tsx'
-import { SessionDeleteOverlay } from './session-delete/overlay.tsx'
-import { SessionMoveMenuItem } from './session-move/menu.tsx'
+import { requestSessionMove } from './session-move/store.ts'
 import { SessionMoveOverlay } from './session-move/overlay.tsx'
 import { DesktopNotifyDrain } from './run-alerts/desktop-notify-drain.tsx'
 import { RunAlertsHost } from './run-alerts/host.tsx'
 import { RemoteStatusPill } from './remote/status-pill.tsx'
-import { basenameOfPath, parseWorkspaceFileAddress } from './file-edit/address.ts'
-import { FileEditDocumentAction } from './file-edit/action.tsx'
-import { FILE_EDIT_TAB_ID, FILE_EDIT_TAB_KIND } from './file-edit/kind.ts'
-import { FileEditTab, FileEditTabTitle } from './file-edit/tab.tsx'
-import './file-edit/slot-types.ts'
-import { WorkspaceFilesExtraRoots } from './extra-folders/files-roots.tsx'
-import {
-  EXTRA_FOLDERS_TAB_ID,
-  EXTRA_FOLDERS_TAB_KIND,
-} from './extra-folders/kind.ts'
-import { ExtraFoldersTab, ExtraFoldersTabTitle } from './extra-folders/tab.tsx'
+import { WorkspaceFilesExtraRoots } from './workspace-files/files-roots.tsx'
 import { installInstructionsSkillsLeftNav } from './instructions-skills/left-nav.ts'
 import { installWebChatBridgeLeftNav } from './web-chat-bridge/left-nav.ts'
 import { installCss } from './styles.module.css'
+
+function isBusyStatus(status: unknown): boolean {
+  if (status === null || typeof status !== 'object') return false
+  const face = status as { running?: unknown, pendingInteraction?: unknown }
+  if (face.running === true) return true
+  return face.pendingInteraction !== undefined && face.pendingInteraction !== null
+}
+
+function sessionStatusServiceOf(ctx: Context): {
+  getSnapshot?: () => Map<string, unknown>
+  subscribe?: (listener: () => void) => () => void
+} | undefined {
+  try {
+    const get = (ctx as unknown as { get?: (key: string) => unknown }).get
+    const service = typeof get === 'function' ? get.call(ctx, 'uiSession:sessionStatus') : undefined
+    if (service === null || typeof service !== 'object') return undefined
+    return service as {
+      getSnapshot?: () => Map<string, unknown>
+      subscribe?: (listener: () => void) => () => void
+    }
+  } catch {
+    return undefined
+  }
+}
+
+function sessionStatusOf(ctx: Context, sessionId: SessionId): unknown {
+  try {
+    return sessionStatusServiceOf(ctx)?.getSnapshot?.().get(sessionId)
+  } catch {
+    return undefined
+  }
+}
 
 type InventoryRemote = ClientRemote & {
   readonly pluginInventory: {
@@ -338,44 +360,10 @@ export function apply(ctx: Context): void {
     key: PROVIDER_BALANCE_API_KEY_KEY,
   }, ApiKeyBalanceChip)))
 
-  // Session delete: menu row + frame-wide confirm overlay (must outlive the menu).
-  ctx.effect(() => {
-    const disposers: Array<() => void> = []
-    const clear = () => {
-      while (disposers.length > 0) disposers.pop()?.()
-    }
-    const synchronize = () => {
-      clear()
-      const enabled = resolveSettings(form.getSnapshot().value).sessionDeleteEnabled
-      if (!enabled) return
-      disposers.push(ctx.slots.inject('sidebar.workspaces.session.menu.item', () => ctx.slots.register({
-        name: 'sidebar.workspaces.session.menu.item',
-        id: 'agent-enhancer-session-delete',
-        order: 700,
-      }, (props: PropsRuntime<'sidebar.workspaces.session.menu.item'>) => createElement(SessionDeleteMenuItem, {
-        ...props,
-        t,
-        ctx,
-      }))))
-      disposers.push(ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-        name: 'shell.overlay',
-        id: 'agent-enhancer-session-delete',
-        order: 160,
-      }, () => createElement(SessionDeleteOverlay, {
-        remote: agentEnhancerRemote,
-        t,
-        ctx,
-      }))))
-    }
-    const unsubscribe = form.subscribe(synchronize)
-    synchronize()
-    return () => {
-      unsubscribe()
-      clear()
-    }
-  })
-
-  // Session move: menu row + workspace picker overlay (cold sessions only).
+  // Session move: official context-menu action + workspace picker overlay.
+  ctx.effect(() => ctx.slots.inject('contextMenu.icon', () => ctx.slots.register({
+    name: 'contextMenu.icon', key: 'agent-enhancer.sessionMove',
+  }, IconFolderOpenOutlineRegular)))
   ctx.effect(() => {
     const disposers: Array<() => void> = []
     const clear = () => {
@@ -385,15 +373,36 @@ export function apply(ctx: Context): void {
       clear()
       const enabled = resolveSettings(form.getSnapshot().value).sessionMoveEnabled
       if (!enabled) return
-      disposers.push(ctx.slots.inject('sidebar.workspaces.session.menu.item', () => ctx.slots.register({
-        name: 'sidebar.workspaces.session.menu.item',
-        id: 'agent-enhancer-session-move',
+      const menuFiber = ctx.inject(['contextMenus'], scope => scope.contextMenus.register({
+        id: 'session.move',
+        target: 'session',
         order: 690,
-      }, (props: PropsRuntime<'sidebar.workspaces.session.menu.item'>) => createElement(SessionMoveMenuItem, {
-        ...props,
-        t,
-        ctx,
-      }))))
+        observe: () => {
+          const status = sessionStatusServiceOf(ctx)
+          const sources: unknown[] = [form]
+          if (status !== undefined && typeof status.subscribe === 'function') sources.push(status)
+          return sources as never
+        },
+        resolve: target => {
+          if (!resolveSettings(form.getSnapshot().value).sessionMoveEnabled) return []
+          const status = sessionStatusOf(ctx, target.sessionId)
+          const busy = isBusyStatus(status)
+          return [{
+            id: 'move',
+            label: t('sessionMove'),
+            icon: { key: 'agent-enhancer.sessionMove' },
+            disabled: busy,
+            run: () => {
+              if (isBusyStatus(sessionStatusOf(ctx, target.sessionId))) return
+              requestSessionMove({
+                sessionId: target.sessionId,
+                displayTitle: target.displayTitle,
+              })
+            },
+          }]
+        },
+      }))
+      disposers.push(() => { void menuFiber.dispose() })
       disposers.push(ctx.slots.inject('shell.overlay', () => ctx.slots.register({
         name: 'shell.overlay',
         id: 'agent-enhancer-session-move',
@@ -838,7 +847,7 @@ export function apply(ctx: Context): void {
     const tContext = mountedCtx.locale.bind('agent-enhancer')
     const quoteEnabled = () => resolveSettings(form.getSnapshot().value).quoteEnabled
     // Preview / editor / terminal quote only — chat uses official Desktop quote (0.2.2+).
-    // Toggle tears the overlay host down; Monaco still reads quoteEnabled via file-edit.
+    // Preview / code viewer / terminal quote only; chat uses the official Desktop quote.
     mountedCtx.effect(() => {
       const disposers: Array<() => void> = []
       const clear = () => {
@@ -920,43 +929,10 @@ export function apply(ctx: Context): void {
       UsageRightTabTitle,
       { ...props, t: tContext },
     )
-    const fileEditEnabled = () => resolveSettings(form.getSnapshot().value).fileEditEnabled
+    const workspaceFilesEnabled = () => resolveSettings(form.getSnapshot().value).workspaceFilesEnabled
     const browserAgentEnabled = () => resolveSettings(form.getSnapshot().value).browserAgentEnabled
     const instructionsSkillsEnabled = () => resolveSettings(form.getSnapshot().value).instructionsSkillsEnabled
     const webChatBridgeEnabled = () => resolveSettings(form.getSnapshot().value).webChatBridgeEnabled
-    const FileEditRightTab = (props: PropsRuntime<'sidebar.right.pane.tab'>) => createElement(FileEditTab, {
-      ...props,
-      remote: () => agentEnhancerRemote,
-      sidebarRight: mountedCtx.sidebarRight,
-      t: tContext,
-      quoteEnabled,
-    })
-    const FileEditRightTitle = (props: PropsRuntime<'sidebar.right.pane.tab.title'>) => createElement(
-      FileEditTabTitle,
-      { ...props, t: tContext },
-    )
-    const FileEditAction = (props: PropsRuntime<'sidebar.right.tab.document.actions'>) => createElement(
-      FileEditDocumentAction,
-      {
-        absolutePath: props.absolutePath,
-        sessionId: props.sessionId,
-        t: tContext,
-        sidebarRight: mountedCtx.sidebarRight,
-      },
-    )
-    const ExtraFoldersRightTab = (props: PropsRuntime<'sidebar.right.pane.tab'>) => createElement(
-      ExtraFoldersTab,
-      {
-        ...props,
-        remote: () => agentEnhancerRemote,
-        sidebarRight: mountedCtx.sidebarRight,
-        t: tContext,
-      },
-    )
-    const ExtraFoldersRightTitle = (props: PropsRuntime<'sidebar.right.pane.tab.title'>) => createElement(
-      ExtraFoldersTabTitle,
-      { ...props, t: tContext },
-    )
     const BrowserAgentRightTab = (props: PropsRuntime<'sidebar.right.pane.tab'>) => createElement(
       BrowserAgentTab,
       {
@@ -985,6 +961,7 @@ export function apply(ctx: Context): void {
           id: USAGE_TAB_ID,
           kind: USAGE_TAB_KIND,
           priority: 'extension',
+          keepMounted: true,
           title: () => tContext('usageTitle'),
         }))
         disposers.push(mountedCtx.slots.inject('sidebar.right.pane.tab', () => mountedCtx.slots.register({
@@ -1022,6 +999,7 @@ export function apply(ctx: Context): void {
           id: CONTEXT_INSPECT_TAB_ID,
           kind: CONTEXT_INSPECT_TAB_KIND,
           priority: 'extension',
+          keepMounted: true,
           title: () => tContext('contextInspectDetailTitle'),
         }))
         disposers.push(mountedCtx.slots.inject('sidebar.right.pane.tab', () => mountedCtx.slots.register({
@@ -1049,59 +1027,12 @@ export function apply(ctx: Context): void {
     mountedCtx.effect(() => {
       const disposers: Array<() => void> = []
       const synchronize = () => {
-        const enabled = fileEditEnabled()
+        const enabled = workspaceFilesEnabled()
         if (!enabled) {
           while (disposers.length > 0) disposers.pop()?.()
           return
         }
         if (disposers.length > 0) return
-        disposers.push(mountedCtx.sidebarRightTabs.register({
-          id: FILE_EDIT_TAB_ID,
-          kind: FILE_EDIT_TAB_KIND,
-          // No patterns: default file opens stay on official preview. Forced
-          // openResource(..., { kind }) still claims the file address.
-          priority: 'extension',
-          title: (address: string) => {
-            const parsed = parseWorkspaceFileAddress(address)
-            return parsed !== undefined ? basenameOfPath(parsed.path) : tContext('fileEditTitle')
-          },
-          canOpen: (address: string) => parseWorkspaceFileAddress(address) !== undefined,
-        }))
-        disposers.push(mountedCtx.slots.inject('sidebar.right.pane.tab', () => mountedCtx.slots.register({
-          name: 'sidebar.right.pane.tab',
-          key: FILE_EDIT_TAB_ID,
-          locale: 'agent-enhancer',
-        }, FileEditRightTab)))
-        disposers.push(mountedCtx.slots.inject('sidebar.right.pane.tab.title', () => mountedCtx.slots.register({
-          name: 'sidebar.right.pane.tab.title',
-          key: FILE_EDIT_TAB_ID,
-          locale: 'agent-enhancer',
-        }, FileEditRightTitle)))
-        disposers.push(mountedCtx.slots.inject('sidebar.right.tab.document.actions', () => mountedCtx.slots.register({
-          name: 'sidebar.right.tab.document.actions',
-          id: 'agent-enhancer-file-edit',
-          order: 80,
-          label: () => tContext('fileEdit'),
-          locale: 'agent-enhancer',
-        }, FileEditAction)))
-        // Keep the old tab type so a restored 附加目录 tab still renders. The guide
-        // capsule is gone: a multi-folder workspace lists every folder under 工作区文件.
-        disposers.push(mountedCtx.sidebarRightTabs.register({
-          id: EXTRA_FOLDERS_TAB_ID,
-          kind: EXTRA_FOLDERS_TAB_KIND,
-          priority: 'extension',
-          title: () => tContext('extraFoldersTitle'),
-        }))
-        disposers.push(mountedCtx.slots.inject('sidebar.right.pane.tab', () => mountedCtx.slots.register({
-          name: 'sidebar.right.pane.tab',
-          key: EXTRA_FOLDERS_TAB_ID,
-          locale: 'agent-enhancer',
-        }, ExtraFoldersRightTab)))
-        disposers.push(mountedCtx.slots.inject('sidebar.right.pane.tab.title', () => mountedCtx.slots.register({
-          name: 'sidebar.right.pane.tab.title',
-          key: EXTRA_FOLDERS_TAB_ID,
-          locale: 'agent-enhancer',
-        }, ExtraFoldersRightTitle)))
         disposers.push(mountedCtx.slots.inject('shell.overlay', () => mountedCtx.slots.register({
           name: 'shell.overlay',
           id: 'agent-enhancer-workspace-files-roots',
@@ -1147,6 +1078,7 @@ export function apply(ctx: Context): void {
           id: BROWSER_AGENT_TAB_ID,
           kind: BROWSER_AGENT_TAB_KIND,
           priority: 'extension',
+          keepMounted: true,
           title: () => tContext('browserAgent'),
           // Peer of official 浏览器 guide capsule — EntryBox + GuideArtworkBrowser.
           guide: [{
@@ -1427,6 +1359,7 @@ export function apply(ctx: Context): void {
               id: CHECKPOINT_TIMELINE_TAB_ID,
               kind: CHECKPOINT_TIMELINE_TAB_KIND,
               priority: 'extension',
+              keepMounted: true,
               title: () => tEnhancer('rollbackTimelineTitle'),
             }))
             rollbackChromeDisposers.push(mountedCtx.slots.inject('sidebar.right.pane.tab', () => mountedCtx.slots.register({
@@ -1480,7 +1413,7 @@ export function apply(ctx: Context): void {
 
   ctx.effect(async () => {
     const unmount = await ctx.remote.$mount(clientRemoteInfo)
-    const agentFiber = await ctx.plugin({
+    const agentFiber = ctx.plugin({
       name: 'agent-enhancer-mounted',
       inject: ['remote:agentEnhancer'],
       apply: (mountedCtx: Context) => {
@@ -1488,11 +1421,13 @@ export function apply(ctx: Context): void {
         applyAgentMounted(mountedCtx)
       },
     })
-    const rollbackFiber = await ctx.plugin({
+    await agentFiber
+    const rollbackFiber = ctx.plugin({
       name: 'agent-enhancer-rollback-mounted',
       inject: ['remote:checkpointRollback'],
       apply: applyRollbackMounted,
     })
+    await rollbackFiber
     return async () => {
       await rollbackFiber.dispose()
       await agentFiber.dispose()

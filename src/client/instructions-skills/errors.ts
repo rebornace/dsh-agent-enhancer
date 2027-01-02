@@ -87,7 +87,7 @@ export function instructionsSkillsErrorMessage(
         }
         return t('instructionsSkillsDenied')
       }
-      case 'FILE_EDIT_FAILED': {
+      case 'FILE_FAILED': {
         if (isWindowsPathBusyError(error)) return t('instructionsSkillsRemoveBusy')
         return error.message || t('instructionsSkillsFailed')
       }

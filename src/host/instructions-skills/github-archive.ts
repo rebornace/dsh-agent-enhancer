@@ -87,7 +87,7 @@ async function extractZip(zipPath: string, destDir: string, signal: AbortSignal)
       timeout: 120_000,
     })
   } catch (error) {
-    throw new AuxiliaryError('FILE_EDIT_FAILED', `unzip failed: ${detailOf(error)}`)
+    throw new AuxiliaryError('FILE_FAILED', `unzip failed: ${detailOf(error)}`)
   }
   signal.throwIfAborted()
 }
@@ -214,7 +214,7 @@ export async function fetchGithubRepoArchive(options: {
     )
   }
   throw new AuxiliaryError(
-    'FILE_EDIT_FAILED',
+    'FILE_FAILED',
     `GitHub archive download failed for ${owner}/${repo}. ${errors.join(' | ')}`,
   )
 }

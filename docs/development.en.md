@@ -9,7 +9,7 @@ English | [简体中文](./development.md)
 | Method | Steps |
 | --- | --- |
 | **In-app (recommended)** | **Settings → Plugins** → search `dsh-agent-enhancer` / **Agent Enhancer** → install → restart |
-| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.7.4` |
+| **CLI** | `dsh plugin --profile desktop add dsh-agent-enhancer@0.8.0` |
 | **Dev** | `corepack pnpm install --frozen-lockfile` → `corepack pnpm desktop:link` → restart; back to npm: `corepack pnpm desktop:npm` |
 
 - Optional market: [dsh-market](https://github.com/dsh-market/dsh-market) (in-app search `dshmarket`; do not use the `web` profile).
@@ -23,6 +23,7 @@ The plugin does not support two DSH major prerelease lines at once. After Deskto
 
 | Your DSH Desktop | Install this plugin | Declared DSH range of that plugin |
 | --- | --- | --- |
+| `0.4.1-alpha.2` | `0.8.0` | `>=0.4.0-rc.1 <0.5.0-0` |
 | `0.4.1-alpha.1` | `0.7.4` | `>=0.4.0-rc.1 <0.5.0-0` |
 | `0.4.0-rc.1`, `0.4.0-rc.2` | `0.7.4` | `>=0.4.0-rc.1 <0.5.0-0` |
 | `0.3.0-rc.1` through `0.3.0-rc.5` | `0.6.5` | `>=0.3.0-rc.1 <0.4.0-0` |
@@ -30,7 +31,7 @@ The plugin does not support two DSH major prerelease lines at once. After Deskto
 | `0.2.2-rc.1` | `0.3.11` | `>=0.2.2-rc.1 <0.3.0-0` |
 | `0.2.1-rc.5` | `0.3.0` | `>=0.2.1-rc.5 <0.3.0-0` |
 
-- Dev dependencies build and test against Desktop `0.4.1-alpha.1`. `0.7.4` still saves workspace files on `0.4.0`. `0.7.2` and earlier 0.7 builds fail to save on `0.4.1`; use `0.7.4`.
+- Dev dependencies build and test against Desktop `0.4.1-alpha.2` (Cordis `4.3.1-alpha.3`). `0.8.0` removes the plugin's own session deletion and Monaco file editor in favor of official session deletion and the official sidebar editor; install `0.7.4` if you need those old entries or run Desktop `0.4.1-alpha.1` / `0.4.0`.
 - `0.4.0-alpha.*`, `0.3.0-alpha.1`, `0.2.3-alpha.*`, and hosts older than `0.2.1-rc.5` were not verified on their own. Do not install from the table for those builds.
 - Older Desktop CLI example: `dsh plugin --profile desktop add dsh-agent-enhancer@0.6.5`.
 

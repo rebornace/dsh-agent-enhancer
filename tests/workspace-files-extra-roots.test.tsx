@@ -2,13 +2,13 @@
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { WorkspaceFilesExtraRoots } from '../src/client/extra-folders/files-roots.tsx'
+import { WorkspaceFilesExtraRoots } from '../src/client/workspace-files/files-roots.tsx'
 
 vi.mock('../src/client/styles.module.css', () => ({
   default: new Proxy({}, { get: (_target, key) => String(key) }),
 }))
 
-vi.mock('../src/client/extra-folders/remote.ts', () => ({
+vi.mock('../src/client/workspace-files/remote.ts', () => ({
   agentEnhancerListExtraFolders: {
     invoke: async () => ({
       primaryCwd: '/work/main',

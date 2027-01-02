@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+## 0.8.0 - 2027-01-02
+
+对齐 Desktop **0.4.1-alpha.2**（Cordis `4.3.1-alpha.3`），删掉被官方取代的功能，保持插件整洁无冗余。兼容范围仍是 `>=0.4.0-rc.1 <0.5.0-0`；仍需要旧删除/编辑入口或使用旧 Desktop 的用户请安装 `0.7.4`。
+
+### Removed
+
+- **会话删除菜单与 RPC：** Desktop 0.4.1-alpha.2 已提供官方永久删除会话、确认框、子会话 / 侧边对话与写锁处理，以及 `workspace/session-deleted` 事件。插件不再注册自己的会话菜单项、确认框、`deleteSession` Remote 与相关样式/文案；只保留官方事件后的插件数据清理（检查点、上下文排除规则、会话移动备份、浏览器/远程/审批/保活会话状态、projection cache 与 spill）。
+- **自带的 Monaco 文件编辑与文件编辑 RPC：** 官方侧栏 CodeMirror 已支持原地编辑、冲突确认与外部改动刷新，并通过条件 `workspaceFiles.writeBytes` 保存。删除 `vendor/monaco`、`fileEdit` 动作 / 标签页 / RPC / 路由 / 主题，以及旧的「附加目录」标签页、附加目录存储与增删目录 RPC（目录仍由官方 **编辑工作区** 管理）。
+- **`sessionDelete` / `fileEdit` 开关：** 新增 `workspaceFiles` 开关（默认开启），只控制多文件夹工作区树（把工作区每个文件夹列成同一棵树的并列根目录，点击用官方预览/编辑器打开）。功能开关总数 16 个。
+
+### Changed
+
+- **Cordis thenable Fiber：** `ctx.plugin()` / `ctx.inject()` 返回 thenable Fiber；插件保留 Fiber 引用再 `await` 供卸载时释放，避免在 alpha.3 下拿到 `void`。同步升级 devDependencies 到 `0.4.1-alpha.2`、Cordis `4.3.1-alpha.3`、cordis 插件 `1.3.1-alpha.3`。
+- **会话移动：** 菜单项改为官方 `ctx.contextMenus.register` 的 `session.move` 动作（含官方菜单图标与禁用态），不再占用 legacy Session 菜单 slot。
+- **右侧栏标签页：** 用量、上下文、浏览器 Agent、检查点时间线标签页声明 `keepMounted: true`，切换会话或隐藏时保留状态。
+- **划词引用：** 适配官方文件预览与官方 CodeMirror 编辑态（`contenteditable`），保持预览 / 编辑 / 终端引用；对话正文继续使用官方划词引用。
+- **工作区文件写入：** `browser_collect` 的 `saveTo` 继续通过插件写入工具保存，保留 `{ createMode: 0o644 }` 与当前会话沙箱策略；普通自编辑限制移除，只保留采集结果写入上限 64 MB。
+
+### Docs
+
+- README、功能详解与开发说明改为 16 个功能开关、`workspaceFiles`、官方删除会话与官方文件编辑；兼容表新增 `0.4.1-alpha.2 → 0.8.0`，旧宿主指向 `0.7.4`。
+- 删除已下线的文件编辑 / 删除会话截图与脚本条目。
+
+### Verified
+
+- `pnpm check` 通过：210 个测试文件 / 1540 个测试、typecheck、构建、打包校验（`dsh-agent-enhancer-0.8.0.tgz`，约 1.5 MB）。
+- Desktop 0.4.1-alpha.2 本地真机冒烟：插件页显示 `v0.8.0` 运行中；设置页 16 个开关含「工作区文件」；官方 CodeMirror 编辑按钮在代码渲染器可用、Markdown 需切到「代码」；编辑态划词出现「引用文本」；会话右键菜单同时有插件「移动到工作区」和唯一官方「删除」。
+
+
 ## 0.7.4 - 2026-12-30
 
 占用侧栏改成完整一页，并把运行进度和 Mac 通知收成当前用法。兼容范围仍是 `>=0.4.0-rc.1 <0.5.0-0`。

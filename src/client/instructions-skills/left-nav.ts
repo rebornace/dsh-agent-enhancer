@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { createElement, useSyncExternalStore } from 'react'
 import type { PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
-import type { FileEditNavigator } from '../file-edit/open-tab.ts'
+import type { WorkspaceFileNavigator } from '../workspace-files/navigation.ts'
 import { InstructionsSkillsGuideIcon } from './guide-icon.tsx'
 import { SKILLS_PANEL_ID } from './kind.ts'
 import {
@@ -20,7 +20,7 @@ export interface InstallInstructionsSkillsLeftNavOptions {
   readonly enabled: () => boolean
   readonly t: TranslateNS<'agent-enhancer'>
   readonly remote: () => { readonly agentEnhancer: object } | undefined
-  readonly sidebarRight: () => FileEditNavigator | undefined
+  readonly sidebarRight: () => WorkspaceFileNavigator | undefined
 }
 
 function createSectionGate(register: () => () => void) {

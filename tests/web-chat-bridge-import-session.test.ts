@@ -535,7 +535,7 @@ describe('webChatImportToRemoteError', () => {
     )
     expect(remote.message).toMatch(/^invalid-transcript:/)
     expect(remote.details).toMatchObject({
-      code: 'FILE_EDIT_FAILED',
+      code: 'FILE_FAILED',
       webChatCode: 'invalid-transcript',
     })
   })

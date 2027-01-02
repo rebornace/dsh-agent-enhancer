@@ -32,9 +32,9 @@ describe('instructionsSkillsErrorMessage busy mapping', () => {
     expect(instructionsSkillsErrorMessage(error, t)).toBe('BUSY')
   })
 
-  it('maps AuxiliaryError FILE_EDIT_FAILED busy hints', () => {
+  it('maps AuxiliaryError FILE_FAILED busy hints', () => {
     expect(instructionsSkillsErrorMessage(
-      new AuxiliaryError('FILE_EDIT_FAILED', 'Failed to update demo: still present (EPERM / EIO / file in use — close skill preview)'),
+      new AuxiliaryError('FILE_FAILED', 'Failed to update demo: still present (EPERM / EIO / file in use — close skill preview)'),
       t,
     )).toBe('BUSY')
   })

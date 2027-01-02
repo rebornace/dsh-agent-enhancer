@@ -3,8 +3,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, join, resolve, sep } from 'node:path'
 import { AuxiliaryError } from '../../errors.ts'
-import { FILE_EDIT_MAX_BYTES } from '../file-edit/types.ts'
-import { pickFileNow } from '../extra-folders/pick.ts'
+import { WORKSPACE_FILE_WRITE_MAX_BYTES } from '../workspace-files/write.ts'
+import { pickFileNow } from '../directory-picker.ts'
 import { createWorkspaceAgentsFile, createWorkspaceSkill } from './create.ts'
 import {
   discoverFilesystemSkills,
@@ -514,8 +514,8 @@ export async function readSkillDocumentNow(options: {
     if (!stat.isFile()) {
       throw new AuxiliaryError('FILE_NOT_FOUND', 'Skill document not found')
     }
-    if (stat.size > FILE_EDIT_MAX_BYTES) {
-      throw new AuxiliaryError('FILE_EDIT_FAILED', `File exceeds the ${FILE_EDIT_MAX_BYTES} byte preview limit`)
+    if (stat.size > WORKSPACE_FILE_WRITE_MAX_BYTES) {
+      throw new AuxiliaryError('FILE_FAILED', `File exceeds the ${WORKSPACE_FILE_WRITE_MAX_BYTES} byte preview limit`)
     }
   } catch (error) {
     if (error instanceof AuxiliaryError) throw error
@@ -529,8 +529,8 @@ export async function readSkillDocumentNow(options: {
     throw new AuxiliaryError('FILE_NOT_FOUND', 'Skill document not found')
   }
   const bytes = Buffer.byteLength(text, 'utf8')
-  if (bytes > FILE_EDIT_MAX_BYTES) {
-    throw new AuxiliaryError('FILE_EDIT_FAILED', `File exceeds the ${FILE_EDIT_MAX_BYTES} byte preview limit`)
+  if (bytes > WORKSPACE_FILE_WRITE_MAX_BYTES) {
+    throw new AuxiliaryError('FILE_FAILED', `File exceeds the ${WORKSPACE_FILE_WRITE_MAX_BYTES} byte preview limit`)
   }
   return {
     path: options.request.path,
